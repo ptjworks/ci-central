@@ -22,36 +22,35 @@ ci-central
 
 caller 不得传入模型、供应商、fallback、prompt、token/context 预算、重试策略或仓库审核策略。`ci-center` 不放完整 NebulaLab，也不长期放 NebulaLab worktree。
 
-## 路由表（schema 2，2026-11-18）
+## 路由表（schema 2，2026-11-18；2026-12-02 起只剩 Go 与两家付费 API）
 
-每条 Lane 只配一个模型（可选首审）和一张按顺序尝试的供应商表 `routes`。前一家没有产生可用审核时，不论原因（额度用尽、超时、5xx、限流、认证、网络、出口被拒、空正文、不完整输出或证据契约失败），同一请求发给下一家；每家一次，成功即停止。表的最后一家可以是付费 API（`"when": "plans_spent"`）：只有前面的 OpenCode Go 与 Command Code 两家都返回额度用尽、且没有其他失败时才发；任何一边是超时、5xx、断流、认证失败或普通 400，都不发，Lane 照常发布诊断。每家用哪个 Secret 槽位由 `key_slots` 决定（见“配置契约”），配置里不再写“借哪条 Lane 的槽位”。
+每条 Lane 只配一个模型（可选首审）和一张按顺序尝试的供应商表 `routes`。前一家没有产生可用审核时，不论原因（额度用尽、超时、5xx、限流、认证、网络、出口被拒、空正文、不完整输出或证据契约失败），同一请求发给下一家；每家一次，成功即停止。2026-12-02 起（用户决定）开源仓库只经 OpenCode Go 审核，路由表里只有 Go 一家：Go 额度用尽或故障时三条 Lane 都发布诊断，不请求任何其他供应商。NebulaLab 先走 Anthropic 与 OpenAI 的付费 API，Go 排在后面兜底。Command Code 路由（2026-10 起）和付费最后兜底（`"when": "plans_spent"`，2026-11-03 起）自 2026-12-02 起不再使用：两套机制与校验仍留在 runner 代码里，但没有任何线上配置用到，它们的测试改用冻结的旧配置（`test/fixtures/command-code-*.json`）。每家用哪个 Secret 槽位由 `key_slots` 决定（见“配置契约”），配置里不再写“借哪条 Lane 的槽位”；2026-12-02 起每个槽位只放一家供应商。
 
 NebulaLab：
 
 | Lane | 模型 | 尝试顺序 | 是否阻塞 |
 |---|---|---|---|
-| A | Muse Spark 1.3 Contributor（`xhigh`） | Go → Command Code | 计入两路 quorum |
-| B | 首审 Claude Sonnet 5.5（effort xhigh，开报告校准），之后 Claude Haiku 5.5（effort high） | Anthropic（只经 szlab 台湾专用节点出口）→ Go → Command Code | 计入两路 quorum |
-| C | 首审 GPT-6.2 Sol（high），之后 GPT-6.1 Terra（high） | OpenAI（两个账号按顺序）→ Go 上的 GPT-6 Luna → Command Code 上的 GPT-6 Luna | advisory；有效时计入 quorum |
+| A | Muse Spark 1.3 Contributor（`xhigh`） | 只经 Go | 计入两路 quorum |
+| B | 首审 Claude Sonnet 5.5（effort xhigh，开报告校准），之后 Claude Haiku 5.5（effort high） | Anthropic（只经 szlab 台湾专用节点出口）→ Go | 计入两路 quorum |
+| C | 首审 GPT-6.2 Sol（high），之后 GPT-6.1 Terra（high） | OpenAI（两个账号按顺序）→ Go 上的 GPT-6 Luna | advisory；有效时计入 quorum |
 
-其余六个仓库（License-Service、resume、Thesis、Docs、Plugins、ci-central）：
+其余七个仓库（ci-central、tools、resume-form-assistant-plugin、NebulaLab-Docs、NebulaLab-Plugins、AI-Thesis-Polisher、NebulaGraph-License-Service，2026-12-02 起只经 Go）：
 
 | Lane | 模型 | 尝试顺序 | 是否阻塞 |
 |---|---|---|---|
-| A | Muse Spark 1.3 Contributor（`xhigh`） | Go → Command Code | 计入两路 quorum |
-| B | Claude Haiku 5.5（effort high） | Go → Command Code → Anthropic（两家套餐都用完才发） | 计入两路 quorum |
-| C | DeepSeek V4.1 Flash（思考等级 high） | Go → Command Code → OpenAI（两家套餐都用完才发：PR 还没有首审时 GPT-6.1 Sol high，之后 GPT-6 Luna xhigh） | advisory；有效时计入 quorum |
+| A | Muse Spark 1.3 Contributor（`xhigh`） | 只经 Go | 计入两路 quorum |
+| B | Claude Haiku 5.5（effort high） | 只经 Go | 计入两路 quorum |
+| C | DeepSeek V4.1 Flash（思考等级 high） | 只经 Go | advisory；有效时计入 quorum |
 
 | 供应商 | 提示词缓存 |
 |---|---|
 | OpenAI | Sol、Terra 和 Luna 使用 Responses 显式断点，仅缓存固定审查规则，默认 30 分钟。 |
 | Anthropic | Sonnet 5.5 和 Haiku 5.5 在固定 `system` 文本块上设置 `cache_control`，默认 5 分钟。 |
 | OpenCode Go | 同一仓库、PR 和 Lane 使用稳定的 `x-opencode-session`；Haiku 和 Luna 使用各自协议的显式断点，Muse 和 DeepSeek 使用供应商的自动缓存。 |
-| Command Code | Haiku 和 Luna 使用兼容 API 的显式断点，Muse 和 DeepSeek 使用供应商的自动缓存。 |
 
 显式断点之后的 PR 上下文和 diff 按普通输入计费。SDK 的 `finished` 日志提供 `provider`、`cache_read_tokens` 和 `cache_write_tokens`，`null` 表示供应商未报告该项。各供应商的 `input_tokens` 口径可能不同，Anthropic Messages 的输入计数不含缓存读写。 [OpenAI](https://developers.openai.com/api/docs/guides/prompt-caching) · [Anthropic](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) · [OpenCode Go](https://opencode.ai/docs/console/go/) · [Command Code](https://commandcode.ai/docs/provider)
 
-首审只发给表里的第一家，不跨供应商；首审失败时同一轮由模型按路由表审核且不写首审标记，下一个提交再试首审。实际由后面某家生成时，评论脚注和横幅写明是哪家、哪个模型 ID。Command Code 目前没有余额：用户 2026-11-18 决定 Go 用完之前不再开通。它的 400 “insufficient credits” 算额度用尽，所以 Go 用完时其余六个仓库的 B/C 会走到付费 API，A 发布诊断。七份配置均使用 `min_valid_lanes=2`，任何两路有效即可；绿色检查不能证明每条 Lane 都成功。
+首审只发给表里的第一家，不跨供应商；首审失败时同一轮由模型按路由表审核且不写首审标记，下一个提交再试首审。实际由后面某家生成时，评论脚注和横幅写明是哪家、哪个模型 ID。2026-12-02 起不再使用 Command Code（它自 2026-11-18 起就没有余额）。八份配置均使用 `min_valid_lanes=2`，任何两路有效即可；绿色检查不能证明每条 Lane 都成功。
 
 NebulaLab 的 Lane B 使用 Anthropic 官方 API（每月赠送额度）：首审由 Sonnet 5.5 完成，之后的提交由 Haiku 5.5 审核，首审结果折叠保留在同一条 Lane B 评论底部；2026-10-15 在 #1133/#1237/#1241 上实测，Sonnet 被核实的发现全部成立，Haiku 独有的发现（含两条 P1）全部是误报。首审时的 diff 中位数已是最终 diff 的 97%，因此每个 PR 只做一次首审。2026-11-19 决定把首审改为 effort xhigh 并开报告校准，NebulaLab 固定到包含这一改动的中央版本后生效。依据是在 6 个首个提交上原样重放的生产请求（输入与生产相差不超过 20 token），这些提交上生产 Sonnet（high）一条都没报：
 - high：12 次里 10 次零发现。
@@ -65,11 +64,11 @@ xhigh 加校准时，单次最多用了 5.3 万输出 token（上限 12 万）�
 
 `slow_resend`（用户 2026-11-19 决定）是为 MiniMax M3.1 Flash 做的：Go 上每个 MiniMax 请求随机落到快或慢的后端，2026-11-18 的测试中位约 140 token/秒，但同一秒发出的两个相同请求一个 178、一个 62；2026-11-19 上午生产里两次都落到慢的（34、47 token/秒），同一 runner、同一出口上的 Muse 同时是 100–113，resume-form-assistant-plugin #539 因此在 900 秒时限内没写完。直连和代理在 szlab 上测得 155 与 160 token/秒，与线路无关。规则是：从第一个流式事件起算 60 秒，正文加思考不足 350 字符/秒（约 75 token/秒）就中止，同一请求、同一把 key 在 Go 上再发一次，只给剩下的时间、不再检查快慢；重发换一个会话标识（`x-opencode-session` 末尾加 `-resend`，与早先 MiMo 的未受理重发相同），网关若按会话把请求固定在同一后端，也能重新抽一次；速度按未取整的值与阈值比较；重发也没写完才走 Command Code。由重发生成的评论有横幅说明第一次的速度，状态表在重发期间显示“首次请求输出过慢已中止，同模型在同一供应商重发中”。这项设置上线前，Lane C 已在 2026-11-20 改用 DeepSeek V4.1 Flash（见下方“C 改用 DeepSeek V4.1 Flash”），目前没有 Lane 配置它：DeepSeek 前 60 秒的速度（71–704 字符/秒）预测不了它何时写完，有一次第 60 秒只有 100 字符/秒，最后用 701 秒、平均 174 token/秒写完。机制与配置校验保留，测试用一份冻结的 MiniMax 时期配置（`test/fixtures/slow-resend-config.json`）。
 
-审核没生成时，状态表按顺序写出每一家没能服务的原因，例如“opencode-go 未在 900 秒内写完；command-code API 余额已用完”；重发后因别的原因失败时写成“opencode-go 输出过慢已重发一次，重发结果：HTTP 503”。此前只写最后一家的原因，#539 因此看起来像是 Command Code 的问题。评论横幅与处理建议同样区分主次失败：仅在全部尝试都因额度失败，或主路由本身因额度失败时显示“额度用尽，不是限流”横幅；若主路由为非额度失败而备用路由报额度/余额不足，则降级为次级提示，折叠详情与处理建议保留非额度失败，不被未充值备用路由的 400 覆盖；全部因额度失败时按实际类型区分套餐重置与 API 余额补充。
+审核没生成时，状态表按顺序写出每一家没能服务的原因，例如“anthropic API 余额已用完；opencode-go 未在 900 秒内写完”；重发后因别的原因失败时写成“opencode-go 输出过慢已重发一次，重发结果：HTTP 503”。此前只写最后一家的原因，#539 因此看起来像是 Command Code 的问题。评论横幅与处理建议同样区分主次失败：仅在全部尝试都因额度失败，或主路由本身因额度失败时显示“额度用尽，不是限流”横幅；若主路由为非额度失败而备用路由报额度/余额不足，则降级为次级提示，折叠详情与处理建议保留非额度失败，不被未充值备用路由的 400 覆盖；全部因额度失败时按实际类型区分套餐重置与 API 余额补充。
 
 一个槽位里同一供应商的多把 key（不同账号）一律按顺序使用：所有 PR 都从第 1 把开始，后面的 key 只接前一把因账号原因（额度用完、被拒或被限流）没能服务的那次请求，之后才轮到下一家供应商。NebulaLab 的 Lane C 自 2026-11-10 起在 `openai` 一项里放两个 OpenAI 账号：OpenAI 的 prompt 缓存按账号各自独立，按顺序使用让全部请求共用同一个账号的缓存。runner 不跨运行记状态：第 1 把充值后自动回到第 1 把；它用完期间，每次审核先收到它的一次即时失败再换第 2 把。Anthropic 曾放两个账号按 PR 号 2:1 分摊（2026-10-23），第 2 个账号 2026-11-05 起被拒、已从各槽位删除，按 PR 号分摊的机制随 schema 2 一起删除；以后再放两个账号，也按顺序使用。
 
-付费兜底的 key 放在本 Lane 自己槽位的 bundle 里（B：`opencode-go` + `anthropic`；C：`command-code` + `openai`），不新增 Secret 槽位；其余六个仓库 Lane C 的第一家是 Go，Go 的 key 取自 Lane A 槽位。这些仓库跑在 GitHub 托管 runner 上，Anthropic 与 OpenAI 都直连；License-Service 在自托管 runner 上，Anthropic 仍只经台湾专用节点、OpenAI 经已批准的审核代理。付费兜底成功时评论横幅写明两家各自用尽的额度，脚注写成 `Lane B: claude-haiku-5-5 via anthropic (last resort: plan quotas spent)`，状态表显示“两家套餐额度都已用完，最后兜底运行中”。
+槽位与 runner（2026-12-02）：每个 Secret 槽位只放一家供应商，不再有两家的 bundle。开源仓库的 A/B/C 三个槽位都放 Go 的 key（Go 是它们唯一的路由）；NebulaLab 的 A 放 Go，B 放 Anthropic，C 放 OpenAI（两个账号，每行一把），它在 B/C 上兜底用的 Go key 取自 Lane A 槽位。NebulaLab 与 NebulaGraph-License-Service 跑在自托管 runner 上：Anthropic 只经台湾专用节点，OpenAI 经已批准的审核代理，Go 的请求按各模型的出口规则走直连或已批准代理；其余仓库（ci-central、tools、resume-form-assistant-plugin、NebulaLab-Docs、NebulaLab-Plugins、AI-Thesis-Polisher）跑在 GitHub 托管 runner 上，直连 Go。此前的付费最后兜底（2026-11-03：B 的 Haiku on Anthropic、C 的 GPT-6.1 Sol/GPT-6 Luna on OpenAI）自 2026-12-02 起不再使用。
 
 ### 统一 SDK 接入
 
@@ -92,28 +91,26 @@ SDK 对干净 EOF、`[DONE]` 和传输层 `AbortError` 都会静默结束迭代�
 ```text
 review-action/config/repositories/
 ├─ ptjworks__ci-central.json
-├─ TshyGO__NebulaLab.json
-├─ TshyGO__NebulaLab-Docs.json
+├─ ptjworks__tools.json
 ├─ ptjworks__NebulaLab-Docs.json
-├─ TshyGO__NebulaLab-Plugins.json
 ├─ ptjworks__NebulaLab-Plugins.json
-├─ TshyGO__resume-form-assistant-plugin.json
 ├─ ptjworks__resume-form-assistant-plugin.json
 ├─ ptjworks__AI-Thesis-Polisher.json
-└─ TshyGO__NebulaGraph-License-Service.json
+├─ TshyGO__NebulaGraph-License-Service.json
+└─ TshyGO__NebulaLab.json
 ```
 
-七个仓库（十个仓库身份，Docs、Plugins 与 Resume Pro 同时保留迁移前后身份）都使用相同的三 Lane 拓扑；唯一差别是 NebulaLab 的 Lane B 在 Anthropic 上并带首审模型。`ci-central` 的 policy 更侧重 reusable workflow、Action 供应链、Secret 边界和失败可见性；其余仓库按各自代码与文档风险调整 prompt。业务仓 caller 固定到已审核的 ci-central commit；`ci-central` 自身使用同仓库相对 reusable workflow，使 owner 创建的 PR 能实际审核和验收本次 workflow 修改。自动审核只给 owner（TshyGO，不可变用户 ID `50545377`）在本仓库分支上开的 PR 映射 Lane 密钥，与迁移前只认 OWNER 时的范围相同。迁入 ptjworks 后，`author_association` 认不出 owner：以 owner 身份调 API 看到的是 MEMBER；而组织成员身份是私密的，workflow 事件里只看得到 owner 对仓库的直接 admin 权限，记为 COLLABORATOR。#80 的第一次自审就因此被跳过，所以改为按用户 ID 判断。其他人的 PR（含 fork PR）由有权限的人手动 `/review`。
+八个仓库都使用相同的三 Lane 拓扑（配置按 `owner/name` 查找；迁往 ptjworks 的三个仓库的 TshyGO 旧配置已在 2026-12-02 删除，永远读不到）；唯一差别是 NebulaLab 的 Lane B 在 Anthropic 上并带首审模型。`ci-central` 的 policy 更侧重 reusable workflow、Action 供应链、Secret 边界和失败可见性；其余仓库按各自代码与文档风险调整 prompt。业务仓 caller 固定到已审核的 ci-central commit；`ci-central` 自身使用同仓库相对 reusable workflow，使 owner 创建的 PR 能实际审核和验收本次 workflow 修改。自动审核只给 owner（TshyGO，不可变用户 ID `50545377`）在本仓库分支上开的 PR 映射 Lane 密钥，与迁移前只认 OWNER 时的范围相同。迁入 ptjworks 后，`author_association` 认不出 owner：以 owner 身份调 API 看到的是 MEMBER；而组织成员身份是私密的，workflow 事件里只看得到 owner 对仓库的直接 admin 权限，记为 COLLABORATOR。#80 的第一次自审就因此被跳过，所以改为按用户 ID 判断。其他人的 PR（含 fork PR）由有权限的人手动 `/review`。
 
-CodeRabbit 和 GitHub Copilot 不作为默认自动审核器；三 Lane 中央审核是默认 AI review。CodeRabbit 仓库配置同时关闭自动审核、跳过提示评论和状态检查；Copilot 自动审核需在 GitHub Copilot Code review 设置中保持关闭。
+三 Lane 中央审核是默认 AI review。GitHub Copilot 自动审核已在账号设置里关闭（2026-12-02）。CodeRabbit 只在 ptjworks/resume-form-assistant-plugin、ptjworks/AI-Thesis-Polisher、ptjworks/tools 和 ptjworks/ci-central 开启，后三个是两周试用，2026-12-16 复查去留；ptjworks/NebulaLab-Docs、ptjworks/NebulaLab-Plugins 与所有私有仓库关闭。本仓库的 `.coderabbit.yaml` 因此把 `reviews.auto_review.enabled` 设为 `true`，其余设置保持不变。
 
 模型和路由表写在 Lane 里，同一个模型 ID 可以出现在不同 Lane。2026-10-18 用户取消了“禁止跨供应商兜底”（同一家供应商的额度用完或故障时，同家兜底救不回来），并决定每条 Lane 只换供应商、不换模型；同 Lane 换模型的 `fallbacks` 已随 schema 2 删除。唯一例外是 NebulaLab 的 Lane C：OpenAI 之后换成 GPT-6 Luna，路由上的 `label` 会在评论里标明。结果都计入原 Lane。
 
 ## Lane A 数据政策与专用出口
 
-Muse Contributor 会允许供应商将提示词及回答用于训练，非 ZDR；仅在用户明确选择并在 Go 后台 opt-in 后启用。发送 `store:false` 不会撤销 Contributor 的训练许可。跨供应商兜底时同一 Contributor 模型经 Command Code 发送，同样非 ZDR（Command Code 对 Muse 的 `x-cmd-zdr: 1` 返回 422 `cmd_zdr_no_providers`；Hy3、GLM 5.3、Kimi、Haiku 支持 ZDR，当前未强制开启）。Lane C 的 GPT-6 Luna 会把 diff 与提示词发给 Command Code 与 Go，两家对它的数据保留、训练条款和 ZDR 支持尚未核实（2026-10-19），不能当作 ZDR 模型看待；需要时先查两家文档或用 `x-cmd-zdr: 1` 实测。地区与数据政策拒绝不会被当成批准：本供应商拒绝后改问另一供应商上的同一模型，另一供应商也拒绝时发布诊断。
+Muse Contributor 会允许供应商将提示词及回答用于训练，非 ZDR；仅在用户明确选择并在 Go 后台 opt-in 后启用。发送 `store:false` 不会撤销 Contributor 的训练许可。（2026-12-02 起 Lane A 不再经 Command Code，以下为此前的记录：）跨供应商兜底时同一 Contributor 模型经 Command Code 发送，同样非 ZDR（Command Code 对 Muse 的 `x-cmd-zdr: 1` 返回 422 `cmd_zdr_no_providers`；Hy3、GLM 5.3、Kimi、Haiku 支持 ZDR，当前未强制开启）。Lane C 的 GPT-6 Luna 会把 diff 与提示词发给 Command Code 与 Go，两家对它的数据保留、训练条款和 ZDR 支持尚未核实（2026-10-19），不能当作 ZDR 模型看待；需要时先查两家文档或用 `x-cmd-zdr: 1` 实测。地区与数据政策拒绝不会被当成批准：本供应商拒绝后改问另一供应商上的同一模型，另一供应商也拒绝时发布诊断。
 
-Go 请求带 `NebulaLab-CI-Review/1.0` User-Agent 与每仓库/PR/Lane 稳定的 `x-opencode-session`。A/B 的固定 base 为 `https://opencode.ai/zen/go/v1`；C 使用 Command Code Provider API，Lane C 槽位的 base 为 `https://api.commandcode.ai/provider/v1`（Bearer 认证，不带 `x-opencode-session`，不走 Go 的代理规则，self-hosted 直连；2026-10-15 已从 szlab 出口验证可达）。跨供应商兜底的请求按目标供应商处理：A/B 改发 Command Code 时同样直连、不带 `x-opencode-session`，日志中模型名为 Command Code 的模型 ID；C 改发 Go 上的 `gpt-6-luna` 时带本 Lane 的 `x-opencode-session`；它走 Responses、不在直连名单内，在 self-hosted 上与 Muse 一样经已批准的模型代理（2026-10-19 从 szlab 实测：GPT-6 Luna 从中国出口直连 Go 返回 403 `unsupported_country_region_territory`）。`RUNNER_ENVIRONMENT=github-hosted` 时直接连接并忽略 ambient proxy。明确的 `self-hosted` 环境中，Chat Completions 模型 `kimi-k2.7-code`、`glm-5.3`、`hy3` 使用独立直连 Agent；2026-10-10 已从 ci-review 的中国出口验证三者均返回非空最终内容及 `finish_reason=stop`。Muse Spark 1.3/1.2 直连返回 `403 RegionError`，使用已批准的模型代理：自托管 runner 可通过 `NEBULA_REVIEW_PROXY_URL=http://192.168.122.1:17890` 选择 szlab 内网 Mihomo；未设置该变量时，继续读取原有 `https_proxy` / `HTTPS_PROXY`，兼容 VPS `177.201.224.95:13128`。显式空值或不在白名单内的地址会拒绝请求，不会回退到 VPS 或直连。该变量只影响需要代理的模型，不修改 GitHub 的 runner 全局代理，也不改变 Kimi/GLM/Hy3 的直连。内网入口只允许明确的 self-hosted 环境，固定端口、不接受 URL 凭据、路径、查询或片段。未验证模型、其他协议和未知运行环境仍保留原代理要求，代理缺失或地址不匹配时拒绝直连。Claude Haiku 5.5（Messages）尚未从 ci-review 出口验证直连，因此在 self-hosted 上与 Muse 一样走已批准代理；代理失效时 Go 请求在本地被拒绝、不会发出，A/B 随即改问 Command Code 上的同一模型（直连），C 的 Command Code 主请求也直连，两路 quorum 不受代理单点影响。SDK 的代理认证只发往代理，不会在请求失败后切换出口重试。日志仅输出模型和 `direct` / `approved-proxy` 路由，不输出代理凭据。两路有效审查的 quorum 不变；Muse 出口失效时，B/C 的有效审查仍可满足门槛。
+Go 请求带 `NebulaLab-CI-Review/1.0` User-Agent 与每仓库/PR/Lane 稳定的 `x-opencode-session`。A/B 的固定 base 为 `https://opencode.ai/zen/go/v1`；2026-12-02 起没有线上配置路由到 Command Code；runner 里的实现仍保留（直连、不带 `x-opencode-session`，基址 `https://api.commandcode.ai/provider/v1`）。跨供应商兜底的请求按目标供应商处理：C 改发 Go 上的 `gpt-6-luna` 时带本 Lane 的 `x-opencode-session`；它走 Responses、不在直连名单内，在 self-hosted 上与 Muse 一样经已批准的模型代理（2026-10-19 从 szlab 实测：GPT-6 Luna 从中国出口直连 Go 返回 403 `unsupported_country_region_territory`）。`RUNNER_ENVIRONMENT=github-hosted` 时直接连接并忽略 ambient proxy。明确的 `self-hosted` 环境中，Chat Completions 模型 `kimi-k2.7-code`、`glm-5.3`、`hy3` 使用独立直连 Agent；2026-10-10 已从 ci-review 的中国出口验证三者均返回非空最终内容及 `finish_reason=stop`。Muse Spark 1.3/1.2 直连返回 `403 RegionError`，使用已批准的模型代理：自托管 runner 可通过 `NEBULA_REVIEW_PROXY_URL=http://192.168.122.1:17890` 选择 szlab 内网 Mihomo；未设置该变量时，继续读取原有 `https_proxy` / `HTTPS_PROXY`，兼容 VPS `177.201.224.95:13128`。显式空值或不在白名单内的地址会拒绝请求，不会回退到 VPS 或直连。该变量只影响需要代理的模型，不修改 GitHub 的 runner 全局代理，也不改变 Kimi/GLM/Hy3 的直连。内网入口只允许明确的 self-hosted 环境，固定端口、不接受 URL 凭据、路径、查询或片段。未验证模型、其他协议和未知运行环境仍保留原代理要求，代理缺失或地址不匹配时拒绝直连。Claude Haiku 5.5（Messages）尚未从 ci-review 出口验证直连，因此在 self-hosted 上与 Muse 一样走已批准代理；代理失效时 Go 请求在本地被拒绝、不会发出：NebulaLab 的 B/C 仍有 Anthropic 与 OpenAI 在前，开源仓库没有备用供应商，该 Lane 发布诊断。SDK 的代理认证只发往代理，不会在请求失败后切换出口重试。日志仅输出模型和 `direct` / `approved-proxy` 路由，不输出代理凭据。两路有效审查的 quorum 不变；Muse 出口失效时，NebulaLab 的 B/C 有效审查仍可满足门槛。
 
 VPS 的已有 Squid 只为 `opencode.ai` 配置 Mihomo parent 且 `never_direct`；GitHub 维持原路由。Mihomo 订阅更新、健康切换、故障不直连的服务器部署独立于本仓库，不保存节点、订阅或代理密码。
 
@@ -132,14 +129,14 @@ PR_AGENT_LANE_C_API_BASE
 
 供应商迁移不改 caller。例如 Lane B 换供应商时：
 
-1. 更新 Lane B 的 Key 与 API Base：普通槽位用 `scripts/set-lane-secret.ps1`，bundle 或多账号槽位按 [迁移说明](docs/nebulalab-openai-c-migration.md#key-rotation) 整份重写。
+1. 更新 Lane B 的 Key 与 API Base：普通槽位用 `scripts/set-lane-secret.ps1`，多账号槽位按 [迁移说明](docs/nebulalab-openai-c-migration.md#key-rotation) 整份重写。
 2. 修改目标仓库 JSON：`key_slots.B` 列出槽位里的供应商，以及 Lane B 的 `protocol`、`model` 和 `routes`。
 3. 用 `scripts/probe-provider.ps1` 做最小真实请求验证。
 4. 运行本地测试，提交并合并 `ci-central` PR。
 
 密钥不写入配置、日志、命令参数或提交。脚本通过安全提示读取 Key，并从 stdin 交给 `gh secret set`。
 
-脚本只写一把普通 Key。读取 Key 之前，它按中央配置检查每个目标，有一个不合适就整次拒绝，什么都不写：`key_slots` 里该槽位列了两家的，槽位是 version-1 JSON bundle，写入普通 Key 会让它失效；只列了一家付费 API（anthropic、openai）的，槽位里每个账号一行 Key，只写一把会丢掉其他账号。仓库名按不区分大小写匹配配置；在 `review-action/config/repositories` 里找不到配置的目标，槽位格式未知，也会被拒绝。2026-11-03 起脚本能写的只剩各仓库的 Lane A（Go）：所有仓库的 Lane C 和除 NebulaLab 外的 Lane B 都是 bundle，NebulaLab 的 Lane B 是 Anthropic 账号槽位。同一把 Key 往往同时在普通槽位和 bundle 里，轮换时每一处都要换，对照表见 [迁移说明](docs/nebulalab-openai-c-migration.md#key-rotation)。漏换的槽位发往该供应商的请求会收到 401：这条 Lane 会悄悄切到路由表的下一家，评论状态看不出来，其他 Lane 用到这个槽位的那一家也会失效；401 不算额度用尽，不会触发付费兜底。
+脚本只写一把普通 Key。读取 Key 之前，它按中央配置检查每个目标，有一个不合适就整次拒绝，什么都不写：`key_slots` 里该槽位列了两家的，槽位是 version-1 JSON bundle，写入普通 Key 会让它失效；只列了一家付费 API（anthropic、openai）的，槽位里每个账号一行 Key，只写一把会丢掉其他账号。仓库名按不区分大小写匹配配置；在 `review-action/config/repositories` 里找不到配置的目标，槽位格式未知，也会被拒绝。2026-12-02 起不再有两家的 bundle：开源仓库的 A/B/C 三个槽位都是 Go 的普通 Key，脚本都能写；NebulaLab 的 B（Anthropic）和 C（OpenAI）是多账号槽位，脚本拒绝，须整份重写。同一把 Go Key 在开源仓库的三个槽位里各有一份，轮换时每一处都要换，对照表见 [迁移说明](docs/nebulalab-openai-c-migration.md#key-rotation)。漏换的槽位发往 Go 的请求会收到 401：这条 Lane 发布诊断（开源仓库没有下一家）。
 
 一个槽位可以放同一供应商的多把 key（不同账号、各自的额度），每行一把；空行和首尾空白会被忽略，GitHub 会对多行 Secret 的每一行分别打码。只有一行时行为与以前完全相同。多把 key 一律按顺序使用（见“路由表”）。旧版 runner 会把多行当成一把坏 key，所以必须先让 caller 固定到支持多行的 ci-central 版本，再写入多行 Secret。
 
@@ -186,11 +183,11 @@ caller 只能选择档位，**不能传入任意 runner label**。这不是为�
 
 - `review_policy`：系统 prompt、diff 预算、单次请求超时和单模型总预算。`max_attempts` 必须为 `1`：每个模型最多一次产生输出的请求，禁止同模型重试。
 - `schema_version`：`2`。schema 1 的字段（Lane 的 `provider`、`credential_providers`、`primary`、`fallbacks`、`last_resort`、`key_weights`、`key_order`、`resend_unserved`，模型里的 `cross_provider`、`quota_overflow`）会被拒绝并指出替代字段，不会被悄悄忽略。
-- `key_slots`：每个 Lane 槽位里放哪几家的 key，例如 `{ "A": ["opencode-go"], "B": ["opencode-go", "anthropic"], "C": ["command-code", "openai"] }`。一家时是普通值（可多行多账号），两家时是 version-1 JSON bundle。一家供应商可以出现在多个槽位；Lane 请求某家时先用自己的槽位，自己没有就按 A、B、C 的顺序用第一个有的。自己的槽位未配置或格式无效时，这条 Lane 不发请求，发布配置诊断。
+- `key_slots`：每个 Lane 槽位里放哪几家的 key，例如 NebulaLab 的 `{ "A": ["opencode-go"], "B": ["anthropic"], "C": ["openai"] }`，开源仓库三个槽位都是 `["opencode-go"]`。一家时是普通值（可多行多账号），两家时是 version-1 JSON bundle（机制仍在，2026-12-02 起没有线上配置使用）。一家供应商可以出现在多个槽位；Lane 请求某家时先用自己的槽位，自己没有就按 A、B、C 的顺序用第一个有的。自己的槽位未配置或格式无效时，这条 Lane 不发请求，发布配置诊断。
 - `lanes[].id`：固定 `A`、`B` 或 `C`，也是这条 Lane 自己的 Secret 槽位。
-- `lanes[].routes`：一到三家供应商，按顺序尝试，每家一次，彼此不同，都必须出现在某个槽位里。第一家只写 `provider`，第一家是 `opencode-go` 时还可以写 `slow_resend`：`{ "after_ms": 60000, "min_chars_per_second": 350 }` 表示从第一个流式事件起算 `after_ms`（10000–300000）内正文加思考的平均速度低于 `min_chars_per_second` 时中止，同一请求在 Go 上再发一次（每条 Lane 每轮至多一次，只用剩下的时间、不再检查快慢；剩下不到 60 秒则不重发，直接问下一家）；后面的可以写 `id`（该供应商上的模型 ID，例如 Command Code 的 `meta/muse-spark-1.3-contributor`）和 `label`（标明这是另一个模型，如 NebulaLab C 的 GPT-6 Luna）。最后一家可以写 `"when": "plans_spent"`：必须是 anthropic 或 openai，排在 `opencode-go` 与 `command-code` 两家之后，所在 Lane 不能有 `first_pass`；可以带自己的 `model` 和 `first_pass`（完整模型配置，PR 还没有首审标记且本轮为完整审核时先发首审），模型协议必须是该付费 API 支持的（Anthropic 用 Messages，OpenAI 用 Responses 或 Chat Completions）。每一家都获得模型完整的时间窗口；Google 协议的 Lane 只能有一家。某家所在槽位未配置时跳过那一家。评论脚注写成 `Lane A: <模型> via <供应商> <模型 ID> (<第一家> unavailable)` 并加横幅说明，状态表显示“本供应商未产生可用审核，同模型经另一供应商运行中”。
-- `lanes[].protocol`：`openai-chat-completions`、`openai-responses`、`anthropic-messages` 或 `google-generate-content`。模型可用自己的 `protocol` 覆盖 Lane 协议（例如其余六个仓库 Lane C 的 OpenAI 付费兜底走 Responses，而这条 Lane 是 Chat Completions）。
-- `lanes[].advisory`：可选布尔值，默认 `false`。未配置 quorum 时，该 Lane 失败不单独阻塞；配置 `min_valid_lanes` 时所有有效 Lane 都计入数量，当前七个仓库均要求任意两路有效。至少保留一条非 advisory 的 Lane。
+- `lanes[].routes`：一到三家供应商（2026-12-02 起线上配置只有 `opencode-go`、`anthropic`、`openai` 三家，不用 `command-code` 与 `plans_spent`，两者仍能通过校验），按顺序尝试，每家一次，彼此不同，都必须出现在某个槽位里。第一家只写 `provider`，第一家是 `opencode-go` 时还可以写 `slow_resend`：`{ "after_ms": 60000, "min_chars_per_second": 350 }` 表示从第一个流式事件起算 `after_ms`（10000–300000）内正文加思考的平均速度低于 `min_chars_per_second` 时中止，同一请求在 Go 上再发一次（每条 Lane 每轮至多一次，只用剩下的时间、不再检查快慢；剩下不到 60 秒则不重发，直接问下一家）；后面的可以写 `id`（该供应商上的模型 ID，例如 Command Code 的 `meta/muse-spark-1.3-contributor`）和 `label`（标明这是另一个模型，如 NebulaLab C 的 GPT-6 Luna）。最后一家可以写 `"when": "plans_spent"`：必须是 anthropic 或 openai，排在 `opencode-go` 与 `command-code` 两家之后，所在 Lane 不能有 `first_pass`；可以带自己的 `model` 和 `first_pass`（完整模型配置，PR 还没有首审标记且本轮为完整审核时先发首审），模型协议必须是该付费 API 支持的（Anthropic 用 Messages，OpenAI 用 Responses 或 Chat Completions）。每一家都获得模型完整的时间窗口；Google 协议的 Lane 只能有一家。某家所在槽位未配置时跳过那一家。评论脚注写成 `Lane A: <模型> via <供应商> <模型 ID> (<第一家> unavailable)` 并加横幅说明，状态表显示“本供应商未产生可用审核，同模型经另一供应商运行中”。
+- `lanes[].protocol`：`openai-chat-completions`、`openai-responses`、`anthropic-messages` 或 `google-generate-content`。模型可用自己的 `protocol` 覆盖 Lane 协议（例如 NebulaLab Lane C 的 GPT-6 Luna 走 Responses，而 Lane B 是 Anthropic Messages；机制本身不限于某个仓库）。
+- `lanes[].advisory`：可选布尔值，默认 `false`。未配置 quorum 时，该 Lane 失败不单独阻塞；配置 `min_valid_lanes` 时所有有效 Lane 都计入数量，当前八个仓库均要求任意两路有效。至少保留一条非 advisory 的 Lane。
 - `lanes[].request_timeout_ms` 与 `lanes[].model_budget_ms`：可选的 Lane 级预算覆盖；未配置时继承 `review_policy`，因此放大慢模型预算不会改变其他 Lane。
 - 模型的 `request_timeout_ms`：可选单模型请求上限，优先于 Lane/仓库默认值，但仍受 Lane 的 `model_budget_ms` 限制。B 的 Haiku 显式设为 900000 ms（Lane 级上限与总预算为 1800000 ms）；C 的 Lane 级请求上限与 `model_budget_ms` 在所有仓库均为 900000 ms，C 的模型继承；A 的 Lane 级上限与总预算为 600000 ms。路由表上的每一家都获得完整的窗口；Go 因输出过慢重发时，重发只得到第一次剩下的时间。
 - `lanes[].model`：Lane 的模型，在路由表的每一家各请求一次。
@@ -198,11 +195,11 @@ caller 只能选择档位，**不能传入任意 runner label**。这不是为�
 - `omit_max_tokens`：仅用于明确要求省略 OpenAI `max_tokens` 的兼容端点。2026-09-16 起没有任何活动 Lane 使用它，字段保留给将来需要该请求形状的兼容端点；`openai-responses` 或 `google-generate-content` 协议下配置该字段会失败关闭。
 - `thinking_level` 只允许配置在实际协议为 `google-generate-content` 的模型上，`effort`（`low`/`medium`/`high`/`xhigh`/`max`）只允许配置在 `anthropic-messages` 模型上，`reasoning_effort` 只允许配置在 `openai-responses`（发送为 `reasoning.effort`）与 `openai-chat-completions`（发送为顶层 `reasoning_effort`，2026-11-20 为 DeepSeek 加入）模型上，`anthropic-messages` 模型不接受 `temperature`；违反时失败关闭。
 - Gemini 经 Go 时由 SDK 客户端走 `streamGenerateContent?alt=sse`：Go 只在 `https://opencode.ai/inference/go/v1` 提供 Gemini，因此 Lane 的 `/zen/go/v1` base 会映射过去，并带 `x-opencode-session` 与该 Lane 的出口策略。直接接 Google API 的 Lane（provider 不是 `opencode-go`）保留原来的单次 `generateContent` 请求。
-- 模型的 `reporting_calibration`（布尔）：在系统提示末尾追加“报告校准”，要求把有代码证据的可疑问题以 medium/low 置信度报告，而不是自行否决或放进 limitations。当前 Muse 1.3 与各仓库 Lane C 的模型（其余六个仓库的 DeepSeek V4.1 Flash、NebulaLab 的 GPT-6.1 Terra）及 OpenAI 付费兜底开启（路由表上的每一家沿用同一设置；GPT-6 Luna 沿用 Hy3 时的设置，2026-10-19 实测即带校准；MiniMax M3.1 Flash 在 2026-11-18、DeepSeek V4.1 Flash 在 2026-11-19 带校准实测）：上周生产中 Muse/Kimi/Hy3 有 76–87% 的有效审查报告 0 个问题；实测校准后 Muse 在 #1237/#1133/#1241 由 2/2/— 增至 5/4/3 条，Hy3 由 0/0/1 变为 1/2/1 条（逐条核对：1 条成立的边界情况、2 条误报；#1241 “批量导入未查看文件按内置默认解析”一条在 2026-10-16 复核时确认引擎会补出相同的默认参数，实际无影响），二者在干净改动上均无高置信度误报、难题仍 5/5。Haiku 不开启：它不校准已在大 PR 上报告 1–6 条，开启后 #1237 增至 8 条但干净改动出现 3 条（含 1 条高置信度误报）；effort xhigh/max 即使输出上限 120000 也会在大 PR 上把输出全部用于思考而无报告。
+- 模型的 `reporting_calibration`（布尔）：在系统提示末尾追加“报告校准”，要求把有代码证据的可疑问题以 medium/low 置信度报告，而不是自行否决或放进 limitations。当前 Muse 1.3 与各仓库 Lane C 的模型（其余七个仓库的 DeepSeek V4.1 Flash、NebulaLab 的 GPT-6.1 Terra）开启（2026-12-02 起不再有付费兜底；路由表上的每一家沿用同一设置；GPT-6 Luna 沿用 Hy3 时的设置，2026-10-19 实测即带校准；MiniMax M3.1 Flash 在 2026-11-18、DeepSeek V4.1 Flash 在 2026-11-19 带校准实测）：上周生产中 Muse/Kimi/Hy3 有 76–87% 的有效审查报告 0 个问题；实测校准后 Muse 在 #1237/#1133/#1241 由 2/2/— 增至 5/4/3 条，Hy3 由 0/0/1 变为 1/2/1 条（逐条核对：1 条成立的边界情况、2 条误报；#1241 “批量导入未查看文件按内置默认解析”一条在 2026-10-16 复核时确认引擎会补出相同的默认参数，实际无影响），二者在干净改动上均无高置信度误报、难题仍 5/5。Haiku 不开启：它不校准已在大 PR 上报告 1–6 条，开启后 #1237 增至 8 条但干净改动出现 3 条（含 1 条高置信度误报）；effort xhigh/max 即使输出上限 120000 也会在大 PR 上把输出全部用于思考而无报告。
 - Gemini 已知行为：Gemini 偶尔完全不思考（usage 不含 `thoughtsTokenCount`，约 15–30 秒返回）。目前只在 ci-central #63（diff 大量涉及模型思考内容的处理代码）上观察到：同一请求 6 次中 3 次不思考、3 次思考 1.2–3.1 万 tokens，固定或新 session 结果相同；同仓库 #61/#62 的 4 次与 NebulaLab PR 的二十多次均正常思考。评论脚注此时显示 `Thinking: 0 tokens`，便于在生产中统计频率。
 - Claude 经 Go 的 `/messages`（Anthropic 协议）调用，使用官方 `@anthropic-ai/sdk`，以 `x-api-key` 认证；Lane base 必须以 `/v1` 结尾。请求固定开启 adaptive thinking，深度只由 `effort` 控制。
 - Lane 可选 `first_pass`（与其他模型同样校验，id 不得与模型相同）：PR 还没有首审时，它排在模型前面先审，只发给路由表的第一家；成功后 Lane 评论写入 `ai-pr-review-first-pass:v1` 标记块，之后的提交只走主模型，并把这段首审原样折叠在评论底部（评论超过 GitHub 长度上限时保留标记、正文改为提示查看编辑历史）。首审失败时同一轮由模型按路由表审核且不写标记，下一个提交会再试首审。
-- NebulaLab 的 C 路：OpenAI `gpt-6.2-sol` 首审（high），随后 OpenAI `gpt-6.1-terra`（high）；OpenAI 没有可用审核时依次用 Go 和 Command Code 的 `gpt-6-luna`（同一协议、思考等级和输出预算），路由上的 `label` 标识实际出报告的 Luna。`key_slots.C` 为 `["openai", "command-code"]`。凭据格式、迁移顺序和回滚见 [迁移说明](docs/nebulalab-openai-c-migration.md)。
+- NebulaLab 的 C 路：OpenAI `gpt-6.2-sol` 首审（high），随后 OpenAI `gpt-6.1-terra`（high）；OpenAI 没有可用审核时改用 Go 的 `gpt-6-luna`（同一协议、思考等级和输出预算），路由上的 `label` 标识实际出报告的 Luna。`key_slots.C` 为 `["openai"]`（普通值，两个账号每行一把）。凭据格式、迁移顺序和回滚见 [迁移说明](docs/nebulalab-openai-c-migration.md)。
 - 多把 key：槽位里同一家的多把 key 一律按顺序使用（见“路由表”）。某把 key 因账号原因失败（额度/余额耗尽、401/403 认证失败、429 限流）时，同一模型的同一请求换下一把没试过的 key 再发一次，之后才走路由表的下一家；本供应商自身的故障（5xx、529 过载、超时、断流、空正文、证据契约失败）换 key 也救不回来，直接走下一家。同一轮里余额耗尽或被拒的 key 不再作为后续模型的起点。换 key 只用于路由表的第一家和付费兜底，中间那家只用它的第一把 key。评论脚注写成 `Lane C: <模型> · key 2/2`，换过 key 时加横幅说明，状态表显示“key 未能服务，同模型换同一 Secret 槽位的下一把 key 运行中”；日志和评论不出现 key 的任何片段。这是“不在本供应商重发”的第一个例外（用户 2026-10-23 批准）：换的是另一个账号，不是重试同一路由。第二个例外是 Go 上输出过慢时的一次重发（用户 2026-11-19 批准，见“路由表”下的说明），只在配了 `slow_resend` 的第一家上发生。2026-11-18 起不再按 PR 号分摊（`key_weights` 与 `key_order` 均已删除）。
 - Anthropic 请求的出口（用户 2026-11-03 放宽）：GitHub 托管 runner（`RUNNER_ENVIRONMENT=github-hosted`）在 GitHub 自己的网络上，直接连接，日志写 `egress=github-hosted-direct`；从我们自己的机器（自托管 runner）发出时，只允许在 `NEBULA_REVIEW_PROXY_URL=http://192.168.122.1:17890` 时发出：szlab Mihomo 对 `anthropic.com` 只路由到用户的台湾专用节点，没有其他出口。自托管 runner 上的 VPS 代理或直连一律拒绝并发布诊断。
 
@@ -221,8 +218,8 @@ reusable workflow 先解析并校验 40 位中央 ref：外部 caller 必须把 
 - Lane 主模型在本供应商成功时绝不调用跨供应商兜底。
 - 所有模型请求失败（包括超时、限流、认证、HTML 验证页、DNS/TLS、解析失败、空正文和不完整输出）都只把同一模型依路由表改发下一家，每家一次；槽位有多把 key 时，账号原因的失败先换另一把 key 发一次；所有路由都失败时，发布诊断或明确标记的不完整结果，不计为有效审核。未配置该 Lane 凭据时仍直接发布配置诊断，不发送请求。
 - 不做退避重试，不做可选参数修复后重发，不跟随 HTTP 重定向。A/B/C 并行，每路一旦完整成功或主备均结束就立即校验 PR head/state 并发布稳定评论；不等待其他 Lane。最终 job 仍等待各路结束后执行原有 quorum/required 门禁，不因提早发布而提早放行。
-- 当前每条 Lane 在本供应商与另一供应商各请求一次、逐路即时发布：A 的 Muse 每次 10 分钟，B 的 Haiku 每次 15 分钟，C 的模型每次 15 分钟（`model_budget_ms` 是单次请求的上限，不是 Lane 的累计时长）；三路统一由 SDK 客户端流式接入。SDK 及连接层超时与模型预算匹配，但 DNS/TLS、网络或供应商错误仍可能提前失败。
-- B 通过固定 Lane B 槽位调用 `claude-haiku-5-5`（Messages、effort high、输出上限 120000、diff 预算 120 万字符），失败一次立即经 Lane C 槽位改问 Command Code 上的 `claude-haiku-5-5`；C 在其余六个仓库先经 Lane A 槽位调用 Go 上的 `deepseek-v4.1-flash`（Chat Completions、报告校准、`reasoning_effort: "high"`、输出上限 196608、diff 预算 26 万字符），失败一次立即改问 Command Code 上的 `deepseek/deepseek-v4.1-flash`；Go 在自托管 runner 上直连（2026-11-19 从 szlab 直连 24 次全部受理）。DeepSeek V4.1 Flash 在 Go 与 Command Code 上的上下文都是 1M tokens，暂沿用仓库默认、也是 2026-11-19 实测所用的 26 万字符 diff 预算，超出部分按完整 hunk 省略并在 coverage 中注明；Gemini 专用的“两轮深审”合约只随 `google-generate-content` 协议发送。
+- 当前开源仓库的每条 Lane 只向 Go 请求一次，NebulaLab 的 B/C 先请求 Anthropic/OpenAI、必要时再请求 Go 一次，逐路即时发布：A 的 Muse 每次 10 分钟，B 的 Haiku 每次 15 分钟，C 的模型每次 15 分钟（`model_budget_ms` 是单次请求的上限，不是 Lane 的累计时长）；三路统一由 SDK 客户端流式接入。SDK 及连接层超时与模型预算匹配，但 DNS/TLS、网络或供应商错误仍可能提前失败。
+- B 通过固定 Lane B 槽位调用 `claude-haiku-5-5`（Messages、effort high、输出上限 120000、diff 预算 120 万字符），开源仓库（2026-12-02 起）只向 Go 发这一次请求，用 Lane 自己的槽位（`keySlotFor` 先取本 Lane 槽位，槽位里没有该供应商才按 A、B、C 顺序取第一个有的），失败即发布诊断；NebulaLab 的 B 先经 Lane B 槽位调用 Anthropic，失败后一次经 Lane A 槽位改问 Go 上的 `claude-haiku-5-5`。开源仓库的 C 调用 Go 上的 `deepseek-v4.1-flash`（Chat Completions、报告校准、`reasoning_effort: "high"`、输出上限 196608、diff 预算 26 万字符），不再改问其他供应商；NebulaLab 的 C 先经 Lane C 槽位调用 OpenAI，失败后一次经 Lane A 槽位改问 Go 上的 `gpt-6-luna`。Go 在自托管 runner 上直连（2026-11-19 从 szlab 直连 24 次全部受理）。DeepSeek V4.1 Flash 的上下文是 1M tokens，暂沿用仓库默认、也是 2026-11-19 实测所用的 26 万字符 diff 预算，超出部分按完整 hunk 省略并在 coverage 中注明；Gemini 专用的“两轮深审”合约只随 `google-generate-content` 协议发送。
 - B/C 的选型（2026-10-14）：Go Plus 按模型分别计月额度（Haiku $60、Gemini 4 Argon $240 限时双倍），订阅固定，目标是把好模型的额度用满。旧组合在 NebulaLab 上 2 天内 Kimi 有 17 次 900 秒截止、Hy3 有 17 次在约 300 秒被上游关流（成功最长 299 秒），B 是 81 次运行里 66 次的最慢 Lane。新模型在 NebulaLab #1241/#1237/#1133（7–23 万输入 tokens）实测：Haiku 5.5 effort high 146–211 秒全部有效、发现 3/5/2 条；effort max 在三个大 PR 上把 65536 个输出 token 全部用于思考、无报告，因此固定 high。Gemini 4 Argon thinking high 87–215 秒全部有效、难题 4/5–5/5，但真实 PR 上报告的问题数为 0：思考摘要显示它追踪到了真实问题却判为不可操作。Gemini 系统提示在深审合约后追加“报告校准”（可疑但有代码证据的问题以 medium/low 置信度报告，不丢进 limitations）后，#1237/#1241 分别报告 4/1 条（思考约 3.4 万 tokens、269–346 秒、每次约 $0.75–0.93），干净改动仍 0 误报、难题 5/5。Gemini 单次约 $0.34–1.03，成本过高，2026-10-15 撤下。
 - C 的选型（2026-10-15）：以质量为先、成本为门槛重测便宜与免费候选（同一组 #1237/#1241/#1133、合成难题与干净改动）。DeepSeek V4.1 Flash 在 6 次大 PR 中全部输出非 JSON；Qwen3.8 Flash 与 Step 5 Preview Free 大 PR 需 8–14 分钟；MiniMax M3 格式不稳且引用常不可校验（且只有显式发送 `thinking` 时才思考）；Omen Alpha 难题 1/5 且未在 Go 文档登记；Cat Jam Free 很快但真实 PR 几乎不报告、且不对中国地区开放；LongCat 2.5 Preview Free 13–15 分钟且频繁 429。校准后的 Hy3 115–156 秒完成全部大 PR、格式稳定，每次约 $0.02，因此作为 C 主模型，GLM 5.3 兜底。
 - C 的备用（2026-10-16）：GLM 5.3 兜底在 Command Code 上 3 个大 PR 全部未完成，生产中 16 次仅 3 次正常结束，单价约 $1.40/$4.40 每百万 tokens。改为 GLM 5.3 Flash（约 $0.15/$0.50，GOAT 单独 $60 额度）：同一组 #1237/#1241/#1133 与合成难题、干净改动上，从 szlab 经 Command Code 实测 6–8 分钟完成全部大 PR（65–69 tok/s，每次先思考约 3 万 tokens）、合约有效，难题 4/5、干净改动 1 条低置信度；但它常把代码证据缩写成 `...` 或夹带注释，大 PR 上 7 条发现只有 1 条通过证据校验（其余列入“审查范围与限制”待人工核实，其中包括 #1237 已核实为真的 OSError→`INSUFFICIENT_STORAGE`）。同期 Hy3 为 97/42/272/176/181 秒、6 条发现全部通过校验，因此 Hy3 继续做主模型，GLM 5.3 Flash 只做备用。GLM 5.3 FlashX 更快（250–318 秒），但干净改动出现 2 条高置信度误报，未采用；Flash 加报告校准没有带来更多可校验的发现，且有 1 次在 476 秒无输出断流，因此不开启。
@@ -231,10 +228,11 @@ reusable workflow 先解析并校验 40 位中央 ref：外部 caller 必须把 
 - C 改用 GPT-6 Luna（2026-10-19）：Command Code 的 GOAT 周额度于 10-19 用尽（返回 429 `RATE_LIMITED`，只有 message 写明 weekly usage limit 与重置时间），C 改问 Go 上的 Hy3 时仍常被上游关流（#1133 在 71 秒、#1296 在约 300 秒）。同日在 Go 上以本仓库 `dfe4da17` 的完整评审代码与提示词（含报告校准）重测同一组 #1237/#1241/#1133：GPT-6 Luna（只支持 Responses）3/3 有效、68–107 秒，三个 PR 合计发布 1 条发现，约 $0.10/$0.50 每百万 tokens；Hy3 2/3 有效（300、398 秒），发布 3/5 条且引用全部通过校验；Step 5 Preview 3/3 有效、137–263 秒，但 10 条发现中 8 条引用未通过校验，约 $1/$2.70；MiMo V2.6 Flash 1/3 有效，小 PR 也需约 437 秒；MiniMax M3.1 Flash Free 1/3 有效、630–900 秒，一次把 65536 个输出 token 用尽。用户决定 C 的定位是快速、稳定的第三路，深度发现由 A 的 Muse 与 B 的 Claude 承担，因此 C 改为 GPT-6 Luna，本家失败时经 Lane A 槽位改问 Go 上的同一模型。Command Code 上的 GPT-6 Luna 因当周额度用尽尚未实测；GPT-6 Luna 经 szlab 已批准代理出口能否受理，以合并后首个 exact-head Lane C 评论与日志验收。
 - C 改用 MiniMax M3.1 Flash（2026-11-18，NebulaLab 以外）：Go 用量预计月底不到月额度的 30%，用户要求在不超额的前提下换更好的模型。Go Plus 是一个每月 $240 的额度池，每个模型按“标价 × 240 ÷ 该模型月额度”扣（GPT-6 Luna 与 Haiku 4 倍、Muse 2 倍、Hy4 1 倍、MiniMax M3.1 Flash 3 倍；GLM-5.3 在 11-22 前是 0.24 倍，之后回到约 2 倍）。从 szlab 以生产 Lane C 的请求形状（报告校准、26 万字符 diff 预算）在 ci-central #84/#86/#88/#69 修复前的版本（后来修掉的问题作为对照）、合成难题、干净改动上实测：GPT-6 Luna 7/7 有效、中位 71 秒，但 7 次都没有命中对照问题；GLM-5.3 在 52K–96K 字符的 PR 上 4/7 把 65536 个输出 token 全部用于思考、没有报告（中位 555 秒）；Hy4 中位 469 秒、每次约 $0.13 额度、合成难题 3/5 且干净改动有误报；MiniMax M3.1 Flash 7/7 有效、中位 304 秒（166–609 秒）、每个 PR 约 $0.08 额度，命中 4 次对照问题（#69 的额度诊断、#84 的配置缺失放行与 PowerShell 5.1 兼容、#86 的 bundle 示例），干净改动 0 条，难题 4/5。显式 `reasoning_effort` 反而让它想得更少（high 2/5、xhigh 3/5，`max` 与不传相同），因此不传思考等级。用户接受 C 变慢到约 3–10 分钟。预计每月多用约 $25 额度。
 - C 改用 DeepSeek V4.1 Flash（2026-11-20，NebulaLab 以外）：MiniMax 上线后，Go 在 2026-11-19 的 5 次里有 4 次把它落到慢后端，Lane C 常在时限内写不完，用户认为它不合适。2026-11-19 晚（北京时间 23:27–00:50）从 szlab 以生产 Lane C 的请求形状，在同一组对照（ci-central #84/#86/#88/#69 修复前的版本、合成难题、跨文件契约题、两道干净改动）上每种配置跑 12 次：DeepSeek V4.1 Flash（high）大 PR 7 次中 6 次有效（1 次 900 秒截止），中位 612 秒（有效的 420–701 秒），每次思考约 6–12 万 token，速度 75–175 token/秒，慢在想得多而不是后端慢；对照问题按有效次数命中 4/5（#69 的诊断 2/2、#84 的配置缺失放行与 PowerShell 5.1 兼容各 1/1、#86 的 bundle 示例 0/1），是唯一抓到跨文件契约题租户隔离漏洞（P1）的配置之一，证据全部通过校验；误报为 #69 一条（称测试缺 `hy3` 的窗口，实际有）和两道干净改动共 3 条 P2；每个大 PR 约 $0.06 额度（Go 按 1.2 倍计，工作日 UTC 01–04、06–10 再翻倍）。MiniMax（不传思考等级）大 PR 只有 3/7 在 600 秒内完成、命中 2/6；MiniMax xhigh 7/7 在 600 秒内完成、命中 3/6，但常把证据包上反引号或把两行拼成一条，合成题的 7 条发现全部未通过校验；两者都漏了租户漏洞。DeepSeek max 大 PR 7 次中 5 次 900 秒截止；Qwen 3.8 Flash（Go 上只有 Messages）xhigh 大 PR 7 次中 5 次 900 秒截止。2026-10-15 记录的“DeepSeek V4.1 Flash 大 PR 全部输出非 JSON”是 10-17 更新之前的版本，这次 11 次完成的回复全部合约有效。因此 C 改为 DeepSeek V4.1 Flash high，时限保持 15 分钟（600 秒内只能完成 3/7），输出上限 196608（实测最多 122004），不配置 `slow_resend`；Command Code 上的同一模型是 `deepseek/deepseek-v4.1-flash`（2026-11-20 从其 `/models` 确认）。Command Code 没有余额，未实际生成过审核；同日从 szlab 探得它的 Chat Completions 在扣费前校验顶层 `reasoning_effort`（只收 `off`/`low`/`medium`/`high`/`xhigh`/`max`）：`high` 通过校验后才报余额不足，非法值直接返回 400 `param: reasoning_effort`。
+- 路由简化（用户 2026-12-02 决定）：开源档（ci-central、tools、resume-form-assistant-plugin、NebulaLab-Docs、NebulaLab-Plugins、AI-Thesis-Polisher，以及 NebulaGraph-License-Service）只经 OpenCode Go，去掉 Command Code 路由和付费最后兜底；NebulaLab 仍先走 Anthropic 与 OpenAI，Go 作为兜底，同样去掉 Command Code。模型、effort、时限和预算不变。TshyGO 名下 NebulaLab-Docs、NebulaLab-Plugins、resume-form-assistant-plugin 三份配置已迁往 ptjworks，按 `owner/name` 查找永远读不到，一并删除。Copilot 自动审核已在账号设置里关闭；CodeRabbit 只在 resume-form-assistant-plugin、AI-Thesis-Polisher、tools、ci-central 开启（见“统一 SDK 接入”一节末尾的 CodeRabbit 说明）。Command Code 路由与最后兜底此前的细节见上方各条（2026-10-18 至 2026-11-20），自 2026-12-02 起不再使用。
 - C 的选型（2026-10-06）：在同一套真实业务 PR（NebulaLab #1106、resume #235）与带隐藏缺陷的合成审核上实测 15 个 Go 模型。MiMo V2.6 Pro 在业务 PR 上需 24–28 分钟（22–42 tok/s），已不适合作为必跑 Lane；Hy3 在难度最高的合成题上与 MiMo V2.6 Pro、GLM 5.3 同样命中 5/5 隐藏缺陷且不误报干扰项，真实 PR 约 3–4 分钟、每次约 $0.015。Kimi K2.7 Code 同样快且能发现实质问题，但引用位置常需校验扣下，作 C 的同 Lane 备用。
 - B 的选型（2026-10-06）：GLM 5.3 审核最严谨，但在业务 PR 上每次 6–15 分钟、约 $0.20–0.26；按每月约 850 次审核会单独吃掉约 $170，接近 Go Plus 月额度（约 $180 模型用量），而额度耗尽会同时阻断共用同一账户的 A/B/C。B 因此改为 Kimi K2.7 Code（真实 PR 4–6 分钟、约 $0.10–0.14，曾命中其他模型才发现的关键问题），GLM 5.3 只在 Kimi 失败时兜底；预计每月约 $130–135。Muse Spark 1.3 在同一套实测中难题 5/5、零误报、真实 PR 1–1.5 分钟，继续作为 A。
 - 每个模型在每个供应商上最多一次产生输出的请求，单次窗口是截止上限（A 的 Muse 10 分钟，B 的 Haiku 15 分钟，C 的模型 15 分钟），提前失败立即改问路由表的下一家，无重试、退避或参数修复重发（2026-11-18 删除了从未开启的“未受理重发”）。唯一的例外是配了 `slow_resend` 的 Go 路由（目前没有 Lane 配置）：第一次输出过慢被中止后，同一请求在 Go 上再发一次，两次合计不超过该 Lane 的窗口。主模型在本供应商成功绝不跨供应商；实际经另一供应商生成时评论明确标记。模型是否可用以 exact-head Lane 评论和日志验收，不能用短探针或 wrapper 绿色检查代替。
-- Lane A 只用用户指定的 Muse Spark 1.3 Contributor：Go 上失败时改问 Command Code 上的同一模型，不再用 Muse Spark 1.2 Contributor 兜底（2026-10-18 起）。完整上下文、65536 输出上限、`reasoning_effort: xhigh`（NebulaLab 自 2026-11-18 起，与其余仓库相同），不加采样参数。
+- Lane A 只用用户指定的 Muse Spark 1.3 Contributor：Go 上失败时曾改问 Command Code 上的同一模型（2026-12-02 起不再，Go 失败即发布诊断），不再用 Muse Spark 1.2 Contributor 兜底（2026-10-18 起）。完整上下文、65536 输出上限、`reasoning_effort: xhigh`（NebulaLab 自 2026-11-18 起，与其余仓库相同），不加采样参数。
 - reusable job 兜底 70 分钟，覆盖 B、C 最多 30 分钟（本供应商与另一供应商各 15 分钟，三路并行）及准备/发布。NebulaLab 的 Lane B 在 PR 首个提交上先跑 Sonnet 首审，首审失败后才由 Haiku 本家、对家各跑一次，最坏 45 分钟，仍在 70 分钟内。正常 `stop` 即结束，不强迫模型消耗全部预算；30 分钟是保护上限，不保证每次都能生成。
 - 每个健康 Lane 只发布一条稳定标记评论；隐藏 reasoning 永不进入 PR 评论。
 - 未配置、失败或输出不完整的 Lane 会保留诊断/部分结果；有效 Lane 数不足 quorum（或未配置 quorum 时缺少必需 Lane）才在发布其他健康 Lane 后明确失败。
@@ -342,7 +340,7 @@ PR 在集中修复阶段保持 Draft。每次推送后，等待 Lane A/B/C、常
 # 只探测，不写 Secret；Key 通过安全提示输入
 pwsh ./scripts/probe-provider.ps1 -Lane B -Repository TshyGO/NebulaLab -ApiBase https://example.invalid/v1
 
-# 向业务仓库写普通的固定 Lane 槽位（目前只有 Lane A）；支持 -WhatIf；拒绝 bundle 与多账号槽位
+# 向业务仓库写普通的固定 Lane 槽位（开源仓库的 A/B/C 与 NebulaLab 的 Lane A，都是 Go 的普通 Key）；支持 -WhatIf；拒绝 bundle 与多账号槽位（NebulaLab 的 Lane B、C）
 pwsh ./scripts/set-lane-secret.ps1 -Lane A -ApiBase https://example.invalid/v1
 
 # 离线验证

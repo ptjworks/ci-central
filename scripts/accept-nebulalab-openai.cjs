@@ -8,7 +8,8 @@ const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const bundleHashes = Object.fromEntries(['review-runner.js','sdk-client.js'].map((name) => [name, createHash('sha256').update(fs.readFileSync(path.join(__dirname,'../review-action/dist',name))).digest('hex')]));
-const config = require('../review-action/config/repositories/TshyGO__NebulaLab.json');
+// Historical acceptance (2026-11): it needs NebulaLab's Command Code route and Lane C bundle, which the live config dropped on 2026-12-02.
+const config = require('../test/fixtures/command-code-nebulalab-config.json');
 const workflow = process.argv[2];
 if (!/^[a-f0-9]{40}$/.test(workflow || '')) throw new Error('Supply the tested 40-character commit');
 const report = JSON.stringify({ summary: 'Acceptance fixture reviewed', reviewed_files: ['src/candidate.js'], findings: [], limitations: [] });
