@@ -1811,6 +1811,19 @@ r = await scenario(healthy, {}, { rejectComment: (body) => body.includes('lane-A
 check('one comment failure leaves the lane without evidence while the other two carry the quorum', !r.error
   && r.posted.length === 2 && r.posted.some((body) => body.includes('lane-B')) && r.posted.some((body) => body.includes('lane-C')));
 
+r = await scenario(healthy, {}, { comments: [evidenceComment('A'), evidenceComment('B')], rejectComment: (body) => body.includes('lane-C') });
+check('two reused same-head lanes meet the quorum when the only new lane comment fails to publish', !r.error
+  && r.captured.map(({ lane }) => lane).join() === 'C' && r.posted.length === 0
+  && r.statusUpdates.at(-1).includes('| C | gpt-6-luna | 结果发布失败，不计入 quorum |')
+  && r.statusUpdates.at(-1).includes('有效发布：2/3')
+  && r.logs.some((line) => line.includes('Failed to post comment for Lane C.'))
+  && r.logs.some((line) => line.includes('Quorum gate: 2/3')));
+
+r = await scenario(healthy, {}, { rejectComment: (body) => body.startsWith('<!-- ai-pr-review-bot:lane-') });
+check('all lane comment writes failing with no reused evidence still throws', r.posted.length === 0
+  && r.error?.message === 'No AI PR Review comment could be posted for any configured model.'
+  && r.statusUpdates.at(-1).includes('有效发布：0/3'));
+
 // A comment that never posted is not evidence, whatever the model returned. Isolating
 // that the same way as the partial case: reject Lane A's comment and unprovision Lane C.
 r = await scenario(healthy, { LANE_C_KEY: '', LANE_C_API_BASE: '' }, { rejectComment: (body) => body.includes('lane-A') });
@@ -2206,18 +2219,25 @@ for (const useBundle of [false, true]) {
   r = await scenario(() => { throw new Error('model should not run'); }, {}, atHead(H2, { files: mergedMainFiles, commits: mergedTo(H2), comments: roundOne, useBundle }));
   check(`source/bundle ${useBundle} merging main without touching the PR's own lines skips every lane without a model call`, !r.error
     && r.captured.length === 0 && r.posted.length === 0
-    && r.statusUpdates.at(-1).includes(`| A | muse-spark-1.3-contributor | 复用此前提交的有效证据，未请求模型（提交 ${H1.slice(0, 7)} 的审核，中央版本 ${workflowSha.slice(0, 7)}；PR 自身改动未变，期间合并了其他分支，如 main） | muse-spark-1.3-contributor |`)
+    && r.statusUpdates.at(-1).includes(`| A | muse-spark-1.3-contributor | 复用此前提交的有效证据，未请求模型（提交 ${H1.slice(0, 7)} 的审核，中央版本 ${workflowSha.slice(0, 7)}；PR 自身改动未变，期间合并了其他分支，如 main） | muse-spark-1.3-contributor via opencode-go |`)
     && r.statusUpdates.at(-1).includes('有效发布：3/3') && r.logs.some((line) => line.includes('[Lane A] plan=skip')));
 }
 // Approved 2026-10-19: a trusted record from an older central version is reused when the PR's own
 // patch is identical, and the status table names that version next to the current one.
 const olderCentral = '0123abc'.padEnd(40, '0');
 r = await scenario(roundOneRoute, { PR_REVIEW_WORKFLOW_SHA: olderCentral }, atHead(H1, { files: [srcFile(), testFile(), otherFile()] }));
-const olderRoundOne = ['A', 'B', 'C'].map((lane) => ({ body: laneComment(r, lane) }));
+const olderRoundOne = ['A', 'B', 'C'].map((lane) => {
+  const lines = laneComment(r, lane).split('\n');
+  const state = readState(laneComment(r, lane), lane);
+  delete state.served_model;
+  delete state.served_provider;
+  lines[2] = encodeState(state);
+  return { body: lines.join('\n') };
+});
 r = await scenario(() => { throw new Error('model should not run'); }, {}, atHead(H2, { files: mergedMainFiles, commits: mergedTo(H2), comments: olderRoundOne }));
 check('an identical PR patch reuses a trusted record from an older central version and says which version', !r.error
   && r.captured.length === 0 && r.posted.length === 0
-  && r.statusUpdates.at(-1).includes(`提交 ${H1.slice(0, 7)} 的审核，中央版本 0123abc（当前 ${workflowSha.slice(0, 7)}）；PR 自身改动未变`));
+  && r.statusUpdates.at(-1).includes(`提交 ${H1.slice(0, 7)} 的审核，中央版本 0123abc（当前 ${workflowSha.slice(0, 7)}）；PR 自身改动未变，期间合并了其他分支，如 main） | muse-spark-1.3-contributor |`));
 r = await scenario(() => { throw new Error('model should not run'); }, {}, atHead(H2, { files: mergedMainFiles, commits: [one(H2, [root])], comments: roundOne }));
 check('a rebase that re-pushes the same PR-own change is skipped and says the history was rewritten', !r.error && r.captured.length === 0
   && r.statusUpdates.at(-1).includes('PR 自身改动未变，提交历史被改写（变基或重推）'));
@@ -2232,8 +2252,11 @@ check('only lanes whose visible review is the recorded valid one are skipped', !
   && r.statusUpdates.at(-1).includes('有效发布：3/3'));
 // Skipped lanes count toward the quorum; a failing third lane does not turn the run red.
 r = await scenario((call) => call.lane === 'C' || call.lane === 'A' ? reply(503, 'unavailable') : healthy(call), {},
-  atHead(H2, { files: mergedMainFiles, commits: mergedTo(H2), comments: [roundOne[0], roundOne[1], { body: roundOne[2].body.replace(/status=valid/, 'status=diagnostic') }] }));
-check('skipped lanes count as valid evidence for the quorum', !r.error && r.logs.some((line) => line.includes('Quorum gate: 2/3')));
+  atHead(H2, { files: mergedMainFiles, commits: mergedTo(H2), comments: [roundOne[0], roundOne[1], { body: roundOne[2].body.replace(/status=valid/, 'status=diagnostic') }],
+    rejectComment: (body) => body.includes('lane-C') }));
+check('unchanged-diff lanes meet the quorum when a new lane comment fails to publish', !r.error && r.posted.length === 0
+  && r.statusUpdates.at(-1).includes('| C | gpt-6-luna | 结果发布失败，不计入 quorum |')
+  && r.logs.some((line) => line.includes('Quorum gate: 2/3')));
 
 // Change 1: a small linear push is reviewed incrementally.
 const sinceH1 = linearCompare(H1, H2, [{ filename: 'src/a.ts', status: 'modified', additions: 1, deletions: 1,
@@ -2250,6 +2273,33 @@ const verdictA = (call) => call.lane === 'A' && isIncremental(call)
     previous_findings: [{ id: 'A1', status: 'fixed', reason: '已传入租户' }] }) : healthy(call);
 const linearRound = (extra = {}) => atHead(H2, { files: [srcFile('run(user, tenant)'), testFile(), otherFile()], commits: linearTo(H2),
   compare: { [`${H1}...${H2}`]: sinceH1 }, contents: { 'src/a.ts': srcText }, comments: [...roundOne, ...replies], ...extra });
+const unsortedFindings = [
+  { ...runFinding, priority: 'P2', title: 'Low priority' },
+  { ...runFinding, priority: 'P0', title: 'First high priority' },
+  { ...runFinding, priority: 'P1', title: 'Medium priority' },
+  { ...runFinding, priority: 'P0', title: 'Second high priority' },
+];
+const sortedFindingsById = { A1: 'First high priority', A2: 'Second high priority', A3: 'Medium priority', A4: 'Low priority' };
+const findingHeadings = (body) => body.match(/^#### P[012] · .*$/gm) ?? [];
+const savedFindingTitles = (body) => Object.fromEntries((readState(body, 'A')?.findings ?? []).map(({ id, title }) => [id, title]));
+r = await scenario((call) => call.lane === 'A'
+  ? report({ summary: '四处问题', reviewed_files: ['src/a.ts'], findings: unsortedFindings, limitations: [] }) : healthy(call), {},
+atHead(H1, { files: [srcFile(), testFile(), otherFile()] }));
+const sortedRound = ['A', 'B', 'C'].map((lane) => ({ body: laneComment(r, lane) }));
+check('findings and their IDs follow stable priority order in the comment and agree with the saved state', !r.error
+  && isDeepStrictEqual(findingHeadings(sortedRound[0].body), [
+    '#### P0 · A1 · First high priority', '#### P0 · A2 · Second high priority', '#### P1 · A3 · Medium priority', '#### P2 · A4 · Low priority',
+  ]) && isDeepStrictEqual(savedFindingTitles(sortedRound[0].body), sortedFindingsById));
+r = await scenario((call) => call.lane === 'A' && isIncremental(call)
+  ? report({ summary: '复核完成', reviewed_files: ['src/a.ts'], findings: [], limitations: [],
+    previous_findings: Object.keys(sortedFindingsById).map((id) => ({ id, status: 'still_present', reason: '仍存在' })) }) : healthy(call), {},
+linearRound({ comments: sortedRound }));
+const sortedRecheck = laneComment(r, 'A');
+check('incremental rechecks render in priority order and preserve the previous IDs', !r.error
+  && isDeepStrictEqual(findingHeadings(sortedRecheck), [
+    '#### P0 · A1 · 仍存在 · First high priority', '#### P0 · A2 · 仍存在 · Second high priority',
+    '#### P1 · A3 · 仍存在 · Medium priority', '#### P2 · A4 · 仍存在 · Low priority',
+  ]) && isDeepStrictEqual(savedFindingTitles(sortedRecheck), sortedFindingsById));
 const incrementalReportSchema = reviewJsonSchema({ incremental: true }).schema;
 for (const useBundle of [false, true]) {
   r = await scenario(verdictA, {}, linearRound({ useBundle }));
@@ -2542,6 +2592,23 @@ check('NebulaLab C: failed Sol tries Terra on OpenAI before Luna on Go', !r.erro
   && laneCCalls(r).map((call) => call.model).join(',') === 'gpt-6.2-sol,gpt-6.1-terra,gpt-6-luna'
   && laneCCalls(r).map((call) => call.headers.authorization).join(',') === 'Bearer openai-test-key,Bearer openai-test-key,Bearer lane-a-key'
   && laneCBody(r).includes('GPT-6 Luna') && r.statusUpdates.at(-1).includes('gpt-6-luna via opencode-go'));
+const liveNebulaConfig = JSON.parse(fs.readFileSync(path.join(here, '..', 'review-action', 'config', 'repositories', 'TshyGO__NebulaLab.json'), 'utf8'));
+const liveNebulaEgress = { ...openaiEgress, PR_REVIEW_CONFIG: JSON.stringify(liveNebulaConfig),
+  LANE_C_KEY: 'openai-test-key', LANE_C_API_BASE: 'https://lane-c.openai.example.test/v1' };
+r = await scenario((call) => openaiUnavailable(call) ? reply(503, 'unavailable') : healthy(call), liveNebulaEgress,
+  atHead(H1, { files: [srcFile(), testFile(), otherFile()], comments: [{ body: historicalCFirstPass('gpt-6.2-sol') }] }));
+const lunaRound = ['A', 'B', 'C'].map((lane) => ({ body: laneComment(r, lane) }));
+const lunaState = readState(lunaRound[2].body, 'C');
+check('NebulaLab C: fallback evidence stores the Terra policy and the Luna service route', !r.error
+  && laneCCalls(r).map(({ model }) => model).join() === 'gpt-6.1-terra,gpt-6-luna'
+  && lunaState?.model === 'gpt-6.1-terra' && lunaState.served_model === 'gpt-6-luna' && lunaState.served_provider === 'opencode-go');
+r = await scenario(healthy, liveNebulaEgress, atHead(H1, { comments: lunaRound }));
+check('NebulaLab C: reused same-head evidence shows Luna on Go under the Terra policy', !r.error && r.captured.length === 0
+  && r.statusUpdates.at(-1).includes('| C | gpt-6.1-terra | 复用当前提交的有效证据 | gpt-6-luna via opencode-go |'));
+r = await scenario(healthy, liveNebulaEgress, atHead(H2, { files: mergedMainFiles, commits: mergedTo(H2), comments: lunaRound }));
+check('NebulaLab C: unchanged-diff evidence is compatible with Terra and shows Luna on Go', !r.error && r.captured.length === 0
+  && r.statusUpdates.at(-1).split('\n').some((line) => line.startsWith('| C | gpt-6.1-terra | 复用此前提交的有效证据')
+    && line.endsWith('| gpt-6-luna via opencode-go |')));
 const unnamedFallback = structuredClone(nebulaConfig);
 delete unnamedFallback.lanes[2].routes[1].label;
 r = await scenario((call) => openaiUnavailable(call) ? reply(503, 'unavailable') : healthy(call), {

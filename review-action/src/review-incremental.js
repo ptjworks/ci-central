@@ -7,6 +7,7 @@
 // findings, and anything else means the full review the lane always did.
 
 const { createHash } = require('node:crypto');
+const { compareFindingPriority } = require('./review-report.js');
 
 const STATE_VERSION = 1;
 const STATE_LINE = /^<!-- ai-pr-review-state:v1 (\{.*\}) -->$/;
@@ -97,7 +98,7 @@ function validFinding(finding) {
 
 function validState(state, laneId) {
   if (!state || typeof state !== 'object' || Array.isArray(state) || state.v !== STATE_VERSION || state.lane !== laneId) return null;
-  const { head, workflow, base, prompt, model, mode, at, fp, files, findings, next, lossy } = state;
+  const { head, workflow, base, prompt, model, served_model, served_provider, mode, at, fp, files, findings, next, lossy } = state;
   if (typeof head !== 'string' || !SHA.test(head) || typeof workflow !== 'string' || !SHA.test(workflow) || ![undefined, true].includes(lossy)
     || typeof base !== 'string' || !base || base.length > 255
     || typeof prompt !== 'string' || !prompt || prompt.length > 64 || typeof model !== 'string' || !MODEL_ID.test(model)
@@ -108,7 +109,10 @@ function validState(state, laneId) {
     || !Array.isArray(findings) || findings.length > MAX_STATE_FINDINGS || !Number.isSafeInteger(next) || next < 1 || next > 1000000) return null;
   const checked = findings.map(validFinding);
   if (checked.some((finding) => !finding)) return null;
+  const hasServedRoute = typeof served_model === 'string' && served_model.trim()
+    && typeof served_provider === 'string' && served_provider.trim();
   return { v: STATE_VERSION, lane: laneId, head, workflow, base, prompt, model, mode, at, fp, files, findings: checked, next,
+    ...(hasServedRoute ? { served_model, served_provider } : {}),
     ...(lossy ? { lossy } : {}) };
 }
 
@@ -268,8 +272,8 @@ function nextFindings({ previous = [], statuses = [], fresh = [], laneId, next =
     else carried.push(finding);
   }
   let id = next;
+  for (const finding of fresh.toSorted(compareFindingPriority)) finding.id = `${laneId}${id++}`;
   for (const finding of fresh) {
-    finding.id = `${laneId}${id++}`;
     carried.push({ id: finding.id, ...Object.fromEntries(STORED_FIELDS.map((key) =>
       [key, Object.hasOwn(FINDING_LIMITS, key) ? clip(finding[key], FINDING_LIMITS[key]) : finding[key]])), status: 'open', head });
   }

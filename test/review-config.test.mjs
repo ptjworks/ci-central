@@ -40,6 +40,7 @@ const liveConfigs = () => fs.readdirSync(liveDirectory).filter((name) => name.en
   .map((name) => JSON.parse(fs.readFileSync(path.join(liveDirectory, name), 'utf8')));
 const routesOf = (config) => Object.fromEntries(config.lanes.map((lane) => [lane.id, lane.routes.map((route) => route.provider)]));
 for (const config of liveConfigs()) {
+  assert.doesNotMatch(config.review_policy.system_prompt, /Return concise Markdown in Chinese\.|\bfinal Markdown review\b/i, config.repository);
   for (const lane of config.lanes) {
     const providers = lane.routes.map((route) => route.provider);
     assert.ok(!providers.includes('command-code'), `${config.repository} ${lane.id}`);

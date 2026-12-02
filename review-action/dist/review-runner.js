@@ -603,11 +603,12 @@ var require_review_report = __commonJS({
   "review-action/src/review-report.js"(exports2, module2) {
     "use strict";
     var PROMPT_VERSION2 = "review-contract-v1";
+    var compareFindingPriority = (left, right) => left.priority.localeCompare(right.priority);
     var schema = {
-      summary: "\u7B80\u77ED\u7ED3\u8BBA\uFF1B\u53EA\u8BF4\u660E\u8FD9\u6B21\u6750\u6599\u652F\u6301\u7684\u7ED3\u679C",
-      reviewed_files: ["\u5B9E\u9645\u5BA1\u67E5\u7684\u5DF2\u63D0\u4F9B\u6587\u4EF6\u8DEF\u5F84"],
+      summary: "\u4E00\u5230\u4E09\u53E5\u7ED3\u8BBA\uFF0C\u4E0D\u80FD\u4E3A\u7A7A\uFF0C\u4E0D\u8D85\u8FC7 800 \u4E2A\u5B57\u7B26\uFF1B\u53EA\u8BF4\u660E\u8FD9\u6B21\u6750\u6599\u652F\u6301\u7684\u7ED3\u679C",
+      reviewed_files: ["\u5B9E\u9645\u5BA1\u67E5\u8FC7\u7684\u5DF2\u63D0\u4F9B\u6587\u4EF6\u8DEF\u5F84\uFF0C\u81F3\u5C11\u4E00\u4E2A"],
       findings: [{
-        priority: "P1",
+        priority: "P2",
         file: "\u5DF2\u63D0\u4F9B\u7684\u8DEF\u5F84",
         side: "new",
         line: 1,
@@ -616,7 +617,7 @@ var require_review_report = __commonJS({
         impact: "\u5B9E\u9645\u5F71\u54CD",
         evidence: "\u4ECE\u5DF2\u63D0\u4F9B diff \u590D\u5236\u7684\u4EE3\u7801\u7247\u6BB5",
         suggestion: "\u4FEE\u590D\u65B9\u5411",
-        confidence: "high"
+        confidence: "medium"
       }],
       limitations: ["\u672A\u5B8C\u6210\u7684\u9A8C\u8BC1\u3001\u7F3A\u5931\u6750\u6599\u6216\u5F85\u9A8C\u8BC1\u98CE\u9669\uFF1B\u4E0D\u8981\u5192\u5145\u5DF2\u8BC1\u5B9E\u7F3A\u9677"]
     };
@@ -646,6 +647,7 @@ var require_review_report = __commonJS({
         "Judge claims against the supplied code. You have no browsing or code-execution tools in this request; never claim to have run tests or inspected unavailable files.",
         "Report defects introduced or worsened by this change, supported by a concrete trigger, impact and an exact code quote from supplied material. Set side to new for head lines or old for removed/base lines. Use the hunk-header line numbers, or the numbered head-source lines without copying the number prefix into evidence. A head-source replacement does not provide deleted/base lines.",
         "Calibrate confidence honestly as high, medium or low; confidence is not an approval signal. Medium/low-confidence findings with concrete code evidence are unverified risks. Put evidence-free speculation, missing evidence, manual acceptance gaps and stylistic suggestions in limitations. Do not invent a defect to fill a quota.",
+        "Priority is how soon the defect must be fixed; confidence is how strongly the supplied code supports its trigger and impact. Set them independently. P0: must block the merge: data loss or corruption, a security or authorization breach, or a crash or hard failure on a path that ordinary use reaches. P1: should be fixed before merge: wrong results or broken behaviour that ordinary use reaches but that stays contained or recoverable, or a broken contract that another component relies on. P2: worth fixing but can follow: an edge case that needs unusual input or configuration, a minor or easily recovered effect, or a gap in tests, documentation or diagnostics. When two levels both seem to fit, choose the lower one. Do not raise priority to make a finding stand out, and do not lower it because confidence is low; name the remaining doubt in trigger instead.",
         "Never quote credentials, private documents or personal data; anchor sensitive findings using non-sensitive surrounding code.",
         "Keep all material defects; group duplicates with the same root cause. Do not restate the PR or publish private reasoning.",
         `Return a single JSON object, without a code fence or surrounding prose, in the following shape. Write human-readable prose in Chinese; keep JSON keys, file paths and code quotes unchanged. Do not translate enum values: priority is P0/P1/P2, side is new/old, confidence is high/medium/low${incremental ? ", previous_findings status is fixed/still_present/answered/unclear" : ""}. If no actionable defect exists, findings is [].`,
@@ -978,7 +980,7 @@ ${delimiter}`;
       const lines = ["", `### \u4E0A\u4E00\u8F6E\u53D1\u73B0\u590D\u6838\uFF08\u4E0A\u6B21\u6709\u6548\u5BA1\u6838\uFF1A\u63D0\u4EA4 ${shaTag(since)}\uFF09`];
       const remembered = [];
       const open = [];
-      for (const finding of previous) {
+      for (const finding of previous.toSorted(compareFindingPriority)) {
         const verdict = verdictOf.get(finding.id);
         if (finding.status === "answered" && (!verdict || verdict.status === "unclear" || verdict.status === "answered")) {
           if (verdict?.status === "answered") lines.push(`- ${short(finding)}\uFF1A${VERDICT_TEXT.answered}\u3002${safeText(verdict.reason || "")}`);
@@ -1019,7 +1021,7 @@ ${delimiter}`;
         report.findings.length ? "### \u6709\u8BC1\u636E\u652F\u6301\u7684\u53D1\u73B0" : "### \u672A\u53D1\u73B0\u6709\u8BC1\u636E\u652F\u6301\u7684\u5B9E\u8D28\u7F3A\u9677",
         ...report.unverified_count ? ["", `\u53E6\u6709 ${report.unverified_count} \u6761\u6A21\u578B\u53D1\u73B0\u7684\u4F4D\u7F6E\u6216\u4EE3\u7801\u5F15\u7528\u672A\u901A\u8FC7\u6821\u9A8C\uFF0C\u672A\u4F5C\u4E3A\u53D1\u73B0\u53D1\u5E03\uFF1B\u6807\u9898\u5217\u5728\u201C\u5BA1\u67E5\u8303\u56F4\u4E0E\u9650\u5236\u201D\u4E2D\uFF0C\u9700\u4EBA\u5DE5\u6838\u5B9E\u3002`] : []
       ];
-      for (const finding of report.findings) {
+      for (const finding of report.findings.toSorted(compareFindingPriority)) {
         lines.push(
           "",
           `#### ${finding.priority} \xB7 ${finding.id ? `${finding.id} \xB7 ` : ""}${finding.confidence === "high" ? "" : "\u5F85\u6838\u5B9E \xB7 "}${safeText(finding.title)}`,
@@ -1052,7 +1054,7 @@ ${delimiter}`;
         return reason + "> \u8F93\u51FA\u672A\u5B8C\u6574\u7ED3\u675F\uFF0C\u5269\u4F59\u7247\u6BB5\u65E0\u6CD5\u6EE1\u8DB3\u62A5\u544A\u5951\u7EA6\uFF1B\u4E0D\u5C55\u793A\u539F\u59CB JSON\uFF0C\u4E0D\u8BA1\u5165 quorum\u3002\n\n\u8BF7\u67E5\u770B\u672C\u6B21\u8FD0\u884C\u7684\u7ED3\u675F\u539F\u56E0\u4E0E token \u7EDF\u8BA1\u3002";
       }
     }
-    module2.exports = { PROMPT_VERSION: PROMPT_VERSION2, buildSystemPrompt: buildSystemPrompt2, reviewJsonSchema: reviewJsonSchema2, parseReview: parseReview2, renderReview: renderReview2, renderPartialReview: renderPartialReview2 };
+    module2.exports = { PROMPT_VERSION: PROMPT_VERSION2, buildSystemPrompt: buildSystemPrompt2, reviewJsonSchema: reviewJsonSchema2, parseReview: parseReview2, renderReview: renderReview2, renderPartialReview: renderPartialReview2, compareFindingPriority };
   }
 });
 
@@ -1090,14 +1092,13 @@ var require_review_status = __commonJS({
       runUrl,
       runId,
       lanes,
-      reusableLaneIds,
       initial = /* @__PURE__ */ new Map(),
       comments,
       quorum,
       logger
     }) {
       const rows = new Map(lanes.map((lane) => {
-        const first = reusableLaneIds.has(lane.id) ? { state: "reused" } : initial.get(lane.id) ?? {};
+        const first = initial.get(lane.id) ?? {};
         if (first.state && !Object.hasOwn(labels, first.state)) throw new Error("Unknown lane/status transition.");
         return [lane.id, { primary: lane.model.id, state: first.state ?? "running", served: first.served ?? null, detail: first.detail ?? null }];
       }));
@@ -1171,6 +1172,7 @@ var require_review_incremental = __commonJS({
   "review-action/src/review-incremental.js"(exports2, module2) {
     "use strict";
     var { createHash } = require("node:crypto");
+    var { compareFindingPriority } = require_review_report();
     var STATE_VERSION = 1;
     var STATE_LINE = /^<!-- ai-pr-review-state:v1 (\{.*\}) -->$/;
     var STATE_LIMIT = 24e3;
@@ -1247,10 +1249,11 @@ var require_review_incremental = __commonJS({
     }
     function validState(state, laneId) {
       if (!state || typeof state !== "object" || Array.isArray(state) || state.v !== STATE_VERSION || state.lane !== laneId) return null;
-      const { head, workflow, base, prompt, model, mode, at, fp, files, findings, next, lossy } = state;
+      const { head, workflow, base, prompt, model, served_model, served_provider, mode, at, fp, files, findings, next, lossy } = state;
       if (typeof head !== "string" || !SHA.test(head) || typeof workflow !== "string" || !SHA.test(workflow) || ![void 0, true].includes(lossy) || typeof base !== "string" || !base || base.length > 255 || typeof prompt !== "string" || !prompt || prompt.length > 64 || typeof model !== "string" || !MODEL_ID.test(model) || !["full", "incremental"].includes(mode) || typeof at !== "string" || !ISO.test(at) || !Number.isFinite(Date.parse(at)) || typeof fp !== "string" || !/^[0-9a-f]{64}$/.test(fp) || !(files === null || typeof files === "string" && /^[A-Za-z0-9_-]*$/.test(files) && Buffer.from(files, "base64url").length % FILE_HASH_BYTES === 0 && Buffer.from(files, "base64url").length <= MAX_FILE_HASHES * FILE_HASH_BYTES) || !Array.isArray(findings) || findings.length > MAX_STATE_FINDINGS || !Number.isSafeInteger(next) || next < 1 || next > 1e6) return null;
       const checked = findings.map(validFinding);
       if (checked.some((finding) => !finding)) return null;
+      const hasServedRoute = typeof served_model === "string" && served_model.trim() && typeof served_provider === "string" && served_provider.trim();
       return {
         v: STATE_VERSION,
         lane: laneId,
@@ -1265,6 +1268,7 @@ var require_review_incremental = __commonJS({
         files,
         findings: checked,
         next,
+        ...hasServedRoute ? { served_model, served_provider } : {},
         ...lossy ? { lossy } : {}
       };
     }
@@ -1378,8 +1382,8 @@ var require_review_incremental = __commonJS({
         else carried.push(finding);
       }
       let id = next;
+      for (const finding of fresh.toSorted(compareFindingPriority)) finding.id = `${laneId}${id++}`;
       for (const finding of fresh) {
-        finding.id = `${laneId}${id++}`;
         carried.push({ id: finding.id, ...Object.fromEntries(STORED_FIELDS.map((key) => [key, Object.hasOwn(FINDING_LIMITS, key) ? clip(finding[key], FINDING_LIMITS[key]) : finding[key]])), status: "open", head });
       }
       const allOpen = carried.filter((finding) => finding.status === "open");
@@ -1583,8 +1587,10 @@ async function runReview({
   }
   const isManualReview = context.eventName === "issue_comment";
   const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+  const initialStatus = /* @__PURE__ */ new Map();
+  const recordedServed = (state) => state?.served_model ? `${state.served_model} via ${state.served_provider}` : void 0;
   let statusPublisher;
-  const publisherFor = (initial = /* @__PURE__ */ new Map()) => createStatusPublisher({
+  const publisherFor = () => createStatusPublisher({
     github,
     owner,
     repo,
@@ -1595,12 +1601,12 @@ async function runReview({
     runId: context.runId,
     lanes,
     comments: existingComments,
-    reusableLaneIds: isManualReview ? /* @__PURE__ */ new Set() : reusableLaneIds,
-    initial,
+    initial: initialStatus,
     quorum: reviewPolicy.min_valid_lanes,
     logger: console
   });
   if (!isManualReview && reusableLaneIds.size) {
+    for (const id of reusableLaneIds) initialStatus.set(id, { state: "reused", served: recordedServed(laneRecords.get(id).state) });
     console.log(`Reusable valid review evidence for ${reviewHeadSha.slice(0, 7)}: ${[...reusableLaneIds].sort().map((lane) => `Lane ${lane}`).join(", ")}.`);
   }
   async function finishWithoutModels(message) {
@@ -1654,17 +1660,16 @@ async function runReview({
     const scope = sinceReviewScope({ commits: prCommits, reviewedHead: state.head });
     return state.head === reviewHeadSha ? "\u540C\u4E00\u63D0\u4EA4" : scope === "merged" ? "\u671F\u95F4\u5408\u5E76\u4E86\u5176\u4ED6\u5206\u652F\uFF0C\u5982 main" : scope === "linear" ? "\u65B0\u63D0\u4EA4\u6CA1\u6709\u6539\u53D8 PR \u81EA\u8EAB\u7684\u6539\u52A8" : scope === "rewritten" ? "\u63D0\u4EA4\u5386\u53F2\u88AB\u6539\u5199\uFF08\u53D8\u57FA\u6216\u91CD\u63A8\uFF09" : "\u63D0\u4EA4\u8FC7\u591A\uFF0C\u672A\u9010\u4E00\u6838\u5BF9";
   };
-  const initialStatus = /* @__PURE__ */ new Map();
   for (const lane of lanes) {
     if (plans.get(lane.id).mode !== "skip") continue;
     const { state } = laneRecords.get(lane.id);
     const why = skipReason(state);
     const central = `\u4E2D\u592E\u7248\u672C ${state.workflow.slice(0, 7)}${state.workflow === workflowSha ? "" : `\uFF08\u5F53\u524D ${workflowSha.slice(0, 7)}\uFF09`}`;
-    initialStatus.set(lane.id, { state: "unchanged", served: state.model, detail: `\u63D0\u4EA4 ${state.head.slice(0, 7)} \u7684\u5BA1\u6838\uFF0C${central}\uFF1BPR \u81EA\u8EAB\u6539\u52A8\u672A\u53D8\uFF0C${why}` });
+    initialStatus.set(lane.id, { state: "unchanged", served: recordedServed(state) ?? state.model, detail: `\u63D0\u4EA4 ${state.head.slice(0, 7)} \u7684\u5BA1\u6838\uFF0C${central}\uFF1BPR \u81EA\u8EAB\u6539\u52A8\u672A\u53D8\uFF0C${why}` });
     console.log(`[Lane ${lane.id}] plan=skip reason=unchanged reviewed=${state.head.slice(0, 7)} workflow=${state.workflow.slice(0, 7)} (${why}); the PR's own diff is identical, so no model is called.`);
   }
   if (lanes.every((lane) => ["reuse", "skip"].includes(plans.get(lane.id).mode))) {
-    statusPublisher = publisherFor(initialStatus);
+    statusPublisher = publisherFor();
     await finishWithoutModels(`Every configured Lane has valid review evidence for the PR's own diff at head ${reviewHeadSha}; skipping model requests.`);
     return;
   }
@@ -1689,7 +1694,7 @@ async function runReview({
   logPack(diffPack, DIFF_BUDGET);
   if (!material.some((file) => typeof file.patch === "string" && file.patch.trim() || typeof file.after_image === "string")) {
     console.log("::notice::No changed file has a text patch (binary, rename-only or unavailable); model review skipped. This is neither a failure nor an approval.");
-    statusPublisher = publisherFor(initialStatus);
+    statusPublisher = publisherFor();
     await statusPublisher.skip();
     return;
   }
@@ -1703,7 +1708,7 @@ async function runReview({
   const system = reviewPolicy.system_prompt;
   const kimiK3System = `${system} Focus on high-confidence, high-impact findings supported by the supplied file inventory and patch sample.`;
   const googleDeepReviewContract = "Perform two independent internal review passes before writing the final answer: first trace correctness, edge cases, error paths, and contract preservation; then challenge security, architecture boundaries, CI or configuration, and test adequacy. Treat the PR description and passing tests as claims to verify, not proof. Write findings first. Each actionable finding must include severity, exact file or diff-hunk evidence, impact, and a concrete fix. If no actionable finding remains, state the failure paths and invariants you checked plus residual risks. Concise means omit filler and praise, never analysis. Do not invent findings or expose hidden reasoning.";
-  const reportingCalibration = "Reporting calibration: surface every plausible defect you traced, not only the ones you are certain of. When your analysis finds a changed code path that could plausibly fail, regress, leak data, bypass a guard or break a cross-file contract (for example an unvalidated fallback value, a missing or misplaced check, an unhandled error path, or inconsistent assumptions between files), report it as a finding with an exact code quote and confidence medium or low, instead of dismissing it or moving it to limitations. Keep limitations for items that have no concrete code evidence. An empty findings list is correct only when you traced the changed paths and found no plausible defect. A missed defect costs more than a medium-confidence finding that a reviewer later rejects; do not invent defects that the code does not support.";
+  const reportingCalibration = "Reporting calibration: surface every plausible defect you traced, not only the ones you are certain of. A finding must name the behaviour that should still hold and show how this change breaks it: a supported caller, input, configuration or contract that now fails, regresses, leaks data or bypasses a guard. Before reporting, check the change against its stated intent in the supplied material (the PR description, linked issues, README and code comments). A behaviour the change introduces on purpose is not a regression, and disagreement with a design choice, a cost or a trade-off belongs in limitations, not findings; a stated intent never excuses a security, authorization or data-loss break. When your analysis finds a changed path that does break such a behaviour (for example an unvalidated fallback value, a missing or misplaced check, an unhandled error path, or inconsistent assumptions between files), report it with an exact code quote and confidence medium or low instead of dismissing it. Keep limitations for items with no concrete code evidence or no broken behaviour you can name. An empty findings list is correct only when you traced the changed paths and found no such break. A missed defect costs more than a medium-confidence finding that a reviewer later rejects; do not invent defects that the code does not support.";
   const calibrated = (model, text) => model.reporting_calibration ? `${text}
 
 ${reportingCalibration}` : text;
@@ -1938,7 +1943,7 @@ ${issueContext}` : "Referenced issues: none.",
     }
   }
   const lanesToReview = lanes.filter((lane) => ["full", "incremental"].includes(plans.get(lane.id).mode));
-  statusPublisher = publisherFor(initialStatus);
+  statusPublisher = publisherFor();
   if (reviewPolicy.max_attempts !== 1) {
     throw new Error("review_policy.max_attempts must be 1; model retries are disabled.");
   }
@@ -2642,7 +2647,7 @@ ${fence}
     const reviewedAt = (/* @__PURE__ */ new Date()).toISOString().replace(/\.\d{3}Z$/, "Z");
     const { servedBy, servedVia, servedKey, review, reasoningLength, reasoningUnit, status, firstPass } = result;
     const crossLabel = servedVia?.label;
-    const servedModelId = crossLabel ? servedVia.modelId : servedBy?.id;
+    const servedModelId = servedVia?.modelId ?? servedBy?.id;
     const keyText = servedKey ? ` \xB7 key ${servedKey.index + 1}/${servedKey.count}` : "";
     const viaText = servedVia?.lastResort ? ` via ${servedVia.provider} (last resort: plan quotas spent)${keyText}` : servedVia ? ` via ${servedVia.provider} ${servedVia.modelId} (${ownProvider(lane)} unavailable)` : keyText;
     const isFirstPass = firstPass === true && status === "valid";
@@ -2672,6 +2677,8 @@ ${fence}
       model: servedBy.id,
       mode: incrementalContexts.has(lane.id) ? "incremental" : "full",
       at: contextAt,
+      served_model: servedModelId,
+      served_provider: servedVia?.provider ?? ownProvider(lane),
       fp: identity.fingerprint,
       files: identity.files,
       findings: result.record.findings,
@@ -2764,7 +2771,7 @@ ${fence}
     }
   }
   if (staleReview) return;
-  if (posted === 0) {
+  if (posted === 0 && validLaneIds.size === 0) {
     throw new Error("No AI PR Review comment could be posted for any configured model.");
   }
   const failedAdvisoryLaneIds = lanes.filter((lane) => lane.advisory).map((lane) => lane.id).filter((laneId) => !validLaneIds.has(laneId));

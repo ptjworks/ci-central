@@ -18,9 +18,9 @@ const cell = (text) => String(text ?? '').replace(/[|`<>\r\n]/g, ' ');
 // `initial` sets a lane's first row: a skipped lane shows the earlier review it reuses and why,
 // and a lane reviewing incrementally or in full for a reason says so from the start.
 function createStatusPublisher({ github, owner, repo, pullNumber, head, workflow, runUrl, runId,
-  lanes, reusableLaneIds, initial = new Map(), comments, quorum, logger }) {
+  lanes, initial = new Map(), comments, quorum, logger }) {
   const rows = new Map(lanes.map((lane) => {
-    const first = reusableLaneIds.has(lane.id) ? { state: 'reused' } : initial.get(lane.id) ?? {};
+    const first = initial.get(lane.id) ?? {};
     if (first.state && !Object.hasOwn(labels, first.state)) throw new Error('Unknown lane/status transition.');
     return [lane.id, { primary: lane.model.id, state: first.state ?? 'running', served: first.served ?? null, detail: first.detail ?? null }];
   }));

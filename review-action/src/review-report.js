@@ -1,12 +1,13 @@
 'use strict';
 
 const PROMPT_VERSION = 'review-contract-v1';
+const compareFindingPriority = (left, right) => left.priority.localeCompare(right.priority);
 const schema = {
-  summary: '简短结论；只说明这次材料支持的结果',
-  reviewed_files: ['实际审查的已提供文件路径'],
-  findings: [{ priority: 'P1', file: '已提供的路径', side: 'new', line: 1, title: '问题标题',
+  summary: '一到三句结论，不能为空，不超过 800 个字符；只说明这次材料支持的结果',
+  reviewed_files: ['实际审查过的已提供文件路径，至少一个'],
+  findings: [{ priority: 'P2', file: '已提供的路径', side: 'new', line: 1, title: '问题标题',
     trigger: '具体触发条件', impact: '实际影响', evidence: '从已提供 diff 复制的代码片段',
-    suggestion: '修复方向', confidence: 'high' }],
+    suggestion: '修复方向', confidence: 'medium' }],
   limitations: ['未完成的验证、缺失材料或待验证风险；不要冒充已证实缺陷'],
 };
 const focus = {
@@ -39,6 +40,7 @@ function buildSystemPrompt(repositoryPrompt, lane, { incremental = false } = {})
     'Judge claims against the supplied code. You have no browsing or code-execution tools in this request; never claim to have run tests or inspected unavailable files.',
     'Report defects introduced or worsened by this change, supported by a concrete trigger, impact and an exact code quote from supplied material. Set side to new for head lines or old for removed/base lines. Use the hunk-header line numbers, or the numbered head-source lines without copying the number prefix into evidence. A head-source replacement does not provide deleted/base lines.',
     'Calibrate confidence honestly as high, medium or low; confidence is not an approval signal. Medium/low-confidence findings with concrete code evidence are unverified risks. Put evidence-free speculation, missing evidence, manual acceptance gaps and stylistic suggestions in limitations. Do not invent a defect to fill a quota.',
+    'Priority is how soon the defect must be fixed; confidence is how strongly the supplied code supports its trigger and impact. Set them independently. P0: must block the merge: data loss or corruption, a security or authorization breach, or a crash or hard failure on a path that ordinary use reaches. P1: should be fixed before merge: wrong results or broken behaviour that ordinary use reaches but that stays contained or recoverable, or a broken contract that another component relies on. P2: worth fixing but can follow: an edge case that needs unusual input or configuration, a minor or easily recovered effect, or a gap in tests, documentation or diagnostics. When two levels both seem to fit, choose the lower one. Do not raise priority to make a finding stand out, and do not lower it because confidence is low; name the remaining doubt in trigger instead.',
     'Never quote credentials, private documents or personal data; anchor sensitive findings using non-sensitive surrounding code.',
     'Keep all material defects; group duplicates with the same root cause. Do not restate the PR or publish private reasoning.',
     `Return a single JSON object, without a code fence or surrounding prose, in the following shape. Write human-readable prose in Chinese; keep JSON keys, file paths and code quotes unchanged. Do not translate enum values: priority is P0/P1/P2, side is new/old, confidence is high/medium/low${incremental ? ', previous_findings status is fixed/still_present/answered/unclear' : ''}. If no actionable defect exists, findings is [].`,
@@ -367,7 +369,7 @@ function renderRecheck(previous, verdicts, since) {
   const lines = ['', `### 上一轮发现复核（上次有效审核：提交 ${shaTag(since)}）`];
   const remembered = [];
   const open = [];
-  for (const finding of previous) {
+  for (const finding of previous.toSorted(compareFindingPriority)) {
     const verdict = verdictOf.get(finding.id);
     if (finding.status === 'answered' && (!verdict || verdict.status === 'unclear' || verdict.status === 'answered')) {
       if (verdict?.status === 'answered') lines.push(`- ${short(finding)}：${VERDICT_TEXT.answered}。${safeText(verdict.reason || '')}`);
@@ -401,7 +403,7 @@ function renderReview(report, context, { complete = true } = {}) {
       : '> 输出未完整结束，仅对可解析片段作引用定位校验；不计入 quorum，可能仍有遗漏。', '',
     report.findings.length ? '### 有证据支持的发现' : '### 未发现有证据支持的实质缺陷',
     ...(report.unverified_count ? ['', `另有 ${report.unverified_count} 条模型发现的位置或代码引用未通过校验，未作为发现发布；标题列在“审查范围与限制”中，需人工核实。`] : [])];
-  for (const finding of report.findings) {
+  for (const finding of report.findings.toSorted(compareFindingPriority)) {
     lines.push('', `#### ${finding.priority} · ${finding.id ? `${finding.id} · ` : ''}${finding.confidence === 'high' ? '' : '待核实 · '}${safeText(finding.title)}`,
       ...findingBody(finding));
   }
@@ -430,4 +432,4 @@ function renderPartialReview(text, context) {
   }
 }
 
-module.exports = { PROMPT_VERSION, buildSystemPrompt, reviewJsonSchema, parseReview, renderReview, renderPartialReview };
+module.exports = { PROMPT_VERSION, buildSystemPrompt, reviewJsonSchema, parseReview, renderReview, renderPartialReview, compareFindingPriority };

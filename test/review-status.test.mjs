@@ -18,7 +18,7 @@ function fixture({ stale = false, fail = false, comments = [] } = {}) {
   const publisher = createStatusPublisher({ github, owner: 'TshyGO', repo: 'sample', pullNumber: 1,
     head, workflow: 'c'.repeat(40), runUrl: 'https://github.com/TshyGO/sample/actions/runs/1', runId: 1,
     lanes: ['A', 'B', 'C'].map((id) => ({ id, model: { id: 'primary-' + id } })),
-    reusableLaneIds: new Set(), comments, quorum: 2, logger: { log: (text) => logs.push(text) } });
+    comments, quorum: 2, logger: { log: (text) => logs.push(text) } });
   return { publisher, writes, logs, deleted };
 }
 test('one current-head summary distinguishes running, cross-provider and completed lanes', async () => {
