@@ -130,9 +130,36 @@ test('narrative fields are plain prose while code quotes retain their original s
 test('no-findings output is valid when its actual supplied coverage is stated', () => {
   assert.doesNotThrow(() => parseReview(JSON.stringify({ ...report, findings: [] }), context));
 });
+test('a unique same-file quote relocates across hunks and corrects the side when necessary', () => {
+  for (const [line, evidence, expected] of [
+    [11, 'persist(user);', { line: 41, reported_line: 11, side: 'new' }],
+    [50, 'persist(user);', { line: 41, reported_line: 50, side: 'new' }],
+    [11, 'persist();', { line: 40, reported_line: 11, side: 'old' }],
+  ]) {
+    const changed = { ...report, findings: [{ ...report.findings[0], line, evidence }] };
+    const { line: actual, reported_line, side } = parseReview(JSON.stringify(changed), context).findings[0];
+    assert.deepEqual({ line: actual, reported_line, side }, expected);
+  }
+});
+test('relocation withholds an ambiguous quote on either side and never crosses files or hunks', () => {
+  const withRepeats = { ...file, patch: file.patch + '\n@@ -70 +71 @@\n-persist();\n+persist(user);' };
+  const other = { ...file, filename: 'src/other.js', patch: '@@ -1 +1 @@\n-old\n+otherFile();' };
+  const supplied = packDiff([withRepeats, other], 20000);
+  for (const [evidence, reason] of [
+    ['persist(user);', 'code quote location is ambiguous'], ['persist();', 'code quote location is ambiguous'],
+    ['otherFile();', 'code quote was not supplied on that side of the hunk'],
+    ['} persist(user);', 'code quote was not supplied on that side of the hunk'],
+  ]) {
+    const changed = { ...report, findings: [{ ...report.findings[0], evidence }] };
+    const parsed = parseReview(JSON.stringify(changed), supplied);
+    assert.deepEqual(parsed.findings, []);
+    assert.equal(parsed.unverified_count, 1);
+    assert.ok(parsed.limitations.at(-1).includes(reason));
+  }
+});
 test('wrong files, unseen lines and invented quotes are withheld as unverified claims', () => {
-  for (const mutation of [{ file: 'src/not-supplied.js' }, { line: 30 }, { evidence: 'missingCode()' },
-    { evidence: 'persist(user);' }, { evidence: 'return true;' }, { priority: 'urgent' }, { title: '' }]) {
+  for (const mutation of [{ file: 'src/not-supplied.js' }, { line: 30, evidence: 'missingCode()' }, { evidence: 'missingCode()' },
+    { priority: 'urgent' }, { title: '' }]) {
     const changed = structuredClone(report);
     Object.assign(changed.findings[0], mutation);
     const parsed = parseReview(JSON.stringify(changed), context);
@@ -298,15 +325,15 @@ test('honest lower confidence stays a labeled risk instead of triggering another
   assert.deepEqual(withheld.findings, []);
   assert.ok(withheld.limitations.at(-1).includes('code quote'));
 });
-test('removed-file findings can cite base lines without inventing head locations', () => {
+test('removed-file findings can cite base lines and correct a reported head side', () => {
   const deleted = packDiff([{ ...file, status: 'removed', patch: '@@ -10,2 +0,0 @@\n-authorize(user);\n-persist();' }], 1000);
   const removedReport = structuredClone(report);
   Object.assign(removedReport.findings[0], { side: 'old', line: 10, evidence: 'authorize(user);' });
   assert.doesNotThrow(() => parseReview(JSON.stringify(removedReport), deleted));
   removedReport.findings[0].side = 'new';
-  const withheld = parseReview(JSON.stringify(removedReport), deleted);
-  assert.deepEqual(withheld.findings, []);
-  assert.ok(withheld.limitations.at(-1).includes('outside supplied hunks'));
+  const corrected = parseReview(JSON.stringify(removedReport), deleted);
+  assert.equal(corrected.findings[0].side, 'old');
+  assert.equal(corrected.findings[0].line, 10);
 });
 // An incremental review supplies each changed file's PR change and its whole current text, so a
 // finding may quote code outside the changed hunks.

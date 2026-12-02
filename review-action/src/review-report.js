@@ -121,13 +121,13 @@ function quoteLocations(lines, firstLine, quote) {
   const text = normalized.join(' ');
   const wanted = normalize(quote);
   const matches = [];
-  for (let at = text.indexOf(wanted); at >= 0; at = text.indexOf(wanted, at + Math.max(1, wanted.length))) {
+  for (let at = text.indexOf(wanted); at >= 0; at = text.indexOf(wanted, at + 1)) {
     let start = 0, end = 0;
     for (let index = 0; index < offsets.length; index++) {
       if (offsets[index] <= at) start = index;
       if (offsets[index] <= at + wanted.length - 1) end = index;
     }
-    matches.push([firstLine + start, firstLine + end]);
+    matches.push([firstLine + start, firstLine + end, at - offsets[start]]);
   }
   return matches;
 }
@@ -274,25 +274,37 @@ function parseReview(text, context, { previous } = {}) {
     const file = supplied.get(finding.file);
     const rawSide = typeof finding.side === 'string' ? finding.side.trim().toLowerCase() : 'new';
     const sideNames = { head: 'new', base: 'old', '新': 'new', '新增侧': 'new', '旧': 'old', '删除侧': 'old' };
-    const side = Object.hasOwn(sideNames, rawSide) ? sideNames[rawSide] : rawSide;
-    if (!['new', 'old'].includes(side) || !Number.isSafeInteger(finding.line) || finding.line < 1
-        || !(side === 'old' ? file.old_ranges : file.ranges).some(([start, end]) => finding.line >= start && finding.line <= end)) throw new Error('Review contract: line is outside supplied hunks.');
+    let side = Object.hasOwn(sideNames, rawSide) ? sideNames[rawSide] : rawSide;
+    if (!['new', 'old'].includes(side) || !Number.isSafeInteger(finding.line) || finding.line < 1) throw new Error('Review contract: line is outside supplied hunks.');
     const evidence = plain(finding.evidence, 'evidence');
-    const locate = (hunks) => hunks.flatMap(hunk => {
-      const ranges = side === 'old' ? hunk.old_ranges : hunk.ranges;
-      if (!ranges.some(([start, end]) => finding.line >= start && finding.line <= end)) return [];
-      return quoteLocations(side === 'old' ? hunk.old_code : hunk.new_code, ranges[0][0], evidence);
-    });
-    let locations = locate(file.hunks);
-    if (!locations.length) throw new Error('Review contract: code quote was not supplied on that side of the hunk.');
-    let aligned = locations.find(([start, end]) => finding.line >= start && finding.line <= end);
+    const containsReportedLine = ([start, end]) => finding.line >= start && finding.line <= end;
+    const rangesOn = (hunk, onSide) => onSide === 'old' ? hunk.old_ranges : hunk.ranges;
+    const locate = (hunks, onSide) => [...new Map(hunks.flatMap(hunk => {
+      const ranges = rangesOn(hunk, onSide);
+      if (!ranges.length) return [];
+      return quoteLocations(onSide === 'old' ? hunk.old_code : hunk.new_code, ranges[0][0], evidence)
+        .map(location => [location.join(':'), location]);
+    })).values()];
+    const localHunks = file.hunks.filter(hunk => rangesOn(hunk, side).some(containsReportedLine));
+    let locations = locate(localHunks, side);
+    const aligned = locations.some(containsReportedLine);
     // A quote repeated elsewhere in a whole supplied file, or found both in a changed hunk and in the
     // whole file around it, must not make a slightly wrong line ambiguous when the changed hunks
     // alone pin it, as they would in a full review.
-    if (!aligned && locations.length !== 1) {
-      const inChanges = locate(file.hunks.filter((hunk) => hunk.full_text !== true));
+    if (!aligned && locations.length > 1) {
+      const inChanges = locate(localHunks.filter((hunk) => hunk.full_text !== true), side);
       if (inChanges.length === 1) locations = inChanges;
-      aligned = undefined;
+    }
+    if (!locations.length) {
+      locations = locate(file.hunks, side);
+      if (!locations.length) {
+        side = side === 'old' ? 'new' : 'old';
+        locations = locate(file.hunks, side);
+      }
+    }
+    if (!locations.length) {
+      if (!localHunks.length) throw new Error('Review contract: line is outside supplied hunks.');
+      throw new Error('Review contract: code quote was not supplied on that side of the hunk.');
     }
     if (!aligned && locations.length !== 1) throw new Error('Review contract: code quote location is ambiguous.');
     const line = aligned ? finding.line : locations[0][0];
