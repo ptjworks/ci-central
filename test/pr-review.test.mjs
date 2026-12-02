@@ -2250,6 +2250,33 @@ const verdictA = (call) => call.lane === 'A' && isIncremental(call)
     previous_findings: [{ id: 'A1', status: 'fixed', reason: '已传入租户' }] }) : healthy(call);
 const linearRound = (extra = {}) => atHead(H2, { files: [srcFile('run(user, tenant)'), testFile(), otherFile()], commits: linearTo(H2),
   compare: { [`${H1}...${H2}`]: sinceH1 }, contents: { 'src/a.ts': srcText }, comments: [...roundOne, ...replies], ...extra });
+const unsortedFindings = [
+  { ...runFinding, priority: 'P2', title: 'Low priority' },
+  { ...runFinding, priority: 'P0', title: 'First high priority' },
+  { ...runFinding, priority: 'P1', title: 'Medium priority' },
+  { ...runFinding, priority: 'P0', title: 'Second high priority' },
+];
+const sortedFindingsById = { A1: 'First high priority', A2: 'Second high priority', A3: 'Medium priority', A4: 'Low priority' };
+const findingHeadings = (body) => body.match(/^#### P[012] · .*$/gm) ?? [];
+const savedFindingTitles = (body) => Object.fromEntries((readState(body, 'A')?.findings ?? []).map(({ id, title }) => [id, title]));
+r = await scenario((call) => call.lane === 'A'
+  ? report({ summary: '四处问题', reviewed_files: ['src/a.ts'], findings: unsortedFindings, limitations: [] }) : healthy(call), {},
+atHead(H1, { files: [srcFile(), testFile(), otherFile()] }));
+const sortedRound = ['A', 'B', 'C'].map((lane) => ({ body: laneComment(r, lane) }));
+check('findings and their IDs follow stable priority order in the comment and agree with the saved state', !r.error
+  && isDeepStrictEqual(findingHeadings(sortedRound[0].body), [
+    '#### P0 · A1 · First high priority', '#### P0 · A2 · Second high priority', '#### P1 · A3 · Medium priority', '#### P2 · A4 · Low priority',
+  ]) && isDeepStrictEqual(savedFindingTitles(sortedRound[0].body), sortedFindingsById));
+r = await scenario((call) => call.lane === 'A' && isIncremental(call)
+  ? report({ summary: '复核完成', reviewed_files: ['src/a.ts'], findings: [], limitations: [],
+    previous_findings: Object.keys(sortedFindingsById).map((id) => ({ id, status: 'still_present', reason: '仍存在' })) }) : healthy(call), {},
+linearRound({ comments: sortedRound }));
+const sortedRecheck = laneComment(r, 'A');
+check('incremental rechecks render in priority order and preserve the previous IDs', !r.error
+  && isDeepStrictEqual(findingHeadings(sortedRecheck), [
+    '#### P0 · A1 · 仍存在 · First high priority', '#### P0 · A2 · 仍存在 · Second high priority',
+    '#### P1 · A3 · 仍存在 · Medium priority', '#### P2 · A4 · 仍存在 · Low priority',
+  ]) && isDeepStrictEqual(savedFindingTitles(sortedRecheck), sortedFindingsById));
 const incrementalReportSchema = reviewJsonSchema({ incremental: true }).schema;
 for (const useBundle of [false, true]) {
   r = await scenario(verdictA, {}, linearRound({ useBundle }));

@@ -1,6 +1,7 @@
 'use strict';
 
 const PROMPT_VERSION = 'review-contract-v1';
+const compareFindingPriority = (left, right) => left.priority.localeCompare(right.priority);
 const schema = {
   summary: '一到三句结论，不能为空，不超过 800 个字符；只说明这次材料支持的结果',
   reviewed_files: ['实际审查过的已提供文件路径，至少一个'],
@@ -368,7 +369,7 @@ function renderRecheck(previous, verdicts, since) {
   const lines = ['', `### 上一轮发现复核（上次有效审核：提交 ${shaTag(since)}）`];
   const remembered = [];
   const open = [];
-  for (const finding of previous) {
+  for (const finding of previous.toSorted(compareFindingPriority)) {
     const verdict = verdictOf.get(finding.id);
     if (finding.status === 'answered' && (!verdict || verdict.status === 'unclear' || verdict.status === 'answered')) {
       if (verdict?.status === 'answered') lines.push(`- ${short(finding)}：${VERDICT_TEXT.answered}。${safeText(verdict.reason || '')}`);
@@ -402,7 +403,7 @@ function renderReview(report, context, { complete = true } = {}) {
       : '> 输出未完整结束，仅对可解析片段作引用定位校验；不计入 quorum，可能仍有遗漏。', '',
     report.findings.length ? '### 有证据支持的发现' : '### 未发现有证据支持的实质缺陷',
     ...(report.unverified_count ? ['', `另有 ${report.unverified_count} 条模型发现的位置或代码引用未通过校验，未作为发现发布；标题列在“审查范围与限制”中，需人工核实。`] : [])];
-  for (const finding of report.findings) {
+  for (const finding of report.findings.toSorted(compareFindingPriority)) {
     lines.push('', `#### ${finding.priority} · ${finding.id ? `${finding.id} · ` : ''}${finding.confidence === 'high' ? '' : '待核实 · '}${safeText(finding.title)}`,
       ...findingBody(finding));
   }
@@ -431,4 +432,4 @@ function renderPartialReview(text, context) {
   }
 }
 
-module.exports = { PROMPT_VERSION, buildSystemPrompt, reviewJsonSchema, parseReview, renderReview, renderPartialReview };
+module.exports = { PROMPT_VERSION, buildSystemPrompt, reviewJsonSchema, parseReview, renderReview, renderPartialReview, compareFindingPriority };

@@ -7,6 +7,7 @@
 // findings, and anything else means the full review the lane always did.
 
 const { createHash } = require('node:crypto');
+const { compareFindingPriority } = require('./review-report.js');
 
 const STATE_VERSION = 1;
 const STATE_LINE = /^<!-- ai-pr-review-state:v1 (\{.*\}) -->$/;
@@ -268,8 +269,8 @@ function nextFindings({ previous = [], statuses = [], fresh = [], laneId, next =
     else carried.push(finding);
   }
   let id = next;
+  for (const finding of fresh.toSorted(compareFindingPriority)) finding.id = `${laneId}${id++}`;
   for (const finding of fresh) {
-    finding.id = `${laneId}${id++}`;
     carried.push({ id: finding.id, ...Object.fromEntries(STORED_FIELDS.map((key) =>
       [key, Object.hasOwn(FINDING_LIMITS, key) ? clip(finding[key], FINDING_LIMITS[key]) : finding[key]])), status: 'open', head });
   }
