@@ -155,15 +155,20 @@ function unwrapEvidence(text) {
   return fencedQuote?.[2] ?? inlineQuote?.[1] ?? text;
 }
 
-function locateEvidence(file, reportedLine, reportedSide, evidence, markedSide) {
-  const containsReportedLine = ([start, end]) => reportedLine >= start && reportedLine <= end;
-  const rangesOn = (hunk, side) => side === 'old' ? hunk.old_ranges : hunk.ranges;
-  const locate = (hunks, side) => [...new Map(hunks.flatMap(hunk => {
+const rangesOn = (hunk, side) => side === 'old' ? hunk.old_ranges : hunk.ranges;
+const otherSide = (side) => side === 'old' ? 'new' : 'old';
+function locationsIn(hunks, side, evidence) {
+  return [...new Map(hunks.flatMap(hunk => {
     const ranges = rangesOn(hunk, side);
     if (!ranges.length) return [];
     return quoteLocations(side === 'old' ? hunk.old_code : hunk.new_code, ranges[0][0], evidence)
       .map(location => [location.join(':'), location]);
   })).values()];
+}
+
+function locateEvidence(file, reportedLine, reportedSide, evidence, markedSide) {
+  const containsReportedLine = ([start, end]) => reportedLine >= start && reportedLine <= end;
+  const locate = (hunks, side) => locationsIn(hunks, side, evidence);
   let side = markedSide ?? reportedSide;
   const localHunks = side === reportedSide ? file.hunks.filter(hunk => rangesOn(hunk, side).some(containsReportedLine)) : [];
   let locations = locate(localHunks, side);
@@ -176,11 +181,24 @@ function locateEvidence(file, reportedLine, reportedSide, evidence, markedSide) 
   if (!locations.length) {
     locations = locate(file.hunks, side);
     if (!locations.length && !markedSide) {
-      side = side === 'old' ? 'new' : 'old';
+      side = otherSide(side);
       locations = locate(file.hunks, side);
     }
   }
   return { locations, aligned, side };
+}
+
+function locateFragments(file, reportedSide, evidence) {
+  const fragments = evidence.split(/\.{3}|…/).map(normalize);
+  if (fragments.length < 2 || fragments.some(fragment => fragment.length < 12)) return null;
+  const [first, ...rest] = fragments;
+  for (const side of [reportedSide, otherSide(reportedSide)]) {
+    const locations = locationsIn(file.hunks, side, first);
+    if (locations.length && rest.every(fragment => file.hunks.some(hunk => locationsIn([hunk], side, fragment).length))) {
+      return { locations, aligned: false, side };
+    }
+  }
+  return null;
 }
 
 const isJsonObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -338,6 +356,13 @@ function parseReview(text, context, { previous } = {}) {
     if (!match.locations.length && stripped && stripped.evidence !== evidence) {
       evidence = stripped.evidence;
       match = locateEvidence(file, finding.line, reportedSide, evidence, stripped.side);
+    }
+    if (!match.locations.length) {
+      const fragments = locateFragments(file, reportedSide, unwrapped);
+      if (fragments) {
+        match = fragments;
+        evidence = finding.evidence;
+      }
     }
     const { locations, aligned, side } = match;
     if (!locations.length) {

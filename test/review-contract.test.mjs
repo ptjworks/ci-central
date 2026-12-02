@@ -206,6 +206,37 @@ test('quotes can skip blank source lines without shifting the matched line numbe
     assert.equal(finding.evidence, evidence);
   }
 });
+test('ellipsis-separated fragments can cite different hunks of the same side and file', () => {
+  const first = 'return user.tenant === tenant;';
+  const second = 'persistAccount(user);';
+  const supplied = packDiff([{ ...file, patch: file.patch.replace('persist(user);', second) }], 20000);
+  for (const [evidence, expectedLine] of [[`${first}\n...\n${second}`, 11], [` ${second} … ${first} `, 41]]) {
+    const changed = { ...report, findings: [{ ...report.findings[0], line: 12, evidence }] };
+    const [finding] = parseReview(JSON.stringify(changed), supplied).findings;
+    assert.equal(finding?.line, expectedLine);
+    assert.equal(finding.reported_line, 12);
+    assert.equal(finding.side, 'new');
+    assert.equal(finding.evidence, evidence);
+  }
+});
+test('ellipsis evidence is withheld for short, missing, cross-file, mixed-side or ambiguous fragments', () => {
+  const first = 'return user.tenant === tenant;';
+  const second = 'persistAccount(user);';
+  const repeated = { ...file, patch: file.patch + `\n@@ -70 +71 @@\n-${second}\n+${first}` };
+  const other = { ...file, filename: 'src/other.js', patch: `@@ -1 +1 @@\n-old\n+${second}` };
+  const supplied = packDiff([repeated, other], 20000);
+  for (const evidence of [`${first} ... ${second}`, `${first} … }`, `${first} …`, `${first} … neverSupplied();`]) {
+    const changed = { ...report, findings: [{ ...report.findings[0], evidence }] };
+    const parsed = parseReview(JSON.stringify(changed), supplied);
+    assert.deepEqual(parsed.findings, []);
+    assert.equal(parsed.unverified_count, 1);
+  }
+  const evidence = `${first} ... if (!user) throw new Error();`;
+  const changed = { ...report, findings: [{ ...report.findings[0], evidence }] };
+  const ambiguous = parseReview(JSON.stringify(changed), supplied);
+  assert.deepEqual(ambiguous.findings, []);
+  assert.ok(ambiguous.limitations.at(-1).includes('code quote location is ambiguous'));
+});
 test('wrong files, unseen lines and invented quotes are withheld as unverified claims', () => {
   for (const mutation of [{ file: 'src/not-supplied.js' }, { line: 30, evidence: 'missingCode()' }, { evidence: 'missingCode()' },
     { priority: 'urgent' }, { title: '' }]) {
