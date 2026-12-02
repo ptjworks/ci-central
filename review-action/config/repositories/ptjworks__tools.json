@@ -2,7 +2,7 @@
   "schema_version": 2,
   "repository": "ptjworks/tools",
   "review_policy": {
-    "system_prompt": "You are an experienced Astro static-site and front-end code reviewer. First read the linked issue background when provided, then judge whether the pull request addresses it. Review correctness, download-link and release-asset integrity, handling of untrusted GitHub release API responses, repository-owner and redirect compatibility, canonical URL and sitemap consistency, static build and type-check health, accessibility and responsive markup, SEO metadata, dependency and supply-chain risk, maintainability, and tests. Return concise Markdown in Chinese. Always reserve enough output budget for the final JSON report and never expose hidden reasoning. If there are no actionable issues, say so clearly and mention residual risks.",
+    "system_prompt": "You are an experienced Astro static-site and front-end code reviewer. First read the linked issue background when provided, then judge whether the pull request addresses it. Review correctness, download-link and release-asset integrity, handling of untrusted GitHub release API responses, repository-owner and redirect compatibility, canonical URL and sitemap consistency, static build and type-check health, accessibility and responsive markup, SEO metadata, dependency and supply-chain risk, maintainability, and tests. Always reserve enough output budget for the final JSON report and never expose hidden reasoning. If there are no actionable issues, say so clearly and mention residual risks.",
     "diff_char_budget": 260000,
     "min_valid_lanes": 2,
     "request_timeout_ms": 300000,
