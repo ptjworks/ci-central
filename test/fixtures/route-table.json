@@ -6555,5 +6555,659 @@
     "action": null
    }
   }
+ },
+ "ptjworks__tools :: all-ok": {
+  "error": null,
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go muse-spark-1.3-contributor go-key"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "banners": [],
+    "footer": "Lane A: muse-spark-1.3-contributor",
+    "tried": null,
+    "action": null
+   },
+   "B": {
+    "attempts": [
+     "opencode-go claude-haiku-5-5 go-key"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "banners": [],
+    "footer": "Lane B: claude-haiku-5-5",
+    "tried": null,
+    "action": null
+   },
+   "C": {
+    "attempts": [
+     "opencode-go deepseek-v4.1-flash go-key"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane C · DeepSeek V4.1 Flash",
+    "banners": [],
+    "footer": "Lane C: deepseek-v4.1-flash",
+    "tried": null,
+    "action": null
+   }
+  }
+ },
+ "ptjworks__tools :: go-quota": {
+  "error": null,
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go muse-spark-1.3-contributor go-key",
+     "command-code meta/muse-spark-1.3-contributor cc-key"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "banners": [
+     "> ℹ️ Lane A 的 `Muse Spark 1.3 Contributor` 在 `opencode-go` 上未产生可用审核（套餐用量上限已用完），本条 review 由同一模型经 `command-code`（Lane C 的固定 Secret 槽位）生成。"
+    ],
+    "footer": "Lane A: muse-spark-1.3-contributor via command-code meta/muse-spark-1.3-contributor (opencode-go unavailable)",
+    "tried": null,
+    "action": null
+   },
+   "B": {
+    "attempts": [
+     "opencode-go claude-haiku-5-5 go-key",
+     "command-code claude-haiku-5-5 cc-key"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "banners": [
+     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `opencode-go` 上未产生可用审核（套餐用量上限已用完），本条 review 由同一模型经 `command-code`（Lane C 的固定 Secret 槽位）生成。"
+    ],
+    "footer": "Lane B: claude-haiku-5-5 via command-code claude-haiku-5-5 (opencode-go unavailable)",
+    "tried": null,
+    "action": null
+   },
+   "C": {
+    "attempts": [
+     "opencode-go deepseek-v4.1-flash go-key",
+     "command-code deepseek/deepseek-v4.1-flash cc-key"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane C · DeepSeek V4.1 Flash",
+    "banners": [
+     "> ℹ️ Lane C 的 `DeepSeek V4.1 Flash` 在 `opencode-go` 上未产生可用审核（套餐用量上限已用完），本条 review 由同一模型经 `command-code`（Lane C 的固定 Secret 槽位）生成。"
+    ],
+    "footer": "Lane C: deepseek-v4.1-flash via command-code deepseek/deepseek-v4.1-flash (opencode-go unavailable)",
+    "tried": null,
+    "action": null
+   }
+  }
+ },
+ "ptjworks__tools :: go-down": {
+  "error": null,
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go muse-spark-1.3-contributor go-key",
+     "command-code meta/muse-spark-1.3-contributor cc-key"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "banners": [
+     "> ℹ️ Lane A 的 `Muse Spark 1.3 Contributor` 在 `opencode-go` 上未产生可用审核，本条 review 由同一模型经 `command-code`（Lane C 的固定 Secret 槽位）生成。"
+    ],
+    "footer": "Lane A: muse-spark-1.3-contributor via command-code meta/muse-spark-1.3-contributor (opencode-go unavailable)",
+    "tried": null,
+    "action": null
+   },
+   "B": {
+    "attempts": [
+     "opencode-go claude-haiku-5-5 go-key",
+     "command-code claude-haiku-5-5 cc-key"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "banners": [
+     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `opencode-go` 上未产生可用审核，本条 review 由同一模型经 `command-code`（Lane C 的固定 Secret 槽位）生成。"
+    ],
+    "footer": "Lane B: claude-haiku-5-5 via command-code claude-haiku-5-5 (opencode-go unavailable)",
+    "tried": null,
+    "action": null
+   },
+   "C": {
+    "attempts": [
+     "opencode-go deepseek-v4.1-flash go-key",
+     "command-code deepseek/deepseek-v4.1-flash cc-key"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane C · DeepSeek V4.1 Flash",
+    "banners": [
+     "> ℹ️ Lane C 的 `DeepSeek V4.1 Flash` 在 `opencode-go` 上未产生可用审核，本条 review 由同一模型经 `command-code`（Lane C 的固定 Secret 槽位）生成。"
+    ],
+    "footer": "Lane C: deepseek-v4.1-flash via command-code deepseek/deepseek-v4.1-flash (opencode-go unavailable)",
+    "tried": null,
+    "action": null
+   }
+  }
+ },
+ "ptjworks__tools :: cc-credit": {
+  "error": null,
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go muse-spark-1.3-contributor go-key"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "banners": [],
+    "footer": "Lane A: muse-spark-1.3-contributor",
+    "tried": null,
+    "action": null
+   },
+   "B": {
+    "attempts": [
+     "opencode-go claude-haiku-5-5 go-key"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "banners": [],
+    "footer": "Lane B: claude-haiku-5-5",
+    "tried": null,
+    "action": null
+   },
+   "C": {
+    "attempts": [
+     "opencode-go deepseek-v4.1-flash go-key"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane C · DeepSeek V4.1 Flash",
+    "banners": [],
+    "footer": "Lane C: deepseek-v4.1-flash",
+    "tried": null,
+    "action": null
+   }
+  }
+ },
+ "ptjworks__tools :: go-quota+cc-credit": {
+  "error": null,
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go muse-spark-1.3-contributor go-key",
+     "command-code meta/muse-spark-1.3-contributor cc-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`command-code` 的 API 余额已用完（等待下一次赠送额度或充值）。"
+    ],
+    "footer": "Lane A: muse-spark-1.3-contributor",
+    "tried": "muse-spark-1.3-contributor -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-spark-1.3-contributor via command-code meta/muse-spark-1.3-contributor -> HTTP 400, command-code credit balance exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the command-code API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
+   },
+   "B": {
+    "attempts": [
+     "opencode-go claude-haiku-5-5 go-key",
+     "command-code claude-haiku-5-5 cc-key",
+     "anthropic claude-haiku-5-5 anth-key"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "banners": [
+     "> ℹ️ Lane B 的两家套餐额度都已用完（opencode-go 套餐用量上限已用完；command-code API 余额已用完），本条 review 由最后兜底 `Claude Haiku 5.5` 经 `anthropic`（Lane B 的固定 Secret 槽位）生成。"
+    ],
+    "footer": "Lane B: claude-haiku-5-5 via anthropic (last resort: plan quotas spent)",
+    "tried": null,
+    "action": null
+   },
+   "C": {
+    "attempts": [
+     "opencode-go deepseek-v4.1-flash go-key",
+     "command-code deepseek/deepseek-v4.1-flash cc-key",
+     "openai gpt-6.1-sol oai-key-1"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane C · GPT-6.1 Sol · 首审",
+    "banners": [
+     "> ℹ️ Lane C 的两家套餐额度都已用完（opencode-go 套餐用量上限已用完；command-code API 余额已用完），本条 review 由最后兜底 `GPT-6.1 Sol` 经 `openai`（Lane C 的固定 Secret 槽位）生成。",
+     "> ℹ️ 这是本 PR 的首次审核，由 `GPT-6.1 Sol` 完成；后续提交由 `DeepSeek V4.1 Flash` 审核，本条首审会折叠保留在评论底部。"
+    ],
+    "footer": "Lane C: gpt-6.1-sol (first pass) via openai (last resort: plan quotas spent)",
+    "tried": null,
+    "action": null
+   }
+  }
+ },
+ "ptjworks__tools :: go-quota+cc-down": {
+  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go muse-spark-1.3-contributor go-key",
+     "command-code meta/muse-spark-1.3-contributor cc-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane A: muse-spark-1.3-contributor",
+    "tried": "muse-spark-1.3-contributor -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-spark-1.3-contributor via command-code meta/muse-spark-1.3-contributor -> HTTP 503 (1 attempt(s))",
+    "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
+   },
+   "B": {
+    "attempts": [
+     "opencode-go claude-haiku-5-5 go-key",
+     "command-code claude-haiku-5-5 cc-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane B: claude-haiku-5-5",
+    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); claude-haiku-5-5 via command-code claude-haiku-5-5 -> HTTP 503 (1 attempt(s))",
+    "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
+   },
+   "C": {
+    "attempts": [
+     "opencode-go deepseek-v4.1-flash go-key",
+     "command-code deepseek/deepseek-v4.1-flash cc-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane C · DeepSeek V4.1 Flash",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane C: deepseek-v4.1-flash",
+    "tried": "deepseek-v4.1-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via command-code deepseek/deepseek-v4.1-flash -> HTTP 503 (1 attempt(s))",
+    "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
+   }
+  }
+ },
+ "ptjworks__tools :: go-down+cc-credit": {
+  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go muse-spark-1.3-contributor go-key",
+     "command-code meta/muse-spark-1.3-contributor cc-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "banners": [
+     "> ℹ️ 备用供应商未接住：`command-code` 的 API 余额已用完（等待下一次赠送额度或充值）；本轮主失败并非额度用尽，见下方。"
+    ],
+    "footer": "Lane A: muse-spark-1.3-contributor",
+    "tried": "muse-spark-1.3-contributor -> HTTP 503 (1 attempt(s)); muse-spark-1.3-contributor via command-code meta/muse-spark-1.3-contributor -> HTTP 400, command-code credit balance exhausted (1 attempt(s))",
+    "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
+   },
+   "B": {
+    "attempts": [
+     "opencode-go claude-haiku-5-5 go-key",
+     "command-code claude-haiku-5-5 cc-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "banners": [
+     "> ℹ️ 备用供应商未接住：`command-code` 的 API 余额已用完（等待下一次赠送额度或充值）；本轮主失败并非额度用尽，见下方。"
+    ],
+    "footer": "Lane B: claude-haiku-5-5",
+    "tried": "claude-haiku-5-5 -> HTTP 503 (1 attempt(s)); claude-haiku-5-5 via command-code claude-haiku-5-5 -> HTTP 400, command-code credit balance exhausted (1 attempt(s))",
+    "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
+   },
+   "C": {
+    "attempts": [
+     "opencode-go deepseek-v4.1-flash go-key",
+     "command-code deepseek/deepseek-v4.1-flash cc-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane C · DeepSeek V4.1 Flash",
+    "banners": [
+     "> ℹ️ 备用供应商未接住：`command-code` 的 API 余额已用完（等待下一次赠送额度或充值）；本轮主失败并非额度用尽，见下方。"
+    ],
+    "footer": "Lane C: deepseek-v4.1-flash",
+    "tried": "deepseek-v4.1-flash -> HTTP 503 (1 attempt(s)); deepseek-v4.1-flash via command-code deepseek/deepseek-v4.1-flash -> HTTP 400, command-code credit balance exhausted (1 attempt(s))",
+    "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
+   }
+  }
+ },
+ "ptjworks__tools :: go-auth": {
+  "error": null,
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go muse-spark-1.3-contributor go-key",
+     "command-code meta/muse-spark-1.3-contributor cc-key"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "banners": [
+     "> ℹ️ Lane A 的 `Muse Spark 1.3 Contributor` 在 `opencode-go` 上未产生可用审核，本条 review 由同一模型经 `command-code`（Lane C 的固定 Secret 槽位）生成。"
+    ],
+    "footer": "Lane A: muse-spark-1.3-contributor via command-code meta/muse-spark-1.3-contributor (opencode-go unavailable)",
+    "tried": null,
+    "action": null
+   },
+   "B": {
+    "attempts": [
+     "opencode-go claude-haiku-5-5 go-key",
+     "command-code claude-haiku-5-5 cc-key"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "banners": [
+     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `opencode-go` 上未产生可用审核，本条 review 由同一模型经 `command-code`（Lane C 的固定 Secret 槽位）生成。"
+    ],
+    "footer": "Lane B: claude-haiku-5-5 via command-code claude-haiku-5-5 (opencode-go unavailable)",
+    "tried": null,
+    "action": null
+   },
+   "C": {
+    "attempts": [
+     "opencode-go deepseek-v4.1-flash go-key",
+     "command-code deepseek/deepseek-v4.1-flash cc-key"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane C · DeepSeek V4.1 Flash",
+    "banners": [
+     "> ℹ️ Lane C 的 `DeepSeek V4.1 Flash` 在 `opencode-go` 上未产生可用审核，本条 review 由同一模型经 `command-code`（Lane C 的固定 Secret 槽位）生成。"
+    ],
+    "footer": "Lane C: deepseek-v4.1-flash via command-code deepseek/deepseek-v4.1-flash (opencode-go unavailable)",
+    "tried": null,
+    "action": null
+   }
+  }
+ },
+ "ptjworks__tools :: anthropic-credit": {
+  "error": null,
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go muse-spark-1.3-contributor go-key"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "banners": [],
+    "footer": "Lane A: muse-spark-1.3-contributor",
+    "tried": null,
+    "action": null
+   },
+   "B": {
+    "attempts": [
+     "opencode-go claude-haiku-5-5 go-key"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "banners": [],
+    "footer": "Lane B: claude-haiku-5-5",
+    "tried": null,
+    "action": null
+   },
+   "C": {
+    "attempts": [
+     "opencode-go deepseek-v4.1-flash go-key"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane C · DeepSeek V4.1 Flash",
+    "banners": [],
+    "footer": "Lane C: deepseek-v4.1-flash",
+    "tried": null,
+    "action": null
+   }
+  }
+ },
+ "ptjworks__tools :: openai-key1-quota": {
+  "error": null,
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go muse-spark-1.3-contributor go-key"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "banners": [],
+    "footer": "Lane A: muse-spark-1.3-contributor",
+    "tried": null,
+    "action": null
+   },
+   "B": {
+    "attempts": [
+     "opencode-go claude-haiku-5-5 go-key"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "banners": [],
+    "footer": "Lane B: claude-haiku-5-5",
+    "tried": null,
+    "action": null
+   },
+   "C": {
+    "attempts": [
+     "opencode-go deepseek-v4.1-flash go-key"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane C · DeepSeek V4.1 Flash",
+    "banners": [],
+    "footer": "Lane C: deepseek-v4.1-flash",
+    "tried": null,
+    "action": null
+   }
+  }
+ },
+ "ptjworks__tools :: openai-quota": {
+  "error": null,
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go muse-spark-1.3-contributor go-key"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "banners": [],
+    "footer": "Lane A: muse-spark-1.3-contributor",
+    "tried": null,
+    "action": null
+   },
+   "B": {
+    "attempts": [
+     "opencode-go claude-haiku-5-5 go-key"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "banners": [],
+    "footer": "Lane B: claude-haiku-5-5",
+    "tried": null,
+    "action": null
+   },
+   "C": {
+    "attempts": [
+     "opencode-go deepseek-v4.1-flash go-key"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane C · DeepSeek V4.1 Flash",
+    "banners": [],
+    "footer": "Lane C: deepseek-v4.1-flash",
+    "tried": null,
+    "action": null
+   }
+  }
+ },
+ "ptjworks__tools :: plans-spent+openai-key1-quota": {
+  "error": "Only 1 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane C.",
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go muse-spark-1.3-contributor go-key",
+     "command-code meta/muse-spark-1.3-contributor cc-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`command-code` 的 API 余额已用完（等待下一次赠送额度或充值）。"
+    ],
+    "footer": "Lane A: muse-spark-1.3-contributor",
+    "tried": "muse-spark-1.3-contributor -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-spark-1.3-contributor via command-code meta/muse-spark-1.3-contributor -> HTTP 400, command-code credit balance exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the command-code API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
+   },
+   "B": {
+    "attempts": [
+     "opencode-go claude-haiku-5-5 go-key",
+     "command-code claude-haiku-5-5 cc-key",
+     "anthropic claude-haiku-5-5 anth-key"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "banners": [
+     "> ℹ️ Lane B 的两家套餐额度都已用完（opencode-go 套餐用量上限已用完；command-code API 余额已用完），本条 review 由最后兜底 `Claude Haiku 5.5` 经 `anthropic`（Lane B 的固定 Secret 槽位）生成。"
+    ],
+    "footer": "Lane B: claude-haiku-5-5 via anthropic (last resort: plan quotas spent)",
+    "tried": null,
+    "action": null
+   },
+   "C": {
+    "attempts": [
+     "opencode-go deepseek-v4.1-flash go-key",
+     "command-code deepseek/deepseek-v4.1-flash cc-key",
+     "openai gpt-6.1-sol oai-key-1",
+     "openai gpt-6-luna oai-key-1"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane C · DeepSeek V4.1 Flash",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`command-code` 的 API 余额已用完（等待下一次赠送额度或充值）；`openai` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane C: deepseek-v4.1-flash",
+    "tried": "deepseek-v4.1-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via command-code deepseek/deepseek-v4.1-flash -> HTTP 400, command-code credit balance exhausted (1 attempt(s)); gpt-6.1-sol on openai (last resort) -> HTTP 429, openai plan usage limit exhausted (1 attempt(s)); gpt-6-luna on openai (last resort) -> HTTP 429, openai plan usage limit exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the command-code API credit balance is exhausted; the openai plan quota is exhausted (plan usage limit). Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
+   }
+  }
+ },
+ "ptjworks__tools :: all-down": {
+  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go muse-spark-1.3-contributor go-key",
+     "command-code meta/muse-spark-1.3-contributor cc-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "banners": [],
+    "footer": "Lane A: muse-spark-1.3-contributor",
+    "tried": "muse-spark-1.3-contributor -> HTTP 503 (1 attempt(s)); muse-spark-1.3-contributor via command-code meta/muse-spark-1.3-contributor -> HTTP 503 (1 attempt(s))",
+    "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
+   },
+   "B": {
+    "attempts": [
+     "opencode-go claude-haiku-5-5 go-key",
+     "command-code claude-haiku-5-5 cc-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "banners": [],
+    "footer": "Lane B: claude-haiku-5-5",
+    "tried": "claude-haiku-5-5 -> HTTP 503 (1 attempt(s)); claude-haiku-5-5 via command-code claude-haiku-5-5 -> HTTP 503 (1 attempt(s))",
+    "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
+   },
+   "C": {
+    "attempts": [
+     "opencode-go deepseek-v4.1-flash go-key",
+     "command-code deepseek/deepseek-v4.1-flash cc-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane C · DeepSeek V4.1 Flash",
+    "banners": [],
+    "footer": "Lane C: deepseek-v4.1-flash",
+    "tried": "deepseek-v4.1-flash -> HTTP 503 (1 attempt(s)); deepseek-v4.1-flash via command-code deepseek/deepseek-v4.1-flash -> HTTP 503 (1 attempt(s))",
+    "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
+   }
+  }
+ },
+ "ptjworks__tools :: all-spent": {
+  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go muse-spark-1.3-contributor go-key",
+     "command-code meta/muse-spark-1.3-contributor cc-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`command-code` 的 API 余额已用完（等待下一次赠送额度或充值）。"
+    ],
+    "footer": "Lane A: muse-spark-1.3-contributor",
+    "tried": "muse-spark-1.3-contributor -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-spark-1.3-contributor via command-code meta/muse-spark-1.3-contributor -> HTTP 400, command-code credit balance exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the command-code API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
+   },
+   "B": {
+    "attempts": [
+     "opencode-go claude-haiku-5-5 go-key",
+     "command-code claude-haiku-5-5 cc-key",
+     "anthropic claude-haiku-5-5 anth-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`command-code` 的 API 余额已用完（等待下一次赠送额度或充值）；`anthropic` 的 API 余额已用完（等待下一次赠送额度或充值）。"
+    ],
+    "footer": "Lane B: claude-haiku-5-5",
+    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); claude-haiku-5-5 via command-code claude-haiku-5-5 -> HTTP 400, command-code credit balance exhausted (1 attempt(s)); claude-haiku-5-5 on anthropic (last resort) -> HTTP 402, anthropic credit balance exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the command-code API credit balance is exhausted; the Anthropic API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
+   },
+   "C": {
+    "attempts": [
+     "opencode-go deepseek-v4.1-flash go-key",
+     "command-code deepseek/deepseek-v4.1-flash cc-key",
+     "openai gpt-6.1-sol oai-key-1",
+     "openai gpt-6-luna oai-key-1"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane C · DeepSeek V4.1 Flash",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`command-code` 的 API 余额已用完（等待下一次赠送额度或充值）；`openai` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane C: deepseek-v4.1-flash",
+    "tried": "deepseek-v4.1-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via command-code deepseek/deepseek-v4.1-flash -> HTTP 400, command-code credit balance exhausted (1 attempt(s)); gpt-6.1-sol on openai (last resort) -> HTTP 429, openai plan usage limit exhausted (1 attempt(s)); gpt-6-luna on openai (last resort) -> HTTP 429, openai plan usage limit exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the command-code API credit balance is exhausted; the openai plan quota is exhausted (plan usage limit). Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
+   }
+  }
+ },
+ "ptjworks__tools :: first-pass-down": {
+  "error": null,
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go muse-spark-1.3-contributor go-key"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "banners": [],
+    "footer": "Lane A: muse-spark-1.3-contributor",
+    "tried": null,
+    "action": null
+   },
+   "B": {
+    "attempts": [
+     "opencode-go claude-haiku-5-5 go-key"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "banners": [],
+    "footer": "Lane B: claude-haiku-5-5",
+    "tried": null,
+    "action": null
+   },
+   "C": {
+    "attempts": [
+     "opencode-go deepseek-v4.1-flash go-key"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane C · DeepSeek V4.1 Flash",
+    "banners": [],
+    "footer": "Lane C: deepseek-v4.1-flash",
+    "tried": null,
+    "action": null
+   }
+  }
  }
 }
