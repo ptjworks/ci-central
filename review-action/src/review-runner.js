@@ -1415,7 +1415,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     }
   }
   if (staleReview) return;
-  if (posted === 0) {
+  if (posted === 0 && validLaneIds.size === 0) {
     throw new Error('No AI PR Review comment could be posted for any configured model.');
   }
   // An advisory lane still publishes its comment and its diagnostics, but a

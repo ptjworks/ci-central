@@ -1811,6 +1811,19 @@ r = await scenario(healthy, {}, { rejectComment: (body) => body.includes('lane-A
 check('one comment failure leaves the lane without evidence while the other two carry the quorum', !r.error
   && r.posted.length === 2 && r.posted.some((body) => body.includes('lane-B')) && r.posted.some((body) => body.includes('lane-C')));
 
+r = await scenario(healthy, {}, { comments: [evidenceComment('A'), evidenceComment('B')], rejectComment: (body) => body.includes('lane-C') });
+check('two reused same-head lanes meet the quorum when the only new lane comment fails to publish', !r.error
+  && r.captured.map(({ lane }) => lane).join() === 'C' && r.posted.length === 0
+  && r.statusUpdates.at(-1).includes('| C | gpt-6-luna | 结果发布失败，不计入 quorum |')
+  && r.statusUpdates.at(-1).includes('有效发布：2/3')
+  && r.logs.some((line) => line.includes('Failed to post comment for Lane C.'))
+  && r.logs.some((line) => line.includes('Quorum gate: 2/3')));
+
+r = await scenario(healthy, {}, { rejectComment: (body) => body.startsWith('<!-- ai-pr-review-bot:lane-') });
+check('all lane comment writes failing with no reused evidence still throws', r.posted.length === 0
+  && r.error?.message === 'No AI PR Review comment could be posted for any configured model.'
+  && r.statusUpdates.at(-1).includes('有效发布：0/3'));
+
 // A comment that never posted is not evidence, whatever the model returned. Isolating
 // that the same way as the partial case: reject Lane A's comment and unprovision Lane C.
 r = await scenario(healthy, { LANE_C_KEY: '', LANE_C_API_BASE: '' }, { rejectComment: (body) => body.includes('lane-A') });
@@ -2232,8 +2245,11 @@ check('only lanes whose visible review is the recorded valid one are skipped', !
   && r.statusUpdates.at(-1).includes('有效发布：3/3'));
 // Skipped lanes count toward the quorum; a failing third lane does not turn the run red.
 r = await scenario((call) => call.lane === 'C' || call.lane === 'A' ? reply(503, 'unavailable') : healthy(call), {},
-  atHead(H2, { files: mergedMainFiles, commits: mergedTo(H2), comments: [roundOne[0], roundOne[1], { body: roundOne[2].body.replace(/status=valid/, 'status=diagnostic') }] }));
-check('skipped lanes count as valid evidence for the quorum', !r.error && r.logs.some((line) => line.includes('Quorum gate: 2/3')));
+  atHead(H2, { files: mergedMainFiles, commits: mergedTo(H2), comments: [roundOne[0], roundOne[1], { body: roundOne[2].body.replace(/status=valid/, 'status=diagnostic') }],
+    rejectComment: (body) => body.includes('lane-C') }));
+check('unchanged-diff lanes meet the quorum when a new lane comment fails to publish', !r.error && r.posted.length === 0
+  && r.statusUpdates.at(-1).includes('| C | gpt-6-luna | 结果发布失败，不计入 quorum |')
+  && r.logs.some((line) => line.includes('Quorum gate: 2/3')));
 
 // Change 1: a small linear push is reviewed incrementally.
 const sinceH1 = linearCompare(H1, H2, [{ filename: 'src/a.ts', status: 'modified', additions: 1, deletions: 1,
