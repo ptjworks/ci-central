@@ -949,6 +949,23 @@ r = await scenario(healthy, {}, { pulls: [{ ...pull, body: 'Short description.\n
 const shortDescriptionPrompt = userText(r.captured.find(({ lane }) => lane === 'B')?.body);
 check('a short PR description is unchanged', requestedDescription(shortDescriptionPrompt) === 'Short description.\nRetain the next line.'
   && isDeepStrictEqual(requestManifest(shortDescriptionPrompt).description, { chars: 40, supplied_chars: 40, truncated: false }));
+check('the prompt states when there were no issue references', shortDescriptionPrompt.includes('\nReferenced issues: none found.\n'));
+check('supplied issues retain their header', contextBudgetPrompt.includes('\nReferenced issues (background — what & why):\n')
+  && requestManifest(contextBudgetPrompt).issues[0].state === 'complete');
+const issueReferences = Array.from({ length: 11 }, (_, index) => `#${index + 1}`).join(' ');
+r = await scenario(healthy, {}, { pulls: [{ ...pull, body: issueReferences }], issues: { 2: { pull_request: {} } } });
+const missingIssuesPrompt = userText(r.captured.find(({ lane }) => lane === 'B')?.body);
+check('the prompt counts issue references even when none were supplied and some were outside the reference limit',
+  missingIssuesPrompt.includes('\nReferenced issues: 11 referenced, none supplied (the coverage manifest says why); do not assume their content.\n')
+  && requestManifest(missingIssuesPrompt).issues[0].state === 'unavailable'
+  && requestManifest(missingIssuesPrompt).issues[1].state === 'pull_request_reference'
+  && requestManifest(missingIssuesPrompt).omitted_issue_references === 1);
+const noIssueBudgetConfig = structuredClone(centralConfig);
+noIssueBudgetConfig.review_policy.issue_char_budget = 299;
+r = await scenario(healthy, { PR_REVIEW_CONFIG: JSON.stringify(noIssueBudgetConfig) }, { pulls: [{ ...pull, body: 'See #7' }], issues: { 7: longIssue } });
+const budgetOmittedIssuePrompt = userText(r.captured.find(({ lane }) => lane === 'B')?.body);
+check('budget-omitted issue references still count as found', budgetOmittedIssuePrompt.includes('\nReferenced issues: 1 referenced, none supplied (the coverage manifest says why); do not assume their content.\n')
+  && requestManifest(budgetOmittedIssuePrompt).issues[0].state === 'budget_omitted');
 const invalidContextBudgetConfig = structuredClone(centralConfig);
 invalidContextBudgetConfig.review_policy.issue_char_budget = -1;
 r = await scenario(healthy, { PR_REVIEW_CONFIG: JSON.stringify(invalidContextBudgetConfig) });

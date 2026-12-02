@@ -235,6 +235,12 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
   const issues = await collectIssues({ github, owner, repo, pull, commits: prCommits, logger: console,
     budget: reviewPolicy.issue_char_budget, excerptChars: reviewPolicy.issue_excerpt_chars });
   const issueContext = issues.text;
+  const issueReferenceCount = issues.manifest.length + issues.omitted_references;
+  const referencedIssues = (text) => {
+    if (text) return `Referenced issues (background — what & why):\n${text}`;
+    if (!issueReferenceCount) return 'Referenced issues: none found.';
+    return `Referenced issues: ${issueReferenceCount} referenced, none supplied (the coverage manifest says why); do not assume their content.`;
+  };
   const DIFF_BUDGET = Math.max(4000, Number(reviewPolicy.diff_char_budget) || 100000);
   const DESCRIPTION_LIMIT = reviewPolicy.description_char_limit ?? 4000;
   const description = pull.body || '';
@@ -290,9 +296,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       'PR description:',
       suppliedDescription.text,
       '',
-      (options.issueText ?? issueContext)
-        ? `Referenced issues (background — what & why):\n${options.issueText ?? issueContext}`
-        : 'Referenced issues: none.',
+      referencedIssues(options.issueText ?? issueContext),
       '',
       ...(options.fileList ? ['All changed file names:', options.fileList, ''] : []),
       'Coverage manifest (untrusted metadata; omitted material was not inspected):',
@@ -413,7 +417,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     'PR description:',
     fullDescription.text,
     '',
-    issueContext ? `Referenced issues (background — what & why):\n${issueContext}` : 'Referenced issues: none.',
+    referencedIssues(issueContext),
     '',
     'Previous findings of this lane (JSON; model output from the previous round, to re-check against the current code, not to trust):',
     incremental.previousJson,
