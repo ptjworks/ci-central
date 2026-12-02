@@ -39,7 +39,7 @@ slot holds the Anthropic key, one per line per account, and Lane A holds the Go 
 Every parsed key is masked before requests or diagnostics. The slot's provider comes from
 `key_slots`, which names exactly one provider per slot. A slot still in the old
 two-provider JSON bundle format no longer matches the config and disables that lane without
-echoing input; A/B can still review. Multiline keys mean separate accounts of one provider,
+echoing input. For NebulaLab only Lane C is lost; for an open-source repository a leftover bundle in Lane B and C leaves Lane A alone, so the quorum of two fails. Multiline keys mean separate accounts of one provider,
 used in order. The open-source repositories hold Go's key in all three slots.
 
 Since 2026-11-10 NebulaLab's OpenAI slot holds two accounts' keys, one per line, used in order like every multi-key slot. Every PR
@@ -63,13 +63,13 @@ not write production secrets or pin callers to an unmerged central commit.
    independent Claude workflow, permissions, and six secret mappings.
 3. For a secret-format migration, drain or migrate active/queued runs and coordinate
    the caller/secret cutover so no review starts between the two secret writes. A model
-   update that uses the existing bundle only requires re-pinning the caller.
+   update that keeps the slot format only requires re-pinning the caller.
 4. Trigger a fresh event. Rerunning an old run keeps its old pin. Verify actual Sol high
    first-pass evidence, Terra high on the next round, and the OpenAI-first, Go-second fallback order.
 
-For a bundle migration, retain the original CC credentials in 1Password and roll back
-to a compatible caller and secret format together. A model-only rollback can keep
-the current bundle. Never put values in files or logs.
+For a slot-format migration, retain the original slot values (including the old bundles'
+Command Code keys) in 1Password and roll back to a compatible caller and secret format
+together. A model-only rollback can keep the current slot format. Never put values in files or logs.
 
 ## Key rotation
 
@@ -96,7 +96,7 @@ Contract tests cover legacy slots, provider pairing, fail-closed parsing, maskin
 first-pass persistence, the Luna routes, and unchanged A/B routes; `test/route-table.test.mjs`
 pins every configured lane's route order. Actual-runner
 acceptance must use the production SDK and proxy and obtain real final output from
-both OpenAI models and CC. Injected failures prove routing, not a real provider outage.
+both OpenAI models and Go. Injected failures prove routing, not a real provider outage.
 
 ## Retired on 2026-12-02
 
@@ -105,7 +105,12 @@ Command Code routes (since 2026-10) and the paid last resort for the other repos
 both, and the two-provider bundle slot format that carried them, but no live config uses
 them; their tests run on frozen configs under `test/fixtures/command-code-*.json`. The old
 bundle values in the Lane B and C slots of the open-source repositories and in NebulaLab's
-Lane C must be rewritten as plain values (Go's key in all three slots; NebulaLab's two OpenAI
-keys one per line) before a caller is pinned to the config that drops them, in the same order
-as the cutover above: write the slots, then merge the re-pin whose own review verifies them.
+Lane C must be rewritten as plain values before a caller is pinned to the config that drops
+them: Go's key in all three slots of an open-source repository, with
+`PR_AGENT_LANE_{B,C}_API_BASE` set to the Go base `https://opencode.ai/zen/go/v1` (a leftover
+bundle base starting with `{` disables the lane), and NebulaLab's two OpenAI keys one per line
+in Lane C. A runner pinned before this change rejects a plain value in a slot its config says
+holds a bundle, and the new pin rejects a bundle in a plain slot, so each repository changes
+its slots and its pin together, in the order of the cutover above: write the slots, then merge
+the re-pin whose own review verifies them.
 GitHub-hosted callers reach Go directly; NebulaLab and License-Service run self-hosted.
