@@ -20,8 +20,7 @@
       "anthropic"
     ],
     "C": [
-      "openai",
-      "command-code"
+      "openai"
     ]
   },
   "lanes": [
@@ -42,10 +41,6 @@
       "routes": [
         {
           "provider": "opencode-go"
-        },
-        {
-          "provider": "command-code",
-          "id": "meta/muse-spark-1.3-contributor"
         }
       ]
     },
@@ -79,9 +74,6 @@
         },
         {
           "provider": "opencode-go"
-        },
-        {
-          "provider": "command-code"
         }
       ]
     },
@@ -113,11 +105,6 @@
         },
         {
           "provider": "opencode-go",
-          "id": "gpt-6-luna",
-          "label": "GPT-6 Luna"
-        },
-        {
-          "provider": "command-code",
           "id": "gpt-6-luna",
           "label": "GPT-6 Luna"
         }

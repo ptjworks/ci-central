@@ -12,27 +12,21 @@ const { runReview } = require('../review-action/src/review-runner.js');
 const configDir = path.join(here, '..', 'review-action', 'config', 'repositories');
 const fixture = path.join(here, 'fixtures', 'route-table.json');
 
-// Production slot layouts (2026-11-18). Every provider has its own base host, so a request names its provider.
+// Production slot layouts (2026-12-02). Every provider has its own base host, so a request names its provider.
+// Command Code stays in the table of hosts so a stray request to it would show up as its own provider.
 const base = { 'opencode-go': 'https://go.example.test/v1', 'command-code': 'https://cc.example.test/v1',
   anthropic: 'https://anthropic.example.test/v1', openai: 'https://openai.example.test/v1' };
 const providerOf = (url) => Object.keys(base).find((provider) => url.startsWith(base[provider])) ?? '?';
-const bundle = (entries) => JSON.stringify({ schema_version: 1, providers: entries });
 function slotsFor(repository) {
   if (repository === 'TshyGO/NebulaLab') {
     return {
       LANE_A_KEY: 'go-key', LANE_A_API_BASE: base['opencode-go'],
       LANE_B_KEY: 'anth-key', LANE_B_API_BASE: base.anthropic,
-      LANE_C_KEY: bundle({ openai: 'oai-key-1\noai-key-2', 'command-code': 'cc-key' }),
-      LANE_C_API_BASE: bundle({ openai: base.openai, 'command-code': base['command-code'] }),
+      LANE_C_KEY: ['oai-key-1', 'oai-key-2'].join('\n'), LANE_C_API_BASE: base.openai,
     };
   }
-  return {
-    LANE_A_KEY: 'go-key', LANE_A_API_BASE: base['opencode-go'],
-    LANE_B_KEY: bundle({ 'opencode-go': 'go-key', anthropic: 'anth-key' }),
-    LANE_B_API_BASE: bundle({ 'opencode-go': base['opencode-go'], anthropic: base.anthropic }),
-    LANE_C_KEY: bundle({ 'command-code': 'cc-key', openai: 'oai-key-1' }),
-    LANE_C_API_BASE: bundle({ 'command-code': base['command-code'], openai: base.openai }),
-  };
+  // The open-source tier holds Go's key in all three slots.
+  return Object.fromEntries(['A', 'B', 'C'].flatMap((lane) => [[`LANE_${lane}_KEY`, 'go-key'], [`LANE_${lane}_API_BASE`, base['opencode-go']]]));
 }
 
 const reply = (status, body) => ({ ok: status < 400, status, text: async () => JSON.stringify(body) });
@@ -53,18 +47,14 @@ const scenarios = {
   'all-ok': {},
   'go-quota': { 'opencode-go': 'quota' },
   'go-down': { 'opencode-go': 'down' },
-  'cc-credit': { 'command-code': 'quota' },
-  'go-quota+cc-credit': { 'opencode-go': 'quota', 'command-code': 'quota' },
-  'go-quota+cc-down': { 'opencode-go': 'quota', 'command-code': 'down' },
-  'go-down+cc-credit': { 'opencode-go': 'down', 'command-code': 'quota' },
   'go-auth': { 'opencode-go': 'auth' },
   'anthropic-credit': { anthropic: 'quota' },
   'openai-key1-quota': { keys: { 'oai-key-1': 'quota' } },
   'openai-quota': { openai: 'quota' },
-  'plans-spent+openai-key1-quota': { 'opencode-go': 'quota', 'command-code': 'quota', keys: { 'oai-key-1': 'quota' } },
-  'all-down': { 'opencode-go': 'down', 'command-code': 'down', anthropic: 'down', openai: 'down' },
-  'all-spent': { 'opencode-go': 'quota', 'command-code': 'quota', anthropic: 'quota', openai: 'quota' },
-  'first-pass-down': { models: { 'claude-sonnet-5-5': 'down', 'gpt-6.2-sol': 'down', 'gpt-6.1-sol': 'down' } },
+  'go-quota+openai-key1-quota': { 'opencode-go': 'quota', keys: { 'oai-key-1': 'quota' } },
+  'all-down': { 'opencode-go': 'down', anthropic: 'down', openai: 'down' },
+  'all-spent': { 'opencode-go': 'quota', anthropic: 'quota', openai: 'quota' },
+  'first-pass-down': { models: { 'claude-sonnet-5-5': 'down', 'gpt-6.2-sol': 'down' } },
 };
 const focus = { A: 'Additional focus: state changes', B: 'Additional focus: authorization', C: 'Additional focus: cross-file contracts' };
 function systemOf(payload) {
@@ -158,19 +148,18 @@ if (process.argv.includes('--write')) {
   if (failures) process.exitCode = 1;
 
   // Lane C outside NebulaLab on a self-hosted runner (License-Service): DeepSeek V4.1 Flash goes to Go
-  // first, directly (it is in the direct Go list, verified from szlab on 2026-11-19), as Chat
-  // Completions with its 196,608-token ceiling, `reasoning_effort: "high"` and the lane's Go session,
-  // with no slow-stream check; then the same request goes to Command Code under its own id.
+  // directly (it is in the direct Go list, verified from szlab on 2026-11-19), as Chat Completions with
+  // its 196,608-token ceiling, `reasoning_effort: "high"` and the lane's Go session, with no slow-stream
+  // check. Since 2026-12-02 Go is the only route: when it is down, no request goes to any other provider.
   const license = JSON.parse(fs.readFileSync(path.join(configDir, 'TshyGO__NebulaGraph-License-Service.json'), 'utf8'));
   const { requests } = await run(license, 'go-down', { RUNNER_ENVIRONMENT: 'self-hosted', NEBULA_REVIEW_PROXY_URL: 'http://192.168.122.1:17890' });
   const laneC = requests.filter((request) => request.lane === 'C');
-  const ok = laneC.length === 2
+  const ok = laneC.length === 1
     && laneC[0].provider === 'opencode-go' && laneC[0].protocol === 'openai-chat-completions' && laneC[0].proxyUrl === undefined
     && laneC[0].payload.model === 'deepseek-v4.1-flash' && laneC[0].payload.max_tokens === 196608
     && laneC[0].payload.reasoning_effort === 'high' && !('reasoning' in laneC[0].payload) && laneC[0].slowStream === undefined
     && laneC[0].sessionId === 'TshyGO-NebulaGraph-License-Service-pr-42-lane-C'
-    && laneC[1].provider === 'command-code' && laneC[1].payload.model === 'deepseek/deepseek-v4.1-flash'
-    && laneC[1].payload.max_tokens === 196608 && laneC[1].payload.reasoning_effort === 'high' && laneC[1].sessionId === undefined;
-  console.log(`${ok ? 'ok  ' : 'FAIL'} self-hosted Lane C sends DeepSeek V4.1 Flash at high effort to Go directly, then to Command Code`);
+    && requests.every((request) => request.provider === 'opencode-go');
+  console.log(`${ok ? 'ok  ' : 'FAIL'} self-hosted Lane C sends DeepSeek V4.1 Flash at high effort to Go directly and to no other provider`);
   if (!ok) { console.log(JSON.stringify(laneC.map(({ payload, ...rest }) => ({ ...rest, model: payload.model, max_tokens: payload.max_tokens })))); process.exitCode = 1; }
 }

@@ -17,11 +17,8 @@ const bundled = require(path.join(actionPath, 'dist', 'index.js'));
 const repositories = [
   'ptjworks/ci-central',
   'TshyGO/NebulaLab',
-  'TshyGO/NebulaLab-Docs',
   'ptjworks/NebulaLab-Docs',
-  'TshyGO/NebulaLab-Plugins',
   'ptjworks/NebulaLab-Plugins',
-  'TshyGO/resume-form-assistant-plugin',
   'ptjworks/resume-form-assistant-plugin',
   'ptjworks/AI-Thesis-Polisher',
   'ptjworks/tools',
@@ -34,6 +31,31 @@ assert.match(probeScript, /request\.max_tokens = 512\b/, 'provider probe must le
 assert.match(probeScript, /foreach \(\$modelConfig in \$models\) \{\s*\$model = \$modelConfig\.id\s*[\s\S]*?\$protocol = if \(\[string\]::IsNullOrWhiteSpace\(\$modelConfig\.protocol\)\) \{ \$laneConfig\.protocol \} else \{ \$modelConfig\.protocol \}/, 'provider probe must validate every configured model with its own protocol');
 assert.match(probeScript, /elseif \(\$protocol -eq 'google-generate-content'\)[\s\S]*?inference\/go\/v1/, 'Go Gemini probe must use the inference endpoint');
 assert.match(probeScript, /elseif \(\$protocol -eq 'anthropic-messages'\)[\s\S]*?'x-api-key' = \$key/, 'Anthropic Messages probe must authenticate with x-api-key');
+
+// 2026-12-02 routing: no live lane uses Command Code or a paid last resort. The open-source tier
+// reviews only through OpenCode Go; NebulaLab reviews on Anthropic and OpenAI first, with Go behind them.
+const commandCodeBundle = JSON.parse(fs.readFileSync(path.join(here, 'fixtures', 'command-code-bundle-config.json'), 'utf8'));
+const liveDirectory = path.join(actionPath, 'config', 'repositories');
+const liveConfigs = () => fs.readdirSync(liveDirectory).filter((name) => name.endsWith('.json'))
+  .map((name) => JSON.parse(fs.readFileSync(path.join(liveDirectory, name), 'utf8')));
+const routesOf = (config) => Object.fromEntries(config.lanes.map((lane) => [lane.id, lane.routes.map((route) => route.provider)]));
+for (const config of liveConfigs()) {
+  for (const lane of config.lanes) {
+    const providers = lane.routes.map((route) => route.provider);
+    assert.ok(!providers.includes('command-code'), `${config.repository} ${lane.id}`);
+    assert.ok(!lane.routes.some((route) => route.when === 'plans_spent'), `${config.repository} ${lane.id}`);
+  }
+  if (config.repository === 'TshyGO/NebulaLab') {
+    assert.deepEqual(routesOf(config), { A: ['opencode-go'], B: ['anthropic', 'opencode-go'], C: ['openai', 'opencode-go'] });
+    assert.deepEqual(config.key_slots, { A: ['opencode-go'], B: ['anthropic'], C: ['openai'] });
+  } else {
+    assert.deepEqual(routesOf(config), { A: ['opencode-go'], B: ['opencode-go'], C: ['opencode-go'] }, config.repository);
+    assert.deepEqual(config.key_slots, { A: ['opencode-go'], B: ['opencode-go'], C: ['opencode-go'] }, config.repository);
+  }
+}
+// A config is found by owner/name only, so a TshyGO copy of a repository that moved to ptjworks is dead weight.
+assert.ok(!liveConfigs().some((config) => config.repository.startsWith('TshyGO/NebulaLab-') || config.repository === 'TshyGO/resume-form-assistant-plugin'));
+assert.deepEqual(liveConfigs().map((config) => config.repository).sort(), [...repositories].sort());
 
 // Every model a lane may serve: its first pass, its model, and a paid route's own models.
 const modelsOf = (lane) => [lane.first_pass, lane.model, ...lane.routes.flatMap((route) => [route.first_pass, route.model])].filter(Boolean);
@@ -53,31 +75,26 @@ for (const repository of repositories) {
   assert.deepEqual(fromSource.lanes.map((lane) => lane.id), ['A', 'B', 'C']);
   const cModel = onAnthropic ? 'gpt-6.1-terra' : 'deepseek-v4.1-flash';
   assert.deepEqual(fromSource.lanes.map((lane) => lane.model.id), ['muse-spark-1.3-contributor', 'claude-haiku-5-5', cModel]);
-  // Which providers each fixed slot holds. A slot with two is a version-1 bundle. NebulaLab keeps
-  // one Go key, its Anthropic accounts and an OpenAI + Command Code bundle; the others keep a Go key,
-  // a Go + Anthropic bundle and a Command Code + OpenAI bundle.
+  // Which providers each fixed slot holds (2026-12-02): every slot holds one provider. The open-source
+  // tier keeps Go's key in all three; NebulaLab keeps Go, its Anthropic accounts and its OpenAI accounts.
   assert.deepEqual(fromSource.key_slots, onAnthropic
-    ? { A: ['opencode-go'], B: ['anthropic'], C: ['openai', 'command-code'] }
-    : { A: ['opencode-go'], B: ['opencode-go', 'anthropic'], C: ['command-code', 'openai'] }, `${repository} key slots changed`);
+    ? { A: ['opencode-go'], B: ['anthropic'], C: ['openai'] }
+    : { A: ['opencode-go'], B: ['opencode-go'], C: ['opencode-go'] }, `${repository} key slots changed`);
   // Each lane asks its providers in order, the same model on each (the owner's decision,
   // 2026-10-18): when a provider yields no usable review, for any reason, the next one gets the
-  // same request. Outside NebulaLab, Lanes B and C end with a paid API asked only when both plans
-  // report a spent quota (2026-11-03): Haiku on Anthropic, and on OpenAI GPT-6.1 Sol for a PR's
-  // first pass and GPT-6 Luna at xhigh after. Their Lane C runs DeepSeek V4.1 Flash on Go first
-  // (2026-11-20, after MiniMax M3.1 Flash from 2026-11-18), with Go's key from the Lane A slot.
-  // NebulaLab reviews on both APIs first; its Lane C falls back to GPT-6 Luna, labelled, on Go and
-  // Command Code. No live lane sets slow_resend: DeepSeek's first-minute rate (71-704 chars/s) did not
+  // same request. From 2026-12-02 Command Code and the paid last resort are gone: the open-source tier
+  // reviews only through OpenCode Go (Lane C runs DeepSeek V4.1 Flash there since 2026-11-20), and
+  // NebulaLab reviews on both APIs first; its Lane C falls back to GPT-6 Luna, labelled, on Go.
+  // No live lane sets slow_resend: DeepSeek's first-minute rate (71-704 chars/s) did not
   // predict its finish (100 chars/s at 60 s, then done in 701 s at 174 tokens/s; 2026-11-19 bench).
   assert.deepEqual(fromSource.lanes.map((lane) => lane.routes), onAnthropic ? [
-    [{ provider: 'opencode-go' }, { provider: 'command-code', id: 'meta/muse-spark-1.3-contributor' }],
-    [{ provider: 'anthropic' }, { provider: 'opencode-go' }, { provider: 'command-code' }],
-    [{ provider: 'openai' }, { provider: 'opencode-go', id: 'gpt-6-luna', label: 'GPT-6 Luna' },
-      { provider: 'command-code', id: 'gpt-6-luna', label: 'GPT-6 Luna' }],
+    [{ provider: 'opencode-go' }],
+    [{ provider: 'anthropic' }, { provider: 'opencode-go' }],
+    [{ provider: 'openai' }, { provider: 'opencode-go', id: 'gpt-6-luna', label: 'GPT-6 Luna' }],
   ] : [
-    [{ provider: 'opencode-go' }, { provider: 'command-code', id: 'meta/muse-spark-1.3-contributor' }],
-    [{ provider: 'opencode-go' }, { provider: 'command-code' }, { provider: 'anthropic', when: 'plans_spent' }],
-    [{ provider: 'opencode-go' }, { provider: 'command-code', id: 'deepseek/deepseek-v4.1-flash' },
-      { provider: 'openai', when: 'plans_spent', model: LUNA, first_pass: SOL }],
+    [{ provider: 'opencode-go' }],
+    [{ provider: 'opencode-go' }],
+    [{ provider: 'opencode-go' }],
   ], `${repository} lane routes changed`);
   // Go serves GPT-6 Luna only over Responses (Chat Completions returns 400 ModelProtocolUnsupported)
   // and DeepSeek V4.1 Flash is benchmarked over Chat Completions; every route reuses the model's protocol.
@@ -113,12 +130,9 @@ const ciCentral = source.loadConfig('ptjworks/ci-central', actionPath);
 assert.throws(() => source.loadConfig('TshyGO/ci-central', actionPath), /No central PR review config exists for TshyGO\/ci-central/);
 // AI-Thesis-Polisher left TshyGO on 2026-10-28; a repository recreated at the old name gets no policy.
 assert.throws(() => source.loadConfig('TshyGO/AI-Thesis-Polisher', actionPath), /No central PR review config exists for TshyGO\/AI-Thesis-Polisher/);
+// The three repositories that moved to ptjworks keep no TshyGO config: a config is found by owner/name only.
 for (const name of ['resume-form-assistant-plugin', 'NebulaLab-Docs', 'NebulaLab-Plugins']) {
-  assert.deepEqual(
-    source.loadConfig(`ptjworks/${name}`, actionPath),
-    { ...source.loadConfig(`TshyGO/${name}`, actionPath), repository: `ptjworks/${name}` },
-    `${name} ownership migration must preserve every review policy and lane setting`,
-  );
+  assert.throws(() => source.loadConfig(`TshyGO/${name}`, actionPath), new RegExp(`No central PR review config exists for TshyGO/${name}`));
 }
 assert.equal(ciCentral.review_policy.request_timeout_ms, 600000);
 assert.equal(ciCentral.lanes[2].advisory, true, 'ci-central Lane C shares a provider quota and must not gate its own PRs');
@@ -284,11 +298,13 @@ for (const loader of [source, bundled]) {
 
 // The slow-stream resend (2026-11-19) is the one resend on a lane's own provider: only a first route
 // on Go may set it, with exactly its two bounded integers. No live lane sets it since Lane C moved to
-// DeepSeek (2026-11-20); the check runs on the live config with the MiniMax-era setting added back.
+// DeepSeek (2026-11-20). The mechanisms below that are still in the runner but unused by any live config
+// since 2026-12-02 (Command Code routes, the paid plans_spent route, two-provider bundles) run on a frozen
+// copy of the 2026-11-20 resume-form-assistant-plugin config, with the MiniMax-era slow_resend added back.
 for (const loader of [source, bundled]) {
   const valid = { after_ms: 60000, min_chars_per_second: 350 };
-  const live = source.loadConfig('ptjworks/resume-form-assistant-plugin', actionPath);
-  assert.equal(live.lanes.flatMap((lane) => lane.routes).filter((route) => route.slow_resend).length, 0);
+  const live = structuredClone(commandCodeBundle);
+  assert.equal(source.loadConfig('ptjworks/resume-form-assistant-plugin', actionPath).lanes.flatMap((lane) => lane.routes).filter((route) => route.slow_resend).length, 0);
   live.lanes[2].routes[0].slow_resend = valid;
   loader.validateConfig(structuredClone(live), 'ptjworks/resume-form-assistant-plugin');
   for (const [mutate, message] of [
@@ -339,7 +355,7 @@ const crossProtocolThinking = structuredClone(nebula);
 crossProtocolThinking.lanes[0].model.thinking_level = 'high';
 assert.throws(() => source.validateConfig(crossProtocolThinking, 'TshyGO/NebulaLab'), /only supported by google-generate-content/);
 const googleLaterRoute = geminiLane(structuredClone(nebula));
-googleLaterRoute.lanes[2].routes.push({ provider: 'command-code' });
+googleLaterRoute.lanes[2].routes.push({ provider: 'opencode-go' });
 assert.throws(() => source.validateConfig(googleLaterRoute, 'TshyGO/NebulaLab'), /routes\[1\] is not supported by google-generate-content/);
 
 const invalidOmitMaxTokens = structuredClone(nebula);
@@ -376,17 +392,17 @@ for (const loader of [source, bundled]) {
     [(config) => { delete config.key_slots.B; }, /key_slots must name exactly the configured lanes/],
     [(config) => { config.key_slots.D = ['openai']; }, /key_slots must name exactly the configured lanes/],
     [(config) => { config.key_slots.B = []; }, /key_slots\.B must list one provider, or two/],
-    [(config) => { config.key_slots.C = ['openai', 'command-code', 'anthropic']; }, /key_slots\.C must list one provider, or two/],
+    [(config) => { config.key_slots.C = ['openai', 'opencode-go', 'anthropic']; }, /key_slots\.C must list one provider, or two/],
     [(config) => { config.key_slots.C = ['openai', 'openai']; }, /key_slots\.C must list one provider, or two/],
     [(config) => { config.key_slots.C = ['openai', 'grok']; }, /key_slots\.C must list one provider, or two/],
     [(config) => { config.lanes[0].routes = []; }, /routes must list one to three providers/],
-    [(config) => { config.lanes[0].routes.push({ provider: 'anthropic' }, { provider: 'openai' }); }, /routes must list one to three providers/],
-    [(config) => { config.lanes[0].routes[1].provider = 'grok'; }, /routes\[1\]\.provider grok is not in any key slot/],
-    [(config) => { config.lanes[0].routes[1].provider = 'opencode-go'; }, /routes must list distinct providers/],
+    [(config) => { config.lanes[0].routes.push({ provider: 'anthropic' }, { provider: 'openai' }, { provider: 'opencode-go' }); }, /routes must list one to three providers/],
+    [(config) => { config.lanes[0].routes.push({ provider: 'grok' }); }, /routes\[1\]\.provider grok is not in any key slot/],
+    [(config) => { config.lanes[0].routes.push({ provider: 'opencode-go' }); }, /routes must list distinct providers/],
     [(config) => { config.lanes[0].routes[0].id = 'muse-spark-1.3-contributor'; }, /routes\[0\] may only set provider/],
-    [(config) => { config.lanes[0].routes[1].credential_lane = 'C'; }, /routes\[1\] may only set provider, id, label/],
-    [(config) => { config.lanes[0].routes[1].id = ' '; }, /routes\[1\]\.id must be a non-empty string/],
-    [(config) => { config.lanes[0].routes[1] = 'command-code'; }, /routes\[1\] must be an object/],
+    [(config) => { config.lanes[2].routes[1].credential_lane = 'C'; }, /routes\[1\] may only set provider, id, label/],
+    [(config) => { config.lanes[2].routes[1].id = ' '; }, /routes\[1\]\.id must be a non-empty string/],
+    [(config) => { config.lanes[2].routes[1] = 'opencode-go'; }, /routes\[1\] must be an object/],
     // The quota-only overflow and the per-model cross route it became must not be ignored silently.
     [(config) => { config.lanes[0].model.quota_overflow = { credential_lane: 'C', id: 'meta/muse-spark-1.3-contributor' }; }, /model\.quota_overflow was replaced by the lane's routes/],
     [(config) => { config.lanes[0].model.cross_provider = { credential_lane: 'C', id: 'meta/muse-spark-1.3-contributor' }; }, /model\.cross_provider was replaced by the lane's routes/],
@@ -401,10 +417,13 @@ for (const loader of [source, bundled]) {
   assert.doesNotThrow(() => loader.validateConfig(towardAnthropic, 'TshyGO/NebulaLab'));
 }
 // A request to a provider uses the lane's own slot when it holds that provider, otherwise the first that does.
-const resume = source.loadConfig('ptjworks/resume-form-assistant-plugin', actionPath);
+const resume = commandCodeBundle;
 assert.deepEqual(['opencode-go', 'command-code', 'anthropic', 'openai'].map((provider) => source.keySlotFor(resume, 'B', provider)), ['B', 'C', 'B', 'C']);
 assert.deepEqual(['opencode-go', 'command-code', 'anthropic', 'openai'].map((provider) => source.keySlotFor(resume, 'C', provider)), ['A', 'C', 'B', 'C']);
-assert.deepEqual(['opencode-go', 'command-code', 'anthropic', 'openai'].map((provider) => source.keySlotFor(nebula, 'B', provider)), ['A', 'C', 'B', 'C']);
+assert.deepEqual(['opencode-go', 'anthropic', 'openai'].map((provider) => source.keySlotFor(nebula, 'B', provider)), ['A', 'B', 'C']);
+// Open-source repositories hold only Go's key, in every lane's slot: each lane uses its own.
+const toolsConfig = source.loadConfig('ptjworks/tools', actionPath);
+assert.deepEqual(['A', 'B', 'C'].map((lane) => source.keySlotFor(toolsConfig, lane, 'opencode-go')), ['A', 'B', 'C']);
 
 // A paid route sits behind the two plans and is asked only when both are spent, so its shape is strict.
 for (const loader of [source, bundled]) {

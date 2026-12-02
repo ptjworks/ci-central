@@ -329,7 +329,10 @@ const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
 const runResolver = new AsyncFunction('core', 'github', 'process', resolverScript);
 const runScript = new AsyncFunction('github', 'context', 'process', 'fetch', 'setTimeout', 'clearTimeout', 'console', 'require', 'core', reviewScript);
 
-const repositoryConfig = (name) => JSON.parse(fs.readFileSync(path.join(here, '..', 'review-action', 'config', 'repositories', `TshyGO__${name}.json`), 'utf8'));
+// Since 2026-12-02 no live config routes to Command Code or ends in a paid last resort, but the runner
+// still implements both. These tests exercise those mechanisms on frozen copies of the configs as they
+// stood on 2026-11-20 (test/fixtures/command-code-*.json); test/route-table.test.mjs covers the live ones.
+const repositoryConfig = (name) => JSON.parse(fs.readFileSync(path.join(here, 'fixtures', `command-code-${{ NebulaLab: 'nebulalab', 'NebulaGraph-License-Service': 'license-service' }[name]}-config.json`), 'utf8'));
 // NebulaLab's own config (Lane B on Anthropic with a Sonnet first pass) has its own checks below.
 // The shared policy checks keep the Go Lane B every other repository still uses.
 const nebulaConfig = repositoryConfig('NebulaLab');
