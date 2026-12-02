@@ -115,20 +115,25 @@ const plain = (value, field, limit = 2000) => {
 };
 const normalize = (text) => text.replace(/\s+/g, ' ').trim();
 function quoteLocations(lines, firstLine, quote) {
-  const normalized = lines.map(normalize);
-  const offsets = [];
+  const normalized = [];
   let offset = 0;
-  for (const line of normalized) { offsets.push(offset); offset += line.length + 1; }
-  const text = normalized.join(' ');
+  for (const [index, line] of lines.entries()) {
+    const text = normalize(line);
+    if (!text) continue;
+    normalized.push({ text, line: firstLine + index, offset });
+    offset += text.length + 1;
+  }
+  const text = normalized.map(line => line.text).join(' ');
   const wanted = normalize(quote);
   const matches = [];
   for (let at = text.indexOf(wanted); at >= 0; at = text.indexOf(wanted, at + 1)) {
     let start = 0, end = 0;
-    for (let index = 0; index < offsets.length; index++) {
-      if (offsets[index] <= at) start = index;
-      if (offsets[index] <= at + wanted.length - 1) end = index;
+    for (const [index, line] of normalized.entries()) {
+      if (line.offset <= at) start = index;
+      if (line.offset > at + wanted.length - 1) break;
+      end = index;
     }
-    matches.push([firstLine + start, firstLine + end, at - offsets[start]]);
+    matches.push([normalized[start].line, normalized[end].line, at - normalized[start].offset]);
   }
   return matches;
 }

@@ -196,6 +196,16 @@ test('a surrounding Markdown code wrapper is removed while internal backticks re
     assert.equal(parseReview(JSON.stringify(changed), supplied).findings[0]?.evidence, source);
   }
 });
+test('quotes can skip blank source lines without shifting the matched line numbers', () => {
+  const supplied = packDiff([{ ...file, patch: '@@ -20 +20,6 @@\n-old();\n+\n+const token = input.token;\n+  \n+const claims = decode(token);\n+return claims;\n+other();' }], 20000);
+  const evidence = 'const token = input.token;\nconst claims = decode(token);\nreturn claims;';
+  for (const [line, verifiedLine] of [[22, 22], [24, 24], [25, 21]]) {
+    const changed = { ...report, findings: [{ ...report.findings[0], line, evidence }] };
+    const [finding] = parseReview(JSON.stringify(changed), supplied).findings;
+    assert.equal(finding?.line, verifiedLine);
+    assert.equal(finding.evidence, evidence);
+  }
+});
 test('wrong files, unseen lines and invented quotes are withheld as unverified claims', () => {
   for (const mutation of [{ file: 'src/not-supplied.js' }, { line: 30, evidence: 'missingCode()' }, { evidence: 'missingCode()' },
     { priority: 'urgent' }, { title: '' }]) {
