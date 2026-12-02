@@ -9,10 +9,10 @@ const { diffIdentity, changedSince, sinceReviewScope, encodeState, readState, co
   chooseIncremental, nextFindings, sinceLines, INCREMENTAL_SHARE_LIMIT } = require('./review-incremental.js');
 
 // Verified with final model output from the self-hosted CN runner (MiniMax M3.1 Flash: 60+ direct
-// requests from szlab, the review VMs' host, on 2026-11-18; DeepSeek V4.1 Flash: 24 on 2026-11-19).
+// requests from szlab, the review VMs' host, on 2026-11-18; DeepSeek V4.1 Flash: 24 on 2026-11-19; Step 5: 26 on 2026-12-02, all HTTP 200).
 // Keep unknown models (including Muse) on the approved proxy; never retry across egress paths.
-const DIRECT_GO_MODELS = new Set(['kimi-k2.7-code', 'glm-5.3', 'hy3', 'minimax-m3.1-flash', 'deepseek-v4.1-flash']);
-// The served model and API determine the cache fields. Muse and DeepSeek use automatic caching.
+const DIRECT_GO_MODELS = new Set(['kimi-k2.7-code', 'glm-5.3', 'hy3', 'minimax-m3.1-flash', 'deepseek-v4.1-flash', 'step-5']);
+// The served model and API determine the cache fields. Muse, DeepSeek and Step 5 use automatic caching.
 const OPENAI_CACHE_MODELS = new Set(['gpt-6.2-sol', 'gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6-luna']);
 const LUNA_CACHE_GATEWAYS = new Set(['opencode-go', 'command-code']);
 const CLAUDE_CACHE_MODELS = new Set(['claude-sonnet-5-5', 'claude-haiku-5-5']);

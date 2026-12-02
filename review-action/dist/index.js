@@ -75,7 +75,7 @@ function keySlotFor(config, laneId, provider) {
 
 function validateModelOptions(config, lane, model, location) {
   const protocol = model.protocol ?? lane.protocol;
-  // Chat Completions takes the effort as a top-level `reasoning_effort` (DeepSeek V4.1 Flash on Go, 2026-11-20).
+  // Chat Completions takes the effort as a top-level `reasoning_effort` (DeepSeek V4.1 Flash, 2026-11-20; Step 5 on Go, 2026-12-02).
   if (model.reasoning_effort !== undefined && (!['openai-responses', 'openai-chat-completions'].includes(protocol)
     || !['none', 'low', 'medium', 'high', 'xhigh', 'max'].includes(model.reasoning_effort))) {
     throw new Error(`${location}.reasoning_effort requires openai-responses or openai-chat-completions and a supported effort.`);

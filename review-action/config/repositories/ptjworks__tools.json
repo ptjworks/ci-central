@@ -71,11 +71,11 @@
       "request_timeout_ms": 900000,
       "model_budget_ms": 900000,
       "model": {
-        "id": "deepseek-v4.1-flash",
-        "label": "DeepSeek V4.1 Flash",
-        "reasoning_effort": "high",
+        "id": "step-5",
+        "label": "Step 5",
+        "reasoning_effort": "xhigh",
         "context_profile": "full",
-        "max_output_tokens": 196608,
+        "max_output_tokens": 65536,
         "reporting_calibration": true
       },
       "routes": [
