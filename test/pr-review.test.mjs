@@ -920,20 +920,35 @@ check('a model-level diff budget must be a positive integer', r.captured.length 
 
 // Issue background and the PR description were cut at fixed sizes; repositories can raise them.
 const longIssue = { number: 7, title: 'Long background', body: `${'I'.repeat(15000)}END_OF_ISSUE` };
-const longPull = { ...pull, body: `${'D'.repeat(10000)}END_OF_DESCRIPTION see #7` };
+const longPull = { ...pull, body: `START_OF_DESCRIPTION${'D'.repeat(10000)}END_OF_DESCRIPTION see #7` };
+const descriptionMarker = `[Middle of the PR description omitted by the description budget; the original is ${longPull.body.length} characters. This is not the complete description.]`;
+const requestManifest = (prompt) => JSON.parse(/^Coverage manifest \(untrusted metadata; omitted material was not inspected\):\n([^\n]+)/m.exec(prompt)[1]);
+const requestedDescription = (prompt) => /(?:^|\n)PR description:\n([\s\S]*?)\n\n/.exec(prompt)[1];
 const contextBudgetConfig = structuredClone(centralConfig);
 Object.assign(contextBudgetConfig.review_policy, { issue_char_budget: 60000, issue_excerpt_chars: 20000, description_char_limit: 20000 });
 r = await scenario(healthy, { PR_REVIEW_CONFIG: JSON.stringify(contextBudgetConfig) }, { pulls: [longPull], issues: { 7: longIssue } });
 const contextBudgetPrompt = userText(r.captured.find(({ lane }) => lane === 'B')?.body) || '';
 check('configured issue budgets supply a long issue without the middle-omitted excerpt', contextBudgetPrompt.includes('END_OF_ISSUE')
   && contextBudgetPrompt.includes('I'.repeat(15000)) && !contextBudgetPrompt.includes('Middle omitted by the issue-context budget'));
-check('a configured description limit supplies a long PR description in full', contextBudgetPrompt.includes('END_OF_DESCRIPTION'));
+check('a description that fits is supplied unchanged with complete coverage', requestedDescription(contextBudgetPrompt) === longPull.body
+  && isDeepStrictEqual(requestManifest(contextBudgetPrompt).description,
+    { chars: longPull.body.length, supplied_chars: longPull.body.length, truncated: false }));
 const defaultContextConfig = structuredClone(centralConfig);
 for (const field of ['issue_char_budget', 'issue_excerpt_chars', 'description_char_limit']) delete defaultContextConfig.review_policy[field];
 r = await scenario(healthy, { PR_REVIEW_CONFIG: JSON.stringify(defaultContextConfig) }, { pulls: [longPull], issues: { 7: longIssue } });
 const defaultContextPrompt = userText(r.captured.find(({ lane }) => lane === 'B')?.body) || '';
-check('without configured context budgets the issue excerpt and description limits stay unchanged',
-  defaultContextPrompt.includes('Middle omitted by the issue-context budget') && !defaultContextPrompt.includes('END_OF_DESCRIPTION'));
+const checkDescriptionExcerpt = (prompt, limit) => {
+  const text = requestedDescription(prompt);
+  return text.length === limit && text.startsWith('START_OF_DESCRIPTION') && text.endsWith('END_OF_DESCRIPTION see #7')
+    && text.includes(descriptionMarker) && isDeepStrictEqual(requestManifest(prompt).description,
+      { chars: longPull.body.length, supplied_chars: limit, truncated: true });
+};
+check('the default PR description keeps both ends, within budget, and discloses the omission',
+  defaultContextPrompt.includes('Middle omitted by the issue-context budget') && checkDescriptionExcerpt(defaultContextPrompt, 4000));
+r = await scenario(healthy, {}, { pulls: [{ ...pull, body: 'Short description.\nRetain the next line.' }] });
+const shortDescriptionPrompt = userText(r.captured.find(({ lane }) => lane === 'B')?.body);
+check('a short PR description is unchanged', requestedDescription(shortDescriptionPrompt) === 'Short description.\nRetain the next line.'
+  && isDeepStrictEqual(requestManifest(shortDescriptionPrompt).description, { chars: 40, supplied_chars: 40, truncated: false }));
 const invalidContextBudgetConfig = structuredClone(centralConfig);
 invalidContextBudgetConfig.review_policy.issue_char_budget = -1;
 r = await scenario(healthy, { PR_REVIEW_CONFIG: JSON.stringify(invalidContextBudgetConfig) });
@@ -1601,12 +1616,14 @@ throttledGoogleConfig.lanes[2].model = { id: 'gemini-3.7-flash', label: 'Gemini-
 r = await scenario(healthy, {
   PR_REVIEW_CONFIG: JSON.stringify(throttledGoogleConfig),
   LANE_C_API_BASE: 'https://generativelanguage.googleapis.com/v1beta',
-});
+}, { pulls: [longPull] });
 const throttledGoogle = r.captured.find(({ lane }) => lane === 'C')?.body;
 check('Google protocol honors the configured throttled context profile', throttledGoogle?.generationConfig.maxOutputTokens === 8192
   && throttledGoogle.systemInstruction.parts[0].text.includes('high-confidence')
   && throttledGoogle.systemInstruction.parts[0].text.includes('two independent internal review passes')
   && throttledGoogle.contents[0].parts[0].text.includes('All changed file names:'));
+check('the reduced description profile also keeps both ends with the complete marker and coverage',
+  checkDescriptionExcerpt(userText(throttledGoogle), 2000));
 
 // Lane B: Claude Haiku 5.5 over Go's Anthropic Messages endpoint. Lane C: Gemini 4 Argon over Go's
 // Gemini endpoint.

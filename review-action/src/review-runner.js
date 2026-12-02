@@ -2,7 +2,7 @@
 
 const { validateConfig, keySlotFor } = require('./index.js');
 const { readCredentials } = require('./review-credentials.js');
-const { packDiff, packIncremental, collectIssues, enrichWorkflows } = require('./review-context.js');
+const { packDiff, packIncremental, collectIssues, excerpt, enrichWorkflows } = require('./review-context.js');
 const { PROMPT_VERSION, buildSystemPrompt, reviewJsonSchema, parseReview, renderReview, renderPartialReview } = require('./review-report.js');
 const { createStatusPublisher } = require('./review-status.js');
 const { diffIdentity, changedSince, sinceReviewScope, encodeState, readState, collectReplies, trustedState, planLane,
@@ -237,6 +237,14 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
   const issueContext = issues.text;
   const DIFF_BUDGET = Math.max(4000, Number(reviewPolicy.diff_char_budget) || 100000);
   const DESCRIPTION_LIMIT = reviewPolicy.description_char_limit ?? 4000;
+  const description = pull.body || '';
+  function descriptionFor(limit = DESCRIPTION_LIMIT) {
+    const { text, truncated } = excerpt(description, limit,
+      `\n[Middle of the PR description omitted by the description budget; the original is ${description.length} characters. This is not the complete description.]\n`);
+    return { text: description ? text : '[No description]'.slice(0, limit),
+      coverage: { chars: description.length, supplied_chars: text.length, truncated } };
+  }
+  const fullDescription = descriptionFor();
   const material = await enrichWorkflows({ github, owner, repo, head: reviewHeadSha, files, logger: console });
   const diffPack = packDiff(material, DIFF_BUDGET);
   const kimiK3Pack = packDiff(material, 1000);
@@ -270,30 +278,33 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
 
   const calibrated = (model, text) => model.reporting_calibration ? `${text}\n\n${reportingCalibration}` : text;
 
-  const buildUser = (diffText, options = {}) => [
-    `Repository: ${owner}/${repo}`,
-    `Pull Request: #${pull.number} ${pull.title}`,
-    `Author: ${pull.user.login}`,
-    `Base: ${pull.base.ref}`,
-    `Head: ${pull.head.ref}`,
-    '',
-    'PR description:',
-    (pull.body || '[No description]').slice(0, options.descriptionLimit ?? DESCRIPTION_LIMIT),
-    '',
-    (options.issueText ?? issueContext)
-      ? `Referenced issues (background — what & why):\n${options.issueText ?? issueContext}`
-      : 'Referenced issues: none.',
-    '',
-    ...(options.fileList ? ['All changed file names:', options.fileList, ''] : []),
-    'Coverage manifest (untrusted metadata; omitted material was not inspected):',
-    JSON.stringify({ ...contextManifest, files: (options.pack || diffPack).manifest }),
-    '',
-    'Changed files and patches:',
-    diffText || '[No diff available]',
-    '',
-    // Long reasoning runs drift from a format stated only at the top of the system message.
-    `End of supplied material. Reply with only the single JSON object defined by ${PROMPT_VERSION} in the system message; a Markdown review cannot be accepted.`,
-  ].join('\n');
+  const buildUser = (diffText, options = {}) => {
+    const suppliedDescription = options.descriptionLimit === undefined ? fullDescription : descriptionFor(options.descriptionLimit);
+    return [
+      `Repository: ${owner}/${repo}`,
+      `Pull Request: #${pull.number} ${pull.title}`,
+      `Author: ${pull.user.login}`,
+      `Base: ${pull.base.ref}`,
+      `Head: ${pull.head.ref}`,
+      '',
+      'PR description:',
+      suppliedDescription.text,
+      '',
+      (options.issueText ?? issueContext)
+        ? `Referenced issues (background — what & why):\n${options.issueText ?? issueContext}`
+        : 'Referenced issues: none.',
+      '',
+      ...(options.fileList ? ['All changed file names:', options.fileList, ''] : []),
+      'Coverage manifest (untrusted metadata; omitted material was not inspected):',
+      JSON.stringify({ ...contextManifest, files: (options.pack || diffPack).manifest, description: suppliedDescription.coverage }),
+      '',
+      'Changed files and patches:',
+      diffText || '[No diff available]',
+      '',
+      // Long reasoning runs drift from a format stated only at the top of the system message.
+      `End of supplied material. Reply with only the single JSON object defined by ${PROMPT_VERSION} in the system message; a Markdown review cannot be accepted.`,
+    ].join('\n');
+  };
   const user = buildUser(diffPack.text);
   const kimiK3User = buildUser(kimiK3Pack.text, {
     pack: kimiK3Pack,
@@ -400,7 +411,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     `Review mode: incremental. This lane last reviewed this pull request at commit ${incremental.state.head} (${incremental.state.mode} review). Review the changes since then in depth and re-check the previous findings.`,
     '',
     'PR description:',
-    (pull.body || '[No description]').slice(0, DESCRIPTION_LIMIT),
+    fullDescription.text,
     '',
     issueContext ? `Referenced issues (background — what & why):\n${issueContext}` : 'Referenced issues: none.',
     '',
@@ -421,7 +432,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     '',
     'Coverage manifest (untrusted metadata; omitted material was not inspected):',
     JSON.stringify({ prompt_version: PROMPT_VERSION, head: reviewHeadSha, reviewed_head: incremental.state.head, files: pack.manifest,
-      issues: issues.manifest, omitted_issue_references: issues.omitted_references }),
+      issues: issues.manifest, omitted_issue_references: issues.omitted_references, description: fullDescription.coverage }),
     '',
     incremental.since.kind === 'pr'
       ? 'Changed files (the commits since the reviewed one could not be compared on their own, for example after a merge or a rebase, so each file whose PR change differs is given as its complete PR change), each followed by its complete current text:'

@@ -150,9 +150,8 @@ async function enrichWorkflows({ github, owner, repo, head, files, logger }) {
   return enriched;
 }
 
-function excerpt(text, limit) {
+function excerpt(text, limit, note = '\n[Middle omitted by the issue-context budget; this is not the complete issue.]\n') {
   if (text.length <= limit) return { text, truncated: false };
-  const note = '\n[Middle omitted by the issue-context budget; this is not the complete issue.]\n';
   if (limit < note.length) return { text: note.slice(0, Math.max(0, limit)), truncated: true };
   const available = Math.max(0, limit - note.length);
   const head = Math.ceil(available / 2);
