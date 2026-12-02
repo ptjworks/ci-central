@@ -147,19 +147,19 @@ if (process.argv.includes('--write')) {
   console.log(`${failures ? 'FAIL' : 'ok  '} route table: ${Object.keys(results).length - failures}/${Object.keys(results).length} cases unchanged`);
   if (failures) process.exitCode = 1;
 
-  // Lane C outside NebulaLab on a self-hosted runner (License-Service): DeepSeek V4.1 Flash goes to Go
-  // directly (it is in the direct Go list, verified from szlab on 2026-11-19), as Chat Completions with
-  // its 196,608-token ceiling, `reasoning_effort: "high"` and the lane's Go session, with no slow-stream
+  // Lane C outside NebulaLab on a self-hosted runner (License-Service): Step 5 goes to Go
+  // directly (it is in the direct Go list, verified from szlab: 26 requests on 2026-12-02), as Chat Completions with
+  // its 65,536-token ceiling, `reasoning_effort: "xhigh"` and the lane's Go session, with no slow-stream
   // check. Since 2026-12-02 Go is the only route: when it is down, no request goes to any other provider.
   const license = JSON.parse(fs.readFileSync(path.join(configDir, 'TshyGO__NebulaGraph-License-Service.json'), 'utf8'));
   const { requests } = await run(license, 'go-down', { RUNNER_ENVIRONMENT: 'self-hosted', NEBULA_REVIEW_PROXY_URL: 'http://192.168.122.1:17890' });
   const laneC = requests.filter((request) => request.lane === 'C');
   const ok = laneC.length === 1
     && laneC[0].provider === 'opencode-go' && laneC[0].protocol === 'openai-chat-completions' && laneC[0].proxyUrl === undefined
-    && laneC[0].payload.model === 'deepseek-v4.1-flash' && laneC[0].payload.max_tokens === 196608
-    && laneC[0].payload.reasoning_effort === 'high' && !('reasoning' in laneC[0].payload) && laneC[0].slowStream === undefined
+    && laneC[0].payload.model === 'step-5' && laneC[0].payload.max_tokens === 65536
+    && laneC[0].payload.reasoning_effort === 'xhigh' && !('reasoning' in laneC[0].payload) && laneC[0].slowStream === undefined
     && laneC[0].sessionId === 'TshyGO-NebulaGraph-License-Service-pr-42-lane-C'
     && requests.every((request) => request.provider === 'opencode-go');
-  console.log(`${ok ? 'ok  ' : 'FAIL'} self-hosted Lane C sends DeepSeek V4.1 Flash at high effort to Go directly and to no other provider`);
+  console.log(`${ok ? 'ok  ' : 'FAIL'} self-hosted Lane C sends Step 5 at xhigh effort to Go directly and to no other provider`);
   if (!ok) { console.log(JSON.stringify(laneC.map(({ payload, ...rest }) => ({ ...rest, model: payload.model, max_tokens: payload.max_tokens })))); process.exitCode = 1; }
 }

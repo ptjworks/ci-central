@@ -73,7 +73,7 @@ for (const repository of repositories) {
   assert.equal(fromSource.review_policy.max_attempts, 1);
   assert.deepEqual(fromBundle, fromSource, `${repository} source and dist loaders disagree`);
   assert.deepEqual(fromSource.lanes.map((lane) => lane.id), ['A', 'B', 'C']);
-  const cModel = onAnthropic ? 'gpt-6.1-terra' : 'deepseek-v4.1-flash';
+  const cModel = onAnthropic ? 'gpt-6.1-terra' : 'step-5';
   assert.deepEqual(fromSource.lanes.map((lane) => lane.model.id), ['muse-spark-1.3-contributor', 'claude-haiku-5-5', cModel]);
   // Which providers each fixed slot holds (2026-12-02): every slot holds one provider. The open-source
   // tier keeps Go's key in all three; NebulaLab keeps Go, its Anthropic accounts and its OpenAI accounts.
@@ -83,10 +83,11 @@ for (const repository of repositories) {
   // Each lane asks its providers in order, the same model on each (the owner's decision,
   // 2026-10-18): when a provider yields no usable review, for any reason, the next one gets the
   // same request. From 2026-12-02 Command Code and the paid last resort are gone: the open-source tier
-  // reviews only through OpenCode Go (Lane C runs DeepSeek V4.1 Flash there since 2026-11-20), and
+  // reviews only through OpenCode Go (Lane C runs Step 5 at xhigh there since 2026-12-02, DeepSeek V4.1 Flash before), and
   // NebulaLab reviews on both APIs first; its Lane C falls back to GPT-6 Luna, labelled, on Go.
   // No live lane sets slow_resend: DeepSeek's first-minute rate (71-704 chars/s) did not
-  // predict its finish (100 chars/s at 60 s, then done in 701 s at 174 tokens/s; 2026-11-19 bench).
+  // predict its finish (100 chars/s at 60 s, then done in 701 s at 174 tokens/s; 2026-11-19 bench),
+  // and Step 5 xhigh finishes big PRs in a median 158 s (max 183 s; 2026-12-02 bench).
   assert.deepEqual(fromSource.lanes.map((lane) => lane.routes), onAnthropic ? [
     [{ provider: 'opencode-go' }],
     [{ provider: 'anthropic' }, { provider: 'opencode-go' }],
@@ -97,21 +98,22 @@ for (const repository of repositories) {
     [{ provider: 'opencode-go' }],
   ], `${repository} lane routes changed`);
   // Go serves GPT-6 Luna only over Responses (Chat Completions returns 400 ModelProtocolUnsupported)
-  // and DeepSeek V4.1 Flash is benchmarked over Chat Completions; every route reuses the model's protocol.
+  // and Step 5 is benchmarked over Chat Completions (a system message works); every route reuses the model's protocol.
   assert.deepEqual(fromSource.lanes.map((lane) => lane.model.protocol ?? lane.protocol),
     ['openai-responses', 'anthropic-messages', onAnthropic ? 'openai-responses' : 'openai-chat-completions'], `${repository} lane protocols changed`);
-  // DeepSeek V4.1 Flash at high wrote up to 122,004 tokens (nearly all thinking) on ci-central #86
-  // (2026-11-19 bench, under a 131,072 cap); it accepts up to 384K, so it gets 196,608.
-  assert.equal(fromSource.lanes[2].model.max_output_tokens, onAnthropic ? 65536 : 196608);
+  // Step 5 at xhigh wrote at most 18,169 tokens on seven large ci-central PRs (ci-central #86; 2026-12-02
+  // bench); Go lists its output limit as 65,536, so it gets all of it.
+  assert.equal(fromSource.lanes[2].model.max_output_tokens, 65536);
   assert.deepEqual(fromSource.lanes.map((lane) => lane.first_pass?.id ?? null), [null, onAnthropic ? 'claude-sonnet-5-5' : null, onAnthropic ? 'gpt-6.2-sol' : null],
     `${repository} only NebulaLab's Lanes B/C have first passes`);
   // Haiku at max effort spent all 65,536 output tokens thinking on three large NebulaLab PRs; high finished them.
   assert.equal(fromSource.lanes[1].model.effort, 'high', `${repository} Haiku must stay at high effort`);
   // Muse runs at xhigh everywhere (NebulaLab since 2026-11-18).
   assert.equal(fromSource.lanes[0].model.reasoning_effort, 'xhigh', `${repository} Muse effort must follow its review policy`);
-  // DeepSeek V4.1 Flash takes low, high or max on Go. High found 4 of 5 known real defects on ci-central
-  // PRs and the cross-file tenant leak; max ran past 900 s on 5 of 7 large PRs (2026-11-19).
-  assert.equal(fromSource.lanes[2].model.reasoning_effort, 'high',
+  // Go honours Step 5's reasoning_effort high and xhigh (measurably different output). xhigh finished all
+  // seven large ci-central PR reviews validly in a median 158 s, max 183 s (2026-12-02 bench). NebulaLab's
+  // Lane C is GPT-6.1 Terra, which keeps its own effort.
+  assert.equal(fromSource.lanes[2].model.reasoning_effort, onAnthropic ? 'high' : 'xhigh',
     `${repository} Lane C effort must follow its review policy`);
   // Calibration took Muse and Hy3 from near-silent to 1-5 findings on large NebulaLab PRs with no
   // high-confidence clean-change noise; on Haiku it only added noise. GPT-6 Luna took over Lane C
@@ -204,9 +206,11 @@ const inputTokenRoom = {
   // DeepSeek V4.1 Flash: a 1M-token context on Go and on Command Code (recorded 2026-11-20).
   'deepseek-v4.1-flash': 1000000,
   'deepseek/deepseek-v4.1-flash': 1000000,
+  // Step 5: 1,000,000-token context on Go, input 1,000,000, output limit 65,536 (2026-12-02 bench).
+  'step-5': 1000000,
 };
 const sharesWindowWithOutput = new Set(['claude-haiku-5-5', 'claude-sonnet-5-5', 'gpt-6-luna', 'gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6.2-sol',
-  'deepseek-v4.1-flash', 'deepseek/deepseek-v4.1-flash']);
+  'deepseek-v4.1-flash', 'deepseek/deepseek-v4.1-flash', 'step-5']);
 for (const repository of repositories) {
   const config = source.loadConfig(repository, actionPath);
   const policy = config.review_policy;
@@ -298,7 +302,7 @@ for (const loader of [source, bundled]) {
 
 // The slow-stream resend (2026-11-19) is the one resend on a lane's own provider: only a first route
 // on Go may set it, with exactly its two bounded integers. No live lane sets it since Lane C moved to
-// DeepSeek (2026-11-20). The mechanisms below that are still in the runner but unused by any live config
+// DeepSeek (2026-11-20) and then Step 5 (2026-12-02). The mechanisms below that are still in the runner but unused by any live config
 // since 2026-12-02 (Command Code routes, the paid plans_spent route, two-provider bundles) run on a frozen
 // copy of the 2026-11-20 resume-form-assistant-plugin config, with the MiniMax-era slow_resend added back.
 for (const loader of [source, bundled]) {
@@ -443,7 +447,7 @@ for (const loader of [source, bundled]) {
     [(config) => { config.lanes[2].routes[2].first_pass.id = 'gpt-6-luna'; }, /first_pass must name a model other than the model it leads/],
     [(config) => { config.lanes[2].routes[2].first_pass.effort = 'high'; }, /routes\[2\]\.first_pass\.effort is only supported by anthropic-messages/],
     [(config) => { config.lanes[1].routes[2].model = { ...config.lanes[1].model, reasoning_effort: 'high' }; }, /routes\[2\]\.model\.reasoning_effort requires openai-responses or openai-chat-completions/],
-    // Lane C's Chat Completions model takes an effort (DeepSeek, 2026-11-20), but only a known one.
+    // Lane C's Chat Completions model takes an effort (DeepSeek 2026-11-20, Step 5 2026-12-02), but only a known one.
     [(config) => { config.lanes[2].model.reasoning_effort = 'extreme'; }, /lanes\[2\]\.model\.reasoning_effort requires openai-responses or openai-chat-completions and a supported effort/],
     [(config) => { config.lanes[2].routes[2].model.max_output_tokens = 0; }, /routes\[2\]\.model\.max_output_tokens must be a positive integer/],
     // ci-central#86 review: a paid model must speak its paid API's protocol, not the plan lane's.
