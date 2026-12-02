@@ -156,11 +156,14 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
   // current version: no reuse, no skip and no incremental round (Peter, 2026-10-19).
   const isManualReview = context.eventName === 'issue_comment';
   const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+  const initialStatus = new Map();
+  const recordedServed = (state) => state?.served_model ? `${state.served_model} via ${state.served_provider}` : undefined;
   let statusPublisher;
-  const publisherFor = (initial = new Map()) => createStatusPublisher({ github, owner, repo, pullNumber, head: reviewHeadSha,
+  const publisherFor = () => createStatusPublisher({ github, owner, repo, pullNumber, head: reviewHeadSha,
     workflow: workflowSha, runUrl, runId: context.runId, lanes, comments: existingComments,
-    reusableLaneIds: isManualReview ? new Set() : reusableLaneIds, initial, quorum: reviewPolicy.min_valid_lanes, logger: console });
+    initial: initialStatus, quorum: reviewPolicy.min_valid_lanes, logger: console });
   if (!isManualReview && reusableLaneIds.size) {
+    for (const id of reusableLaneIds) initialStatus.set(id, { state: 'reused', served: recordedServed(laneRecords.get(id).state) });
     console.log(`Reusable valid review evidence for ${reviewHeadSha.slice(0, 7)}: ${[...reusableLaneIds].sort().map((lane) => `Lane ${lane}`).join(', ')}.`);
   }
   // Nothing is fetched or sent when every lane already shows valid evidence for this head and
@@ -215,17 +218,16 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
         : scope === 'linear' ? '新提交没有改变 PR 自身的改动'
           : scope === 'rewritten' ? '提交历史被改写（变基或重推）' : '提交过多，未逐一核对';
   };
-  const initialStatus = new Map();
   for (const lane of lanes) {
     if (plans.get(lane.id).mode !== 'skip') continue;
     const { state } = laneRecords.get(lane.id);
     const why = skipReason(state);
     const central = `中央版本 ${state.workflow.slice(0, 7)}${state.workflow === workflowSha ? '' : `（当前 ${workflowSha.slice(0, 7)}）`}`;
-    initialStatus.set(lane.id, { state: 'unchanged', served: state.model, detail: `提交 ${state.head.slice(0, 7)} 的审核，${central}；PR 自身改动未变，${why}` });
+    initialStatus.set(lane.id, { state: 'unchanged', served: recordedServed(state) ?? state.model, detail: `提交 ${state.head.slice(0, 7)} 的审核，${central}；PR 自身改动未变，${why}` });
     console.log(`[Lane ${lane.id}] plan=skip reason=unchanged reviewed=${state.head.slice(0, 7)} workflow=${state.workflow.slice(0, 7)} (${why}); the PR's own diff is identical, so no model is called.`);
   }
   if (lanes.every((lane) => ['reuse', 'skip'].includes(plans.get(lane.id).mode))) {
-    statusPublisher = publisherFor(initialStatus);
+    statusPublisher = publisherFor();
     await finishWithoutModels(`Every configured Lane has valid review evidence for the PR's own diff at head ${reviewHeadSha}; skipping model requests.`);
     return;
   }
@@ -246,7 +248,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
   // that exists but does not fit the budget still fails as missing review evidence.
   if (!material.some((file) => (typeof file.patch === 'string' && file.patch.trim()) || typeof file.after_image === 'string')) {
     console.log('::notice::No changed file has a text patch (binary, rename-only or unavailable); model review skipped. This is neither a failure nor an approval.');
-    statusPublisher = publisherFor(initialStatus);
+    statusPublisher = publisherFor();
     await statusPublisher.skip();
     return;
   }
@@ -487,7 +489,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     }
   }
   const lanesToReview = lanes.filter((lane) => ['full', 'incremental'].includes(plans.get(lane.id).mode));
-  statusPublisher = publisherFor(initialStatus);
+  statusPublisher = publisherFor();
 
   // Model ids are scoped to a lane, never globally. The same model id may be routed
   // through two providers without changing credentials or fallback ownership.
@@ -1300,7 +1302,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     const reviewedAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
     const { servedBy, servedVia, servedKey, review, reasoningLength, reasoningUnit, status, firstPass } = result;
     const crossLabel = servedVia?.label;
-    const servedModelId = crossLabel ? servedVia.modelId : servedBy?.id;
+    const servedModelId = servedVia?.modelId ?? servedBy?.id;
     const keyText = servedKey ? ` · key ${servedKey.index + 1}/${servedKey.count}` : '';
     const viaText = servedVia?.lastResort ? ` via ${servedVia.provider} (last resort: plan quotas spent)${keyText}`
       : servedVia ? ` via ${servedVia.provider} ${servedVia.modelId} (${ownProvider(lane)} unavailable)` : keyText;
@@ -1332,6 +1334,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     // The policy model id keeps its fallback's findings eligible for re-review.
     const record = status === 'valid' && result.record ? { v: 1, lane: lane.id, head: reviewHeadSha, workflow: workflowSha, base: pull.base.ref,
       prompt: PROMPT_VERSION, model: servedBy.id, mode: incrementalContexts.has(lane.id) ? 'incremental' : 'full', at: contextAt,
+      served_model: servedModelId, served_provider: servedVia?.provider ?? ownProvider(lane),
       fp: identity.fingerprint, files: identity.files, findings: result.record.findings, next: result.record.next,
       ...(result.record.lossy ? { lossy: true } : {}) }
       : laneRecords.get(lane.id)?.state ?? null;

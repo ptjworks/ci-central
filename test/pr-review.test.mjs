@@ -2219,18 +2219,25 @@ for (const useBundle of [false, true]) {
   r = await scenario(() => { throw new Error('model should not run'); }, {}, atHead(H2, { files: mergedMainFiles, commits: mergedTo(H2), comments: roundOne, useBundle }));
   check(`source/bundle ${useBundle} merging main without touching the PR's own lines skips every lane without a model call`, !r.error
     && r.captured.length === 0 && r.posted.length === 0
-    && r.statusUpdates.at(-1).includes(`| A | muse-spark-1.3-contributor | 复用此前提交的有效证据，未请求模型（提交 ${H1.slice(0, 7)} 的审核，中央版本 ${workflowSha.slice(0, 7)}；PR 自身改动未变，期间合并了其他分支，如 main） | muse-spark-1.3-contributor |`)
+    && r.statusUpdates.at(-1).includes(`| A | muse-spark-1.3-contributor | 复用此前提交的有效证据，未请求模型（提交 ${H1.slice(0, 7)} 的审核，中央版本 ${workflowSha.slice(0, 7)}；PR 自身改动未变，期间合并了其他分支，如 main） | muse-spark-1.3-contributor via opencode-go |`)
     && r.statusUpdates.at(-1).includes('有效发布：3/3') && r.logs.some((line) => line.includes('[Lane A] plan=skip')));
 }
 // Approved 2026-10-19: a trusted record from an older central version is reused when the PR's own
 // patch is identical, and the status table names that version next to the current one.
 const olderCentral = '0123abc'.padEnd(40, '0');
 r = await scenario(roundOneRoute, { PR_REVIEW_WORKFLOW_SHA: olderCentral }, atHead(H1, { files: [srcFile(), testFile(), otherFile()] }));
-const olderRoundOne = ['A', 'B', 'C'].map((lane) => ({ body: laneComment(r, lane) }));
+const olderRoundOne = ['A', 'B', 'C'].map((lane) => {
+  const lines = laneComment(r, lane).split('\n');
+  const state = readState(laneComment(r, lane), lane);
+  delete state.served_model;
+  delete state.served_provider;
+  lines[2] = encodeState(state);
+  return { body: lines.join('\n') };
+});
 r = await scenario(() => { throw new Error('model should not run'); }, {}, atHead(H2, { files: mergedMainFiles, commits: mergedTo(H2), comments: olderRoundOne }));
 check('an identical PR patch reuses a trusted record from an older central version and says which version', !r.error
   && r.captured.length === 0 && r.posted.length === 0
-  && r.statusUpdates.at(-1).includes(`提交 ${H1.slice(0, 7)} 的审核，中央版本 0123abc（当前 ${workflowSha.slice(0, 7)}）；PR 自身改动未变`));
+  && r.statusUpdates.at(-1).includes(`提交 ${H1.slice(0, 7)} 的审核，中央版本 0123abc（当前 ${workflowSha.slice(0, 7)}）；PR 自身改动未变，期间合并了其他分支，如 main） | muse-spark-1.3-contributor |`));
 r = await scenario(() => { throw new Error('model should not run'); }, {}, atHead(H2, { files: mergedMainFiles, commits: [one(H2, [root])], comments: roundOne }));
 check('a rebase that re-pushes the same PR-own change is skipped and says the history was rewritten', !r.error && r.captured.length === 0
   && r.statusUpdates.at(-1).includes('PR 自身改动未变，提交历史被改写（变基或重推）'));
@@ -2585,6 +2592,23 @@ check('NebulaLab C: failed Sol tries Terra on OpenAI before Luna on Go', !r.erro
   && laneCCalls(r).map((call) => call.model).join(',') === 'gpt-6.2-sol,gpt-6.1-terra,gpt-6-luna'
   && laneCCalls(r).map((call) => call.headers.authorization).join(',') === 'Bearer openai-test-key,Bearer openai-test-key,Bearer lane-a-key'
   && laneCBody(r).includes('GPT-6 Luna') && r.statusUpdates.at(-1).includes('gpt-6-luna via opencode-go'));
+const liveNebulaConfig = JSON.parse(fs.readFileSync(path.join(here, '..', 'review-action', 'config', 'repositories', 'TshyGO__NebulaLab.json'), 'utf8'));
+const liveNebulaEgress = { ...openaiEgress, PR_REVIEW_CONFIG: JSON.stringify(liveNebulaConfig),
+  LANE_C_KEY: 'openai-test-key', LANE_C_API_BASE: 'https://lane-c.openai.example.test/v1' };
+r = await scenario((call) => openaiUnavailable(call) ? reply(503, 'unavailable') : healthy(call), liveNebulaEgress,
+  atHead(H1, { files: [srcFile(), testFile(), otherFile()], comments: [{ body: historicalCFirstPass('gpt-6.2-sol') }] }));
+const lunaRound = ['A', 'B', 'C'].map((lane) => ({ body: laneComment(r, lane) }));
+const lunaState = readState(lunaRound[2].body, 'C');
+check('NebulaLab C: fallback evidence stores the Terra policy and the Luna service route', !r.error
+  && laneCCalls(r).map(({ model }) => model).join() === 'gpt-6.1-terra,gpt-6-luna'
+  && lunaState?.model === 'gpt-6.1-terra' && lunaState.served_model === 'gpt-6-luna' && lunaState.served_provider === 'opencode-go');
+r = await scenario(healthy, liveNebulaEgress, atHead(H1, { comments: lunaRound }));
+check('NebulaLab C: reused same-head evidence shows Luna on Go under the Terra policy', !r.error && r.captured.length === 0
+  && r.statusUpdates.at(-1).includes('| C | gpt-6.1-terra | 复用当前提交的有效证据 | gpt-6-luna via opencode-go |'));
+r = await scenario(healthy, liveNebulaEgress, atHead(H2, { files: mergedMainFiles, commits: mergedTo(H2), comments: lunaRound }));
+check('NebulaLab C: unchanged-diff evidence is compatible with Terra and shows Luna on Go', !r.error && r.captured.length === 0
+  && r.statusUpdates.at(-1).split('\n').some((line) => line.startsWith('| C | gpt-6.1-terra | 复用此前提交的有效证据')
+    && line.endsWith('| gpt-6-luna via opencode-go |')));
 const unnamedFallback = structuredClone(nebulaConfig);
 delete unnamedFallback.lanes[2].routes[1].label;
 r = await scenario((call) => openaiUnavailable(call) ? reply(503, 'unavailable') : healthy(call), {
