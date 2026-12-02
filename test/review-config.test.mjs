@@ -24,6 +24,7 @@ const repositories = [
   'TshyGO/resume-form-assistant-plugin',
   'ptjworks/resume-form-assistant-plugin',
   'ptjworks/AI-Thesis-Polisher',
+  'ptjworks/tools',
   'TshyGO/NebulaGraph-License-Service',
 ];
 assert.match(probeScript, /provider -ne 'volcengine-ark-coding'/, 'only Ark Coding may tolerate a missing or incomplete /models response');

@@ -15,6 +15,7 @@ param(
         'ptjworks/NebulaLab-Plugins',
         'ptjworks/resume-form-assistant-plugin',
         'ptjworks/AI-Thesis-Polisher',
+        'ptjworks/tools',
         'TshyGO/NebulaGraph-License-Service'
     )
 )
