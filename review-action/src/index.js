@@ -39,6 +39,9 @@ function validateModel(model, location) {
   if (model.omit_max_tokens !== undefined && typeof model.omit_max_tokens !== 'boolean') {
     throw new Error(`${location}.omit_max_tokens must be a boolean.`);
   }
+  if (model.omit_response_format !== undefined && typeof model.omit_response_format !== 'boolean') {
+    throw new Error(`${location}.omit_response_format must be a boolean.`);
+  }
   // Context windows differ by model: a 1M-token model can take far more of a large
   // change than a 256K one, so the patch budget may be raised per model.
   if (model.diff_char_budget !== undefined && (!Number.isInteger(model.diff_char_budget) || model.diff_char_budget < 1)) {
@@ -82,6 +85,9 @@ function validateModelOptions(config, lane, model, location) {
   }
   if (model.omit_max_tokens && protocol !== 'openai-chat-completions') {
     throw new Error(`${location}.omit_max_tokens is only supported by openai-chat-completions.`);
+  }
+  if (model.omit_response_format && protocol !== 'openai-chat-completions') {
+    throw new Error(`${location}.omit_response_format is only supported by openai-chat-completions.`);
   }
   if (model.effort !== undefined) {
     if (protocol !== 'anthropic-messages') throw new Error(`${location}.effort is only supported by anthropic-messages.`);

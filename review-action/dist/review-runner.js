@@ -47,6 +47,9 @@ var require_index = __commonJS({
       if (model.omit_max_tokens !== void 0 && typeof model.omit_max_tokens !== "boolean") {
         throw new Error(`${location}.omit_max_tokens must be a boolean.`);
       }
+      if (model.omit_response_format !== void 0 && typeof model.omit_response_format !== "boolean") {
+        throw new Error(`${location}.omit_response_format must be a boolean.`);
+      }
       if (model.diff_char_budget !== void 0 && (!Number.isInteger(model.diff_char_budget) || model.diff_char_budget < 1)) {
         throw new Error(`${location}.diff_char_budget must be a positive integer when configured.`);
       }
@@ -82,6 +85,9 @@ var require_index = __commonJS({
       }
       if (model.omit_max_tokens && protocol !== "openai-chat-completions") {
         throw new Error(`${location}.omit_max_tokens is only supported by openai-chat-completions.`);
+      }
+      if (model.omit_response_format && protocol !== "openai-chat-completions") {
+        throw new Error(`${location}.omit_response_format is only supported by openai-chat-completions.`);
       }
       if (model.effort !== void 0) {
         if (protocol !== "anthropic-messages") throw new Error(`${location}.effort is only supported by anthropic-messages.`);
@@ -1458,7 +1464,7 @@ var {
   sinceLines,
   INCREMENTAL_SHARE_LIMIT
 } = require_review_incremental();
-var DIRECT_GO_MODELS = /* @__PURE__ */ new Set(["kimi-k2.7-code", "glm-5.3", "hy3", "minimax-m3.1-flash", "deepseek-v4.1-flash", "step-5"]);
+var DIRECT_GO_MODELS = /* @__PURE__ */ new Set(["kimi-k2.7-code", "glm-5.3", "hy3", "minimax-m3.1-flash", "deepseek-v4.1-flash", "step-5", "hy4-flash"]);
 var OPENAI_CACHE_MODELS = /* @__PURE__ */ new Set(["gpt-6.2-sol", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-luna"]);
 var LUNA_CACHE_GATEWAYS = /* @__PURE__ */ new Set(["opencode-go", "command-code"]);
 var CLAUDE_CACHE_MODELS = /* @__PURE__ */ new Set(["claude-sonnet-5-5", "claude-haiku-5-5"]);
@@ -2032,7 +2038,7 @@ ${googleDeepReviewContract}`), model.review_lane_id, laneMode(model));
     const chat = basePayload(scoped);
     return {
       ...chat,
-      response_format: { type: "json_schema", json_schema: { strict: true, ...reviewJsonSchema(laneMode(scoped)) } },
+      ...scoped.omit_response_format ? {} : { response_format: { type: "json_schema", json_schema: { strict: true, ...reviewJsonSchema(laneMode(scoped)) } } },
       ...scoped.reasoning_effort ? { reasoning_effort: scoped.reasoning_effort } : {}
     };
   }
