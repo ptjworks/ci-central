@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { packDiff, packIncremental, excerpt, collectIssues, enrichWorkflows } = require('../review-action/src/review-context.js');
 const { buildSystemPrompt, reviewJsonSchema, parseReview, renderReview, renderPartialReview } = require('../review-action/src/review-report.js');
+const { nextFindings } = require('../review-action/src/review-incremental.js');
 
 const file = { filename: 'src/auth.js', status: 'modified', additions: 2, deletions: 1,
   patch: '@@ -10,2 +10,3 @@\n- return true;\n+ if (!user) throw new Error();\n+ return user.tenant === tenant;\n }\n@@ -40 +41 @@\n- persist();\n+ persist(user);' };
@@ -157,7 +158,7 @@ test('relocation withholds an ambiguous quote on either side and never crosses f
     const parsed = parseReview(JSON.stringify(changed), supplied);
     assert.deepEqual(parsed.findings, []);
     assert.equal(parsed.unverified_count, 1);
-    assert.ok(parsed.limitations.at(-1).includes(reason));
+    assert.equal(parsed.unverified_findings[0].reason, reason);
   }
 });
 test('evidence copied with diff or numbered source prefixes is accepted and stored without the prefixes', () => {
@@ -235,7 +236,7 @@ test('ellipsis evidence is withheld for short, missing, cross-file, mixed-side o
   const changed = { ...report, findings: [{ ...report.findings[0], evidence }] };
   const ambiguous = parseReview(JSON.stringify(changed), supplied);
   assert.deepEqual(ambiguous.findings, []);
-  assert.ok(ambiguous.limitations.at(-1).includes('code quote location is ambiguous'));
+  assert.equal(ambiguous.unverified_findings[0].reason, 'code quote location is ambiguous');
 });
 test('wrong files, unseen lines and invented quotes are withheld as unverified claims', () => {
   for (const mutation of [{ file: 'src/not-supplied.js' }, { line: 30, evidence: 'missingCode()' }, { evidence: 'missingCode()' },
@@ -245,12 +246,12 @@ test('wrong files, unseen lines and invented quotes are withheld as unverified c
     const parsed = parseReview(JSON.stringify(changed), context);
     assert.deepEqual(parsed.findings, [], JSON.stringify(mutation));
     assert.equal(parsed.unverified_count, 1);
-    assert.ok(parsed.limitations.at(-1).startsWith('未通过证据校验'));
+    assert.deepEqual(parsed.limitations, report.limitations);
     const rendered = renderReview(parsed, context);
     assert.ok(!rendered.includes('#### P'), 'an unverified claim is never rendered as a finding');
     assert.ok(!rendered.includes('missingCode'), 'unverified evidence is not published');
     assert.ok(rendered.includes('模型原结论（待确认）'));
-    assert.ok(rendered.includes('需人工核实'));
+    assert.ok(rendered.includes('请按文件和行号人工确认。'));
   }
   assert.throws(() => parseReview('I approve this PR.', context), /JSON report/);
 });
@@ -260,8 +261,42 @@ test('a verified finding survives when another finding in the report fails valid
   const parsed = parseReview(JSON.stringify(changed), context);
   assert.equal(parsed.findings.length, 1);
   assert.equal(parsed.findings[0].title, '授权路径缺少检查');
-  assert.ok(parsed.limitations.some((item) => item.includes('编造的问题') && item.includes('code quote')));
+  assert.equal(parsed.unverified_findings[0].title, '编造的问题');
+  assert.deepEqual(parsed.limitations, report.limitations);
   assert.ok(!renderReview(parsed, context).includes('inventedCall'));
+});
+test('withheld claims render with a separate escaped section and bounded details', () => {
+  const findings = [
+    { ...report.findings[0], title: '<img> **title** @reader', trigger: '@author ' + 't'.repeat(301),
+      impact: 'i'.repeat(301), evidence: 'missingCode()' },
+    { ...report.findings[0], file: 'src/`weird`\n<name>.js', side: 'old', evidence: 'missingCode()' },
+    { ...report.findings[0], line: 99, evidence: 'missingCode()' },
+    { ...report.findings[0], priority: '*urgent*' },
+  ];
+  const parsed = parseReview(JSON.stringify({ ...report, findings }), context);
+  const rendered = renderReview(parsed, context);
+  const note = '以下结论的代码引文没能在所供材料中原样找到，未经核实，不计入有效发现，也不会在下一轮复核；请按文件和行号人工确认。';
+  assert.ok(rendered.includes(`### 未发现有证据支持的实质缺陷\n\n${note}`));
+  assert.ok(rendered.includes(`### 待核实：引文未通过校验的结论\n\n${note}`));
+  assert.ok(rendered.includes('- **P1 · &lt;img&gt; \\*\\*title\\*\\* @\u200breader**（`src/auth.js:11`，new 侧；引文在该文件已提供的改动里找不到）'));
+  assert.ok(rendered.includes(`  触发：@\u200bauthor ${'t'.repeat(291)}…\n  影响：${'i'.repeat(299)}…`));
+  assert.ok(rendered.includes('``src/`weird` <name>.js:11``，old 侧；所报文件不在已提供的材料里'));
+  assert.ok(rendered.includes('所报行号不在已提供的改动范围内'));
+  assert.ok(rendered.includes('**未知优先级 · 授权路径缺少检查**（`src/auth.js:11`，new 侧；格式不完整：finding priority is unsupported）'));
+  assert.ok(rendered.indexOf('待核实：引文未通过校验的结论') < rendered.indexOf('审查范围与限制'));
+});
+test('withheld claims cannot establish validity, take IDs or enter incremental state', () => {
+  const withheld = { ...report.findings[0], title: 'Withheld', evidence: 'missingCode()' };
+  const changed = { ...report, findings: [withheld, report.findings[0]] };
+  const parsed = parseReview(JSON.stringify(changed), context);
+  const { findings, next } = nextFindings({ fresh: parsed.findings, laneId: 'A', head: 'a'.repeat(40) });
+  assert.equal(parsed.unverified_count, 1);
+  assert.deepEqual(findings.map(({ id, title }) => [id, title]), [['A1', report.findings[0].title]]);
+  assert.equal(next, 2);
+  assert.throws(() => parseReview(JSON.stringify({ ...changed, reviewed_files: [], findings: [withheld] }), context), /no supplied file was reviewed/);
+  const rendered = renderReview(parsed, { ...context, incremental: { previous: findings, since: 'a'.repeat(40) } });
+  assert.ok(rendered.indexOf('有证据支持的发现') < rendered.indexOf('上一轮发现复核'));
+  assert.ok(rendered.indexOf('上一轮发现复核') < rendered.indexOf('待核实：引文未通过校验的结论'));
 });
 test('full and incremental structured outputs require every declared field and disallow extra properties', () => {
   const { name, schema } = reviewJsonSchema();
@@ -403,7 +438,7 @@ test('honest lower confidence stays a labeled risk instead of triggering another
   changed.findings[0].evidence = 'notActualCode();';
   const withheld = parseReview(JSON.stringify(changed), context);
   assert.deepEqual(withheld.findings, []);
-  assert.ok(withheld.limitations.at(-1).includes('code quote'));
+  assert.equal(withheld.unverified_findings[0].reason, 'code quote was not supplied on that side of the hunk');
 });
 test('removed-file findings can cite base lines and correct a reported head side', () => {
   const deleted = packDiff([{ ...file, status: 'removed', patch: '@@ -10,2 +0,0 @@\n-authorize(user);\n-persist();' }], 1000);

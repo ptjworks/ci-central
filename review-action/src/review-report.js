@@ -201,6 +201,14 @@ function locateFragments(file, reportedSide, evidence) {
   return null;
 }
 
+const priorities = ['P0', 'P1', 'P2'];
+const findingPriority = (value) => typeof value === 'string' ? value.trim().toUpperCase() : '';
+const findingSide = (value) => {
+  const side = typeof value === 'string' ? value.trim().toLowerCase() : 'new';
+  const aliases = { head: 'new', base: 'old', '新': 'new', '新增侧': 'new', '旧': 'old', '删除侧': 'old' };
+  return Object.hasOwn(aliases, side) ? aliases[side] : side;
+};
+
 const isJsonObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const hasContractKeys = (value) => isJsonObject(value)
   && ['summary', 'reviewed_files', 'findings', 'limitations'].every((key) => Object.hasOwn(value, key));
@@ -334,16 +342,14 @@ function parseReview(text, context, { previous } = {}) {
   if (!supplied.size) throw new Error('Review contract: no inspectable patch material was supplied.');
   const checkFinding = (finding) => {
     if (!finding || typeof finding !== 'object') throw new Error('Review contract: finding is not an object.');
-    const priority = typeof finding.priority === 'string' ? finding.priority.trim().toUpperCase() : '';
-    if (!['P0', 'P1', 'P2'].includes(priority)) throw new Error('Review contract: finding priority is unsupported.');
+    const priority = findingPriority(finding.priority);
+    if (!priorities.includes(priority)) throw new Error('Review contract: finding priority is unsupported.');
     const rawConfidence = typeof finding.confidence === 'string' ? finding.confidence.trim().toLowerCase() : '';
     const confidenceNames = { high: 'high', medium: 'medium', low: 'low', '高': 'high', '中': 'medium', '低': 'low' };
     const confidence = Object.hasOwn(confidenceNames, rawConfidence) ? confidenceNames[rawConfidence] : 'unspecified';
     if (!supplied.has(finding.file)) throw new Error('Review contract: finding file was not supplied.');
     const file = supplied.get(finding.file);
-    const rawSide = typeof finding.side === 'string' ? finding.side.trim().toLowerCase() : 'new';
-    const sideNames = { head: 'new', base: 'old', '新': 'new', '新增侧': 'new', '旧': 'old', '删除侧': 'old' };
-    const reportedSide = Object.hasOwn(sideNames, rawSide) ? sideNames[rawSide] : rawSide;
+    const reportedSide = findingSide(finding.side);
     if (!['new', 'old'].includes(reportedSide) || !Number.isSafeInteger(finding.line) || finding.line < 1) throw new Error('Review contract: line is outside supplied hunks.');
     plain(finding.evidence, 'evidence');
     const unwrapped = unwrapEvidence(finding.evidence);
@@ -389,18 +395,21 @@ function parseReview(text, context, { previous } = {}) {
   for (const finding of report.findings) {
     try { findings.push(checkFinding(finding)); } catch (error) {
       if (!String(error?.message).startsWith('Review contract:')) throw error;
-      const priority = typeof finding?.priority === 'string' ? finding.priority.trim().toUpperCase() : '';
+      const priority = findingPriority(finding?.priority);
       const title = typeof finding?.title === 'string' && finding.title.trim() ? finding.title.trim().slice(0, 180) : '（无标题）';
-      unverified.push(`未通过证据校验、未作为发现发布（${error.message.slice('Review contract: '.length).replace(/\.$/, '')}）：`
-        + `${['P0', 'P1', 'P2'].includes(priority) ? priority : '未知优先级'} · ${title}。该结论未被核实。`);
+      unverified.push({ priority: priorities.includes(priority) ? priority : '未知优先级', title,
+        file: typeof finding?.file === 'string' ? finding.file : '',
+        line: typeof finding?.line === 'number' || typeof finding?.line === 'string' ? finding.line : '',
+        side: findingSide(finding?.side),
+        trigger: typeof finding?.trigger === 'string' ? finding.trigger : '', impact: typeof finding?.impact === 'string' ? finding.impact : '',
+        reason: error.message.slice('Review contract: '.length).replace(/\.$/, '') });
     }
   }
   if (!reviewed.length) throw new Error('Review contract: no supplied file was reviewed.');
   const limitations = report.limitations.filter((item) => typeof item === 'string' && item.trim())
     .map((item) => item.trim().slice(0, 2000));
   if (excludedClaims) limitations.push(`模型的 ${excludedClaims} 项覆盖声明不对应实际提供的文本材料，已从覆盖统计排除；未据此假设审查完成。`);
-  limitations.push(...unverified);
-  const parsed = { summary, reviewed_files: reviewed, findings, limitations, unverified_count: unverified.length };
+  const parsed = { summary, reviewed_files: reviewed, findings, limitations, unverified_findings: unverified, unverified_count: unverified.length };
   if (Array.isArray(previous)) {
     const { verdicts, unanswered } = readVerdicts(report, previous);
     parsed.previous = verdicts;
@@ -412,10 +421,11 @@ function parseReview(text, context, { previous } = {}) {
 const safeText = (text) => text.replace(/\s+/g, ' ').trim().replace(/&/g, '&amp;')
   .replace(/[<>]/g, (char) => char === '<' ? '&lt;' : '&gt;')
   .replace(/[\\`*_{}\[\]()#!|]/g, '\\$&').replace(/@/g, '@\u200b');
-const code = (text) => {
+const code = (text, { compact = false } = {}) => {
   const content = text.replace(/[\r\n]/g, ' ');
   const longest = Math.max(0, ...[...content.matchAll(/`+/g)].map(match => match[0].length));
   const delimiter = '`'.repeat(longest + 1);
+  if (compact && !/^[ `]|[ `]$/.test(content)) return `${delimiter}${content}${delimiter}`;
   return `${delimiter} ${content} ${delimiter}`;
 };
 const fenced = (text) => {
@@ -435,6 +445,27 @@ const findingBody = (finding) => [
   ...(finding.reported_line ? [`模型原行号为 ${finding.reported_line}；已按唯一代码引用定位到上述行号。`] : []),
   `模型自报置信度：${finding.confidence}。`, `触发条件：${safeText(finding.trigger)}`, `影响：${safeText(finding.impact)}`,
   '代码证据：', fenced(finding.evidence), `修复方向：${safeText(finding.suggestion)}`];
+
+const withheldNote = '以下结论的代码引文没能在所供材料中原样找到，未经核实，不计入有效发现，也不会在下一轮复核；请按文件和行号人工确认。';
+const withheldReasons = {
+  'code quote was not supplied on that side of the hunk': '引文在该文件已提供的改动里找不到',
+  'code quote location is ambiguous': '引文在多处出现，无法确定位置',
+  'line is outside supplied hunks': '所报行号不在已提供的改动范围内',
+  'finding file was not supplied': '所报文件不在已提供的材料里',
+};
+function withheldDetail(value) {
+  const chars = Array.from(value.replace(/\s+/g, ' ').trim());
+  return safeText(chars.length > 300 ? chars.slice(0, 299).join('') + '…' : chars.join(''));
+}
+function renderWithheld(findings) {
+  const lines = ['', '### 待核实：引文未通过校验的结论', '', withheldNote, ''];
+  for (const { priority, title, file, line, side, reason, trigger, impact } of findings) {
+    const explanation = withheldReasons[reason] ?? `格式不完整：${safeText(reason)}`;
+    lines.push(`- **${priority} · ${safeText(title)}**（${code(`${file}:${line}`, { compact: true })}，${safeText(side)} 侧；${explanation}）`,
+      `  触发：${withheldDetail(trigger)}`, `  影响：${withheldDetail(impact)}`);
+  }
+  return lines;
+}
 
 // The previous round's findings as this round re-checked them. Still-present and unconfirmed ones
 // are shown in full, since the comment that first showed them has been replaced.
@@ -478,12 +509,13 @@ function renderReview(report, context, { complete = true } = {}) {
     complete ? '> 模型输出完整，证据位置与代码引用已校验；这不代表结论已被人工确认，也不代表 PR 已获批准。'
       : '> 输出未完整结束，仅对可解析片段作引用定位校验；不计入 quorum，可能仍有遗漏。', '',
     report.findings.length ? '### 有证据支持的发现' : '### 未发现有证据支持的实质缺陷',
-    ...(report.unverified_count ? ['', `另有 ${report.unverified_count} 条模型发现的位置或代码引用未通过校验，未作为发现发布；标题列在“审查范围与限制”中，需人工核实。`] : [])];
+    ...(!report.findings.length && report.unverified_count ? ['', withheldNote] : [])];
   for (const finding of report.findings.toSorted(compareFindingPriority)) {
     lines.push('', `#### ${finding.priority} · ${finding.id ? `${finding.id} · ` : ''}${finding.confidence === 'high' ? '' : '待核实 · '}${safeText(finding.title)}`,
       ...findingBody(finding));
   }
   if (incremental) lines.push(...renderRecheck(incremental.previous, report.previous, incremental.since));
+  if (report.unverified_count) lines.push(...renderWithheld(report.unverified_findings));
   lines.push('', '### 审查范围与限制',
     ...(incremental ? [`增量审核：本轮只提供自提交 ${shaTag(incremental.since)} 以来 PR 自身改动的 ${incremental.changedFiles} 个文件；其余 ${incremental.unchangedFiles} 个文件此后没有改动，本轮未再提供。`] : []),
     `模型报告审查 ${report.reviewed_files.length} 个文件；提供 ${context.kept}/${context.coverage.length} 个文件的文本材料；省略 ${context.omittedHunks} 个完整 hunk。`);
