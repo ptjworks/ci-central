@@ -72,7 +72,7 @@ xhigh 加校准时，单次最多用了 5.3 万输出 token（上限 12 万）�
 
 ### 统一 SDK 接入
 
-A 使用官方 `openai` JavaScript SDK 的 Responses SSE；B 和 C 使用同一 SDK 的 Chat Completions SSE。每次请求创建独立 client 和 Undici dispatcher，明确 `maxRetries: 0`、禁止重定向、按当前模型预算配置响应头/正文超时；外层 AbortSignal 覆盖连接、接收和完整流迭代。没有全局 dispatcher、跨 Lane 连接共享或参数修复重发；跨 Lane 使用密钥只有跨供应商兜底一种情况，即按配置使用另一条 Lane 的固定槽位。
+开源仓库的 A（Hy4 Flash）和 C（Step 5）使用官方 `openai` JavaScript SDK 的 Chat Completions SSE；NebulaLab 的 C（Sol、Terra，兜底 Luna）使用同一 SDK 的 Responses SSE；B（Haiku，NebulaLab 首审 Sonnet）使用官方 `@anthropic-ai/sdk` 的 Messages SSE。每次请求创建独立 client 和 Undici dispatcher，明确 `maxRetries: 0`、禁止重定向、按当前模型预算配置响应头/正文超时；外层 AbortSignal 覆盖连接、接收和完整流迭代。没有全局 dispatcher、跨 Lane 连接共享或参数修复重发；跨 Lane 使用密钥只有跨供应商兜底一种情况，即按配置使用另一条 Lane 的固定槽位。
 
 连接阶段最多 30 秒且不超过模型总预算；IPv4/IPv6 地址探测间隔为 1 秒，避免跨区域连接被 Node 默认 250ms 探测窗口过早放弃。地址探测不重复发送审核请求，也不会增加模型的总时间预算。
 
@@ -196,7 +196,7 @@ caller 只能选择档位，**不能传入任意 runner label**。这不是为�
 - `omit_response_format`（布尔，仅 `openai-chat-completions`，其他协议或非布尔会失败关闭）：为 true 时 Chat Completions 请求不带严格 JSON schema 的 `response_format`，其余请求内容不变，回复仍走同一套报告解析和证据校验。只有各仓库 Lane A 的 Hy4 Flash 开启（2026-12-02）：用 #100、#99 的生产 Lane A 请求在 szlab 重放，带严格 schema 时 8 次中只有 5 次被接受，另外 3 次是在推理里完成审查后输出空骨架（如 `{"findings":[],"limitations":[],"reviewed_files":[],"summary":""}`，#100 自己的生产审核也因“invalid summary”失败）；同样请求去掉 `response_format` 后 8 次全部被接受。Step 5 带 schema 正常，保留。
 - `thinking_level` 只允许配置在实际协议为 `google-generate-content` 的模型上，`effort`（`low`/`medium`/`high`/`xhigh`/`max`）只允许配置在 `anthropic-messages` 模型上，`reasoning_effort` 只允许配置在 `openai-responses`（发送为 `reasoning.effort`）与 `openai-chat-completions`（发送为顶层 `reasoning_effort`，2026-11-20 为 DeepSeek 加入，2026-12-02 起开源仓库的 Step 5 用 `xhigh`，各仓库 Lane A 的 Hy4 Flash 用 `high`）模型上，`anthropic-messages` 模型不接受 `temperature`；违反时失败关闭。
 - Gemini 经 Go 时由 SDK 客户端走 `streamGenerateContent?alt=sse`：Go 只在 `https://opencode.ai/inference/go/v1` 提供 Gemini，因此 Lane 的 `/zen/go/v1` base 会映射过去，并带 `x-opencode-session` 与该 Lane 的出口策略。直接接 Google API 的 Lane（provider 不是 `opencode-go`）保留原来的单次 `generateContent` 请求。
-- 模型的 `reporting_calibration`（布尔）：在系统提示末尾追加“报告校准”，要求把有代码证据的可疑问题以 medium/low 置信度报告，而不是自行否决或放进 limitations。当前各仓库 Lane A 的 Hy4 Flash（2026-12-02 起，此前是 Muse 1.3，下面的 Muse 数字是它的历史测量）与各仓库 Lane C 的模型（其余七个仓库的 Step 5、NebulaLab 的 GPT-6.1 Terra）开启（2026-12-02 起不再有付费兜底；路由表上的每一家沿用同一设置；GPT-6 Luna 沿用 Hy3 时的设置，2026-10-19 实测即带校准；MiniMax M3.1 Flash 在 2026-11-18、DeepSeek V4.1 Flash 在 2026-11-19 带校准实测）：上周生产中 Muse/Kimi/Hy3 有 76–87% 的有效审查报告 0 个问题；实测校准后 Muse 在 #1237/#1133/#1241 由 2/2/— 增至 5/4/3 条，Hy3 由 0/0/1 变为 1/2/1 条（逐条核对：1 条成立的边界情况、2 条误报；#1241 “批量导入未查看文件按内置默认解析”一条在 2026-10-16 复核时确认引擎会补出相同的默认参数，实际无影响），二者在干净改动上均无高置信度误报、难题仍 5/5。Haiku 不开启：它不校准已在大 PR 上报告 1–6 条，开启后 #1237 增至 8 条但干净改动出现 3 条（含 1 条高置信度误报）；effort xhigh/max 即使输出上限 120000 也会在大 PR 上把输出全部用于思考而无报告。
+- 模型的 `reporting_calibration`（布尔）：在系统提示末尾追加“报告校准”，要求把有代码证据的可疑问题以 medium/low 置信度报告，而不是自行否决或放进 limitations。2026-12-02 起还要求每条发现说明哪项本应成立的行为被这次改动破坏，并先对照材料里写明的意图（PR 描述、关联 issue、README、代码注释）：有意引入的行为不算回归，对设计、成本或取舍的不同意见写进 limitations；但写明的意图不能豁免安全、权限或数据丢失问题。起因是 Muse 在 2026-12-02 的测试里 52 条发现有 33 条是把有意的设计当成回归。当前各仓库 Lane A 的 Hy4 Flash（2026-12-02 起，此前是 Muse 1.3，下面的 Muse 数字是它的历史测量）与各仓库 Lane C 的模型（其余七个仓库的 Step 5、NebulaLab 的 GPT-6.1 Terra）开启（2026-12-02 起不再有付费兜底；路由表上的每一家沿用同一设置；GPT-6 Luna 沿用 Hy3 时的设置，2026-10-19 实测即带校准；MiniMax M3.1 Flash 在 2026-11-18、DeepSeek V4.1 Flash 在 2026-11-19 带校准实测）：上周生产中 Muse/Kimi/Hy3 有 76–87% 的有效审查报告 0 个问题；实测校准后 Muse 在 #1237/#1133/#1241 由 2/2/— 增至 5/4/3 条，Hy3 由 0/0/1 变为 1/2/1 条（逐条核对：1 条成立的边界情况、2 条误报；#1241 “批量导入未查看文件按内置默认解析”一条在 2026-10-16 复核时确认引擎会补出相同的默认参数，实际无影响），二者在干净改动上均无高置信度误报、难题仍 5/5。Haiku 不开启：它不校准已在大 PR 上报告 1–6 条，开启后 #1237 增至 8 条但干净改动出现 3 条（含 1 条高置信度误报）；effort xhigh/max 即使输出上限 120000 也会在大 PR 上把输出全部用于思考而无报告。
 - Gemini 已知行为：Gemini 偶尔完全不思考（usage 不含 `thoughtsTokenCount`，约 15–30 秒返回）。目前只在 ci-central #63（diff 大量涉及模型思考内容的处理代码）上观察到：同一请求 6 次中 3 次不思考、3 次思考 1.2–3.1 万 tokens，固定或新 session 结果相同；同仓库 #61/#62 的 4 次与 NebulaLab PR 的二十多次均正常思考。评论脚注此时显示 `Thinking: 0 tokens`，便于在生产中统计频率。
 - Claude 经 Go 的 `/messages`（Anthropic 协议）调用，使用官方 `@anthropic-ai/sdk`，以 `x-api-key` 认证；Lane base 必须以 `/v1` 结尾。请求固定开启 adaptive thinking，深度只由 `effort` 控制。
 - Lane 可选 `first_pass`（与其他模型同样校验，id 不得与模型相同）：PR 还没有首审时，它排在模型前面先审，只发给路由表的第一家；成功后 Lane 评论写入 `ai-pr-review-first-pass:v1` 标记块，之后的提交只走主模型，并把这段首审原样折叠在评论底部（评论超过 GitHub 长度上限时保留标记、正文改为提示查看编辑历史）。首审失败时同一轮由模型按路由表审核且不写标记，下一个提交会再试首审。
@@ -328,14 +328,14 @@ reusable workflow 先解析并校验 40 位中央 ref：外部 caller 必须把 
   - 第一版只给自上次审核以来的补丁加完整文本：161 个 Lane 运行做增量，输入省 20.9%。它看不到 PR 在更早提交里删掉的 base 行，所以改成了现在的做法；
   - 改动文件只按预算给片段（总量不超过完整审核的 50%）：395 个 Lane 运行做增量，输入省 42.5%。按 Peter 的决定，为了不降低审核质量，没有采用。
 
-### Draft 冻结门禁
+### 合并前门禁
 
-PR 在集中修复阶段保持 Draft。每次推送后，等待 Lane A/B/C、常规 CI 和 review threads 全部稳定在同一个最终 head SHA。同时满足以下条件后才标记 Ready：工作区 clean；成功刷新远端后，本地/远端为 0/0；三条 Lane 都有 `valid` 证据，证据由当前 workflow 生成，或者按下段规则复用；CI 全绿；unresolved threads 为 0，且没有待修改事项。
+PR 直接以 Ready 状态打开，让 AI 审核立刻开始；不再先开 Draft、集中修复后再转 Ready（用户 2026-10-21 的规则）。每一轮审核的修复合成一次推送，没有功能性缺陷的一轮不再为小意见推送。合并前，最终 head 必须有一轮 AI 审核：状态表的完整提交 SHA 等于最终 head，有效 Lane 数达到配置的门槛（目前为两路）；常规 CI 全绿，没有待修改事项。
 
-`ready_for_review` 事件保留，复用和重跑的规则如下：
+`ready_for_review` 事件保留（从 Draft 转 Ready 时仍会触发），复用和重跑的规则如下：
 - 如果该 head 已在 `synchronize` 中完成有效审核，中央工作流直接复用三条 Lane 的证据，不调用模型。
-- PR 自身 diff 与某条 Lane 上次有效审核相同时，也复用那次审核，即使它来自旧的中央版本；状态表写明复用的提交、中央版本和原因。这种复用不满足“三条 Lane 都是当前 workflow 生成的证据”。可以接受的理由：AI 审核是建议性的；合并仍由 Peter 用管理员权限把关；否则每次升级 pin，所有开放 PR 都要整轮重审。需要当前版本的结论时，评论 `/review`：手动触发一律对每条 Lane 做当前版本的完整审核。
-- 此前审核失败、部分完成、没有生成评论，或评论来自没有可信审核记录的旧 workflow 时，只重跑对应 Lane。Ready 后不再修改代码；如果意外发现问题，先转回 Draft，再集中修复。最终合并应冻结完整 head SHA，并使用 `gh pr merge --admin --match-head-commit <SHA>` 防止检查结束到合并之间 HEAD 被替换。
+- PR 自身 diff 与某条 Lane 上次有效审核相同时，也复用那次审核，即使它来自旧的中央版本；状态表写明复用的提交、中央版本和原因。这种复用的证据来自旧的中央版本。可以接受的理由：AI 审核是建议性的；合并仍由 Peter 用管理员权限把关；否则每次升级 pin，所有开放 PR 都要整轮重审。需要当前版本的结论时，评论 `/review`：手动触发一律对每条 Lane 做当前版本的完整审核。
+- 此前审核失败、部分完成、没有生成评论，或评论来自没有可信审核记录的旧 workflow 时，只重跑对应 Lane。最终合并应冻结完整 head SHA，并使用 `gh pr merge --admin --match-head-commit <SHA>` 防止检查结束到合并之间 HEAD 被替换。
 
 ## 运维命令
 
@@ -408,7 +408,7 @@ YAML 只负责固定权限、runner 档位、中央 SHA 校验和受信任启动
 - `review-context.js`：按风险与完整 hunk 打包 patch，源码优先于生成产物，超预算或源端已截断的 hunk 整体省略；大幅删除的 workflow 可用固定 HEAD 的完整文本替代，并明确声明不提供 base/删除侧，避免旧内联代码挤掉新实现；manifest 记录每文件实际提供/总 hunk 数与不可用 patch。Issue 使用独立预算，默认总计 20000 字符、每条最多 6000 字符，仓库可用 `review_policy.issue_char_budget` / `issue_excerpt_chars` 调高（PR 描述同理用 `description_char_limit`，默认 4000）；超限保留头尾并明确标记摘录。patch 预算默认取 `review_policy.diff_char_budget`，单个模型可用 `diff_char_budget` 按其上下文窗口单独调高，每个预算单独打包，coverage 与校验都按该模型实际收到的材料计算。不可读取的 Issue 明确记录为材料缺口，不推断它的内容。
 - `review-report.js`：共享 `review-contract-v1`，叠加已有仓库边界与 A/B/C 的附加关注点。每路仍共同检查正确性、安全与回归。PR 描述、Issue、代码注释都是待核实材料；本次请求没有浏览或执行工具，模型不能声称运行了测试或读了未提供的文件。旧的 Markdown 输出指令在组装时由统一 JSON 契约替代。
 - OpenAI Chat Completions、OpenAI Responses 和 Anthropic Messages 都按审核模式发送严格 JSON Schema。增量 Schema 要求 `previous_findings`，现有提示词和证据校验继续适用。解析器可从代码围栏或说明文字中提取唯一报告，遇到歧义则拒绝。JSON 解析诊断只记录结构特征、字符数、可用的错误位置和固定错误类别。
-- 模型最终输出单个 JSON 对象：`summary`、`reviewed_files`、`findings`、`limitations`。每个实质发现必须给出 P0/P1/P2、文件、old/new 侧行号、触发、影响、同一已提供 hunk 的代码引用、修复方向及模型自报置信度。medium/low 明确标为待核实风险，不冒充确定缺陷；缺证据的猜测和人工验收缺口列为 limitations。覆盖声明只按实际已提供的文件统计，额外声明明确排除，合法代码证据可补足文件列表的小遗漏。无缺陷时 findings 为空；不为凑数量而报问题。
+- 模型最终输出单个 JSON 对象：`summary`、`reviewed_files`、`findings`、`limitations`。每个实质发现必须给出 P0/P1/P2、文件、old/new 侧行号、触发、影响、同一已提供 hunk 的代码引用、修复方向及模型自报置信度。优先级表示该多快修，置信度表示代码证据有多强，两者分开填（2026-12-02 起写进提示）：P0 必须挡住合并（数据丢失或损坏、安全或权限被突破、常规使用能走到的崩溃）；P1 合并前应修（常规使用能走到、但影响可控或可恢复的错误结果，或别的组件依赖的契约被破坏）；P2 可以之后修（需要少见输入或配置的边界情况、影响小或容易恢复、测试/文档/诊断缺口）；两级都说得通时取低的一级。此前提示只列枚举、唯一示例是 P1/high，2026-11-19 盲审 60 条里 42 条优先级偏高；示例已改为 P2/medium。评论按 P0→P1→P2 排列，编号随排列顺序分配。medium/low 明确标为待核实风险，不冒充确定缺陷；缺证据的猜测和人工验收缺口列为 limitations。覆盖声明只按实际已提供的文件统计，额外声明明确排除，合法代码证据可补足文件列表的小遗漏。无缺陷时 findings 为空；不为凑数量而报问题。
 - 完整终止只证明生成完成；文件、同侧 hunk 与代码引用的实际位置通过契约校验后才计为 `valid`。唯一代码引用可修正同 hunk 内的模型误报行号，并记录原行号。单条发现的文件、行号或代码引用无法校验（含歧义位置）时，只扣下这一条：它不作为发现发布，只把优先级、标题和失败原因列入限制并标为待人工核实，其余已校验内容仍计为 `valid`；整份报告只在不是 JSON 对象或结构非法时拒绝。自由叙述按纯文本转义，代码引用保留原格式，不产生模型生成的图片或通知提及。这个校验不证明结论正确，不代替人工批准。格式或证据契约失败只改问一次另一供应商上的同一模型，不修参数重发；不完整响应继续保持 `partial`，不计入 quorum。所有变更都没有文本 patch（二进制、纯重命名或补丁不可用）时不发送模型请求、不发布 Lane 评论、不判失败，只在当前提交状态表中标明“无可审查的文本补丁”并输出 notice；这既不是审核失败，也不代表已审核。存在文本 patch 但一个完整 hunk 都放不进预算时，仍按缺少审核证据失败。
 - `review-status.js`：一条独立、按当前完整 head/workflow/run 标记的状态汇总，显示主模型、备用运行、实际服务模型、有效发布数与发布失败。历史 Lane 评论在新结果到达前仍保留，汇总说明它们不代表新提交。每次异步写入前重新核对 PR head/state，写入串行；汇总写入失败不重试模型、不影响独立 Lane 门禁。被取消的运行可能留下最后观测状态，运行链接是最终状态依据。
 
