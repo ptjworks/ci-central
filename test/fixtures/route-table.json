@@ -4,12 +4,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -42,15 +42,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -86,13 +86,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -124,13 +124,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 401 (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 401 (1 attempt(s))",
     "action": "Action needed: repair Lane A credentials or authentication configuration."
    },
    "B": {
@@ -162,12 +162,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -200,12 +200,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -238,12 +238,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -276,15 +276,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -320,13 +320,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -358,15 +358,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -402,12 +402,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -440,12 +440,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -482,15 +482,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -526,13 +526,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -568,13 +568,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 401 (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 401 (1 attempt(s))",
     "action": "Action needed: repair Lane A credentials or authentication configuration."
    },
    "B": {
@@ -610,12 +610,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -654,12 +654,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -698,12 +698,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -743,15 +743,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -789,13 +789,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -831,15 +831,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -880,12 +880,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -920,12 +920,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -958,15 +958,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -1002,13 +1002,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -1040,13 +1040,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 401 (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 401 (1 attempt(s))",
     "action": "Action needed: repair Lane A credentials or authentication configuration."
    },
    "B": {
@@ -1078,12 +1078,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -1116,12 +1116,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -1154,12 +1154,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -1192,15 +1192,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -1236,13 +1236,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -1274,15 +1274,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -1318,12 +1318,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -1356,12 +1356,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -1394,15 +1394,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -1438,13 +1438,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -1476,13 +1476,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 401 (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 401 (1 attempt(s))",
     "action": "Action needed: repair Lane A credentials or authentication configuration."
    },
    "B": {
@@ -1514,12 +1514,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -1552,12 +1552,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -1590,12 +1590,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -1628,15 +1628,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -1672,13 +1672,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -1710,15 +1710,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -1754,12 +1754,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -1792,12 +1792,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -1830,15 +1830,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -1874,13 +1874,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -1912,13 +1912,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 401 (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 401 (1 attempt(s))",
     "action": "Action needed: repair Lane A credentials or authentication configuration."
    },
    "B": {
@@ -1950,12 +1950,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -1988,12 +1988,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -2026,12 +2026,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -2064,15 +2064,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -2108,13 +2108,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -2146,15 +2146,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -2190,12 +2190,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -2228,12 +2228,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -2266,15 +2266,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -2310,13 +2310,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -2348,13 +2348,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 401 (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 401 (1 attempt(s))",
     "action": "Action needed: repair Lane A credentials or authentication configuration."
    },
    "B": {
@@ -2386,12 +2386,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -2424,12 +2424,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -2462,12 +2462,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -2500,15 +2500,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -2544,13 +2544,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -2582,15 +2582,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -2626,12 +2626,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -2664,12 +2664,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -2702,15 +2702,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -2746,13 +2746,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -2784,13 +2784,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 401 (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 401 (1 attempt(s))",
     "action": "Action needed: repair Lane A credentials or authentication configuration."
    },
    "B": {
@@ -2822,12 +2822,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -2860,12 +2860,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -2898,12 +2898,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -2936,15 +2936,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -2980,13 +2980,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -3018,15 +3018,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -3062,12 +3062,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -3100,12 +3100,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -3138,15 +3138,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -3182,13 +3182,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -3220,13 +3220,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 401 (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 401 (1 attempt(s))",
     "action": "Action needed: repair Lane A credentials or authentication configuration."
    },
    "B": {
@@ -3258,12 +3258,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -3296,12 +3296,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -3334,12 +3334,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },
@@ -3372,15 +3372,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -3416,13 +3416,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -3454,15 +3454,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: muse-spark-1.3-contributor",
-    "tried": "muse-spark-1.3-contributor -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -3498,12 +3498,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-spark-1.3-contributor go-key"
+     "opencode-go hy4-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Muse Spark 1.3 Contributor",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
     "banners": [],
-    "footer": "Lane A: muse-spark-1.3-contributor",
+    "footer": "Lane A: hy4-flash",
     "tried": null,
     "action": null
    },

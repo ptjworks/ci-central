@@ -1458,7 +1458,7 @@ var {
   sinceLines,
   INCREMENTAL_SHARE_LIMIT
 } = require_review_incremental();
-var DIRECT_GO_MODELS = /* @__PURE__ */ new Set(["kimi-k2.7-code", "glm-5.3", "hy3", "minimax-m3.1-flash", "deepseek-v4.1-flash", "step-5"]);
+var DIRECT_GO_MODELS = /* @__PURE__ */ new Set(["kimi-k2.7-code", "glm-5.3", "hy3", "minimax-m3.1-flash", "deepseek-v4.1-flash", "step-5", "hy4-flash"]);
 var OPENAI_CACHE_MODELS = /* @__PURE__ */ new Set(["gpt-6.2-sol", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-luna"]);
 var LUNA_CACHE_GATEWAYS = /* @__PURE__ */ new Set(["opencode-go", "command-code"]);
 var CLAUDE_CACHE_MODELS = /* @__PURE__ */ new Set(["claude-sonnet-5-5", "claude-haiku-5-5"]);

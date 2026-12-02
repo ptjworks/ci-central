@@ -74,7 +74,7 @@ for (const repository of repositories) {
   assert.deepEqual(fromBundle, fromSource, `${repository} source and dist loaders disagree`);
   assert.deepEqual(fromSource.lanes.map((lane) => lane.id), ['A', 'B', 'C']);
   const cModel = onAnthropic ? 'gpt-6.1-terra' : 'step-5';
-  assert.deepEqual(fromSource.lanes.map((lane) => lane.model.id), ['muse-spark-1.3-contributor', 'claude-haiku-5-5', cModel]);
+  assert.deepEqual(fromSource.lanes.map((lane) => lane.model.id), ['hy4-flash', 'claude-haiku-5-5', cModel]);
   // Which providers each fixed slot holds (2026-12-02): every slot holds one provider. The open-source
   // tier keeps Go's key in all three; NebulaLab keeps Go, its Anthropic accounts and its OpenAI accounts.
   assert.deepEqual(fromSource.key_slots, onAnthropic
@@ -100,7 +100,7 @@ for (const repository of repositories) {
   // Go serves GPT-6 Luna only over Responses (Chat Completions returns 400 ModelProtocolUnsupported)
   // and Step 5 is benchmarked over Chat Completions (a system message works); every route reuses the model's protocol.
   assert.deepEqual(fromSource.lanes.map((lane) => lane.model.protocol ?? lane.protocol),
-    ['openai-responses', 'anthropic-messages', onAnthropic ? 'openai-responses' : 'openai-chat-completions'], `${repository} lane protocols changed`);
+    ['openai-chat-completions', 'anthropic-messages', onAnthropic ? 'openai-responses' : 'openai-chat-completions'], `${repository} lane protocols changed`);
   // Step 5 at xhigh wrote at most 18,169 tokens on seven large ci-central PRs (ci-central #86; 2026-12-02
   // bench); Go lists its output limit as 65,536, so it gets all of it.
   assert.equal(fromSource.lanes[2].model.max_output_tokens, 65536);
@@ -108,18 +108,20 @@ for (const repository of repositories) {
     `${repository} only NebulaLab's Lanes B/C have first passes`);
   // Haiku at max effort spent all 65,536 output tokens thinking on three large NebulaLab PRs; high finished them.
   assert.equal(fromSource.lanes[1].model.effort, 'high', `${repository} Haiku must stay at high effort`);
-  // Muse runs at xhigh everywhere (NebulaLab since 2026-11-18).
-  assert.equal(fromSource.lanes[0].model.reasoning_effort, 'xhigh', `${repository} Muse effort must follow its review policy`);
+  // Lane A is Hy4 Flash at high everywhere, NebulaLab included (user's decision, 2026-12-02; Muse Spark 1.3 Contributor
+  // at xhigh before). Go lists only `none` and `high` for it; high finished seven large ci-central PR reviews validly in a
+  // median 150 s, max 189 s, with 28 real and 6 false findings against Muse's 19 and 33 (2026-12-02 bench).
+  assert.equal(fromSource.lanes[0].model.reasoning_effort, 'high', `${repository} Hy4 Flash effort must follow its review policy`);
   // Go honours Step 5's reasoning_effort high and xhigh (measurably different output). xhigh finished all
   // seven large ci-central PR reviews validly in a median 158 s, max 183 s (2026-12-02 bench). NebulaLab's
   // Lane C is GPT-6.1 Terra, which keeps its own effort.
   assert.equal(fromSource.lanes[2].model.reasoning_effort, onAnthropic ? 'high' : 'xhigh',
     `${repository} Lane C effort must follow its review policy`);
-  // Calibration took Muse and Hy3 from near-silent to 1-5 findings on large NebulaLab PRs with no
+  // Calibration took Muse (Lane A until 2026-12-02; Hy4 Flash runs with it too) and Hy3 from near-silent to 1-5 findings on large NebulaLab PRs with no
   // high-confidence clean-change noise; on Haiku it only added noise. GPT-6 Luna took over Lane C
   // with Hy3's setting and was measured with it on 2026-10-19.
   assert.deepEqual(fromSource.lanes.map((lane) => lane.model).filter((model) => model.reporting_calibration).map((model) => model.id),
-    ['muse-spark-1.3-contributor', cModel], `${repository} calibration must stay limited to Muse and Lane C`);
+    ['hy4-flash', cModel], `${repository} calibration must stay limited to Lane A and Lane C`);
   assert.ok(fromSource.lanes.every((lane) => modelsOf(lane).every((model) => model.thinking_level === undefined)),
     `${repository} no active lane uses Google thinking`);
   // Every active model must send an explicit output ceiling.
@@ -197,6 +199,9 @@ const inputTokenRoom = {
   'claude-sonnet-5-5': 1000000,
   // Command Code's ids, from its /models context_length.
   'meta/muse-spark-1.3-contributor': 1048576,
+  // Hy4 Flash: a 1,048,576-token context on Go with an input limit of 983,040; its output limit (65,536) is separate
+  // from the input, so it is not in sharesWindowWithOutput (2026-12-02 bench).
+  'hy4-flash': 983040,
   // GPT-6 Luna: a 1M-token window (recorded 2026-10-19). Command Code and Go use the same id, so this
   // one entry bounds both routes; it is counted together with its output, the conservative reading.
   'gpt-6-luna': 1000000,
@@ -217,7 +222,7 @@ for (const repository of repositories) {
   assert.equal(policy.diff_char_budget, 260000, `${repository} default diff budget must fit the 256K-window models`);
   assert.deepEqual([policy.issue_char_budget, policy.issue_excerpt_chars, policy.description_char_limit], [60000, 20000, 20000],
     `${repository} issue and description context must not fall back to the old 20K/6K/4K cuts`);
-  assert.equal(config.lanes[0].model.max_output_tokens, 65536, `${repository} Muse must not truncate its report at the old 16K ceiling`);
+  assert.equal(config.lanes[0].model.max_output_tokens, 65536, `${repository} Hy4 Flash must not truncate its report at the old 16K ceiling`);
   for (const model of [config.lanes[0].model, config.lanes[1].model]) {
     assert.equal(model.diff_char_budget, 1200000, `${repository} ${model.id} must use its 1M-token window for large changes`);
   }

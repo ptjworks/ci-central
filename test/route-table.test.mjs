@@ -162,4 +162,16 @@ if (process.argv.includes('--write')) {
     && requests.every((request) => request.provider === 'opencode-go');
   console.log(`${ok ? 'ok  ' : 'FAIL'} self-hosted Lane C sends Step 5 at xhigh effort to Go directly and to no other provider`);
   if (!ok) { console.log(JSON.stringify(laneC.map(({ payload, ...rest }) => ({ ...rest, model: payload.model, max_tokens: payload.max_tokens })))); process.exitCode = 1; }
+
+  // Lane A on the same runner (since 2026-12-02): Hy4 Flash is in the direct Go list (12 requests from szlab,
+  // all HTTP 200), so it goes to Go with no proxy, as Chat Completions with `reasoning_effort: "high"` and its
+  // 65,536-token output ceiling. Muse was Responses and stayed on the approved proxy.
+  const laneA = requests.filter((request) => request.lane === 'A');
+  const okA = laneA.length === 1
+    && laneA[0].provider === 'opencode-go' && laneA[0].protocol === 'openai-chat-completions' && laneA[0].proxyUrl === undefined
+    && laneA[0].payload.model === 'hy4-flash' && laneA[0].payload.max_tokens === 65536
+    && laneA[0].payload.reasoning_effort === 'high' && !('reasoning' in laneA[0].payload)
+    && laneA[0].sessionId === 'TshyGO-NebulaGraph-License-Service-pr-42-lane-A';
+  console.log(`${okA ? 'ok  ' : 'FAIL'} self-hosted Lane A sends Hy4 Flash at high effort to Go directly as Chat Completions`);
+  if (!okA) { console.log(JSON.stringify(laneA.map(({ payload, ...rest }) => ({ ...rest, model: payload.model, max_tokens: payload.max_tokens })))); process.exitCode = 1; }
 }
