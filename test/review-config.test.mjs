@@ -124,6 +124,9 @@ for (const repository of repositories) {
     ['hy4-flash', cModel], `${repository} calibration must stay limited to Lane A and Lane C`);
   assert.ok(fromSource.lanes.every((lane) => modelsOf(lane).every((model) => model.thinking_level === undefined)),
     `${repository} no active lane uses Google thinking`);
+  // Only Hy4 Flash opts out of the strict response schema (2026-12-02 replay: accepted 5 of 8 with it, 8 of 8 without).
+  assert.deepEqual(fromSource.lanes.flatMap((lane) => modelsOf(lane)).filter((model) => model.omit_response_format !== undefined).map((model) => [model.id, model.omit_response_format]),
+    [['hy4-flash', true]], `${repository} only Hy4 Flash may omit the strict response format`);
   // Every active model must send an explicit output ceiling.
   assert.ok(fromSource.lanes.every((lane) => modelsOf(lane).every((model) => model.omit_max_tokens === undefined)),
     `${repository} no active lane may silently omit the output ceiling`);
@@ -373,6 +376,15 @@ assert.throws(() => source.validateConfig(invalidOmitMaxTokens, 'TshyGO/NebulaLa
 const googleOmitMaxTokens = geminiLane(structuredClone(nebula));
 googleOmitMaxTokens.lanes[2].model.omit_max_tokens = true;
 assert.throws(() => source.validateConfig(googleOmitMaxTokens, 'TshyGO/NebulaLab'), /omit_max_tokens is only supported by openai-chat-completions/);
+const invalidOmitResponseFormat = structuredClone(nebula);
+invalidOmitResponseFormat.lanes[2].model.omit_response_format = 'yes';
+assert.throws(() => source.validateConfig(invalidOmitResponseFormat, 'TshyGO/NebulaLab'), /omit_response_format must be a boolean/);
+const googleOmitResponseFormat = geminiLane(structuredClone(nebula));
+googleOmitResponseFormat.lanes[2].model.omit_response_format = true;
+assert.throws(() => source.validateConfig(googleOmitResponseFormat, 'TshyGO/NebulaLab'), /omit_response_format is only supported by openai-chat-completions/);
+const responsesOmitResponseFormat = structuredClone(nebula);
+responsesOmitResponseFormat.lanes[2].model.omit_response_format = true;
+assert.throws(() => source.validateConfig(responsesOmitResponseFormat, 'TshyGO/NebulaLab'), /omit_response_format is only supported by openai-chat-completions/);
 // Lane C's Responses request always carries its output ceiling; the flag cannot drop it there either.
 const responsesOmitMaxTokens = structuredClone(nebula);
 responsesOmitMaxTokens.lanes[2].model.omit_max_tokens = true;

@@ -171,6 +171,7 @@ if (process.argv.includes('--write')) {
     && laneA[0].provider === 'opencode-go' && laneA[0].protocol === 'openai-chat-completions' && laneA[0].proxyUrl === undefined
     && laneA[0].payload.model === 'hy4-flash' && laneA[0].payload.max_tokens === 65536
     && laneA[0].payload.reasoning_effort === 'high' && !('reasoning' in laneA[0].payload)
+    && !('response_format' in laneA[0].payload) && laneC[0].payload.response_format?.json_schema?.strict === true
     && laneA[0].sessionId === 'TshyGO-NebulaGraph-License-Service-pr-42-lane-A';
   console.log(`${okA ? 'ok  ' : 'FAIL'} self-hosted Lane A sends Hy4 Flash at high effort to Go directly as Chat Completions`);
   if (!okA) { console.log(JSON.stringify(laneA.map(({ payload, ...rest }) => ({ ...rest, model: payload.model, max_tokens: payload.max_tokens })))); process.exitCode = 1; }

@@ -47,6 +47,9 @@ var require_index = __commonJS({
       if (model.omit_max_tokens !== void 0 && typeof model.omit_max_tokens !== "boolean") {
         throw new Error(`${location}.omit_max_tokens must be a boolean.`);
       }
+      if (model.omit_response_format !== void 0 && typeof model.omit_response_format !== "boolean") {
+        throw new Error(`${location}.omit_response_format must be a boolean.`);
+      }
       if (model.diff_char_budget !== void 0 && (!Number.isInteger(model.diff_char_budget) || model.diff_char_budget < 1)) {
         throw new Error(`${location}.diff_char_budget must be a positive integer when configured.`);
       }
@@ -82,6 +85,9 @@ var require_index = __commonJS({
       }
       if (model.omit_max_tokens && protocol !== "openai-chat-completions") {
         throw new Error(`${location}.omit_max_tokens is only supported by openai-chat-completions.`);
+      }
+      if (model.omit_response_format && protocol !== "openai-chat-completions") {
+        throw new Error(`${location}.omit_response_format is only supported by openai-chat-completions.`);
       }
       if (model.effort !== void 0) {
         if (protocol !== "anthropic-messages") throw new Error(`${location}.effort is only supported by anthropic-messages.`);
@@ -2032,7 +2038,7 @@ ${googleDeepReviewContract}`), model.review_lane_id, laneMode(model));
     const chat = basePayload(scoped);
     return {
       ...chat,
-      response_format: { type: "json_schema", json_schema: { strict: true, ...reviewJsonSchema(laneMode(scoped)) } },
+      ...scoped.omit_response_format ? {} : { response_format: { type: "json_schema", json_schema: { strict: true, ...reviewJsonSchema(laneMode(scoped)) } } },
       ...scoped.reasoning_effort ? { reasoning_effort: scoped.reasoning_effort } : {}
     };
   }

@@ -610,8 +610,9 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     }
     if (protocol === 'google-generate-content') return { model: scoped.id, ...googlePayload(scoped) };
     const chat = basePayload(scoped);
+    // Hy4 Flash returned empty skeletons under the strict schema in 3 of 8 replays and 0 of 8 without it (2026-12-02), so it opts out.
     return { ...chat,
-      response_format: { type: 'json_schema', json_schema: { strict: true, ...reviewJsonSchema(laneMode(scoped)) } },
+      ...(scoped.omit_response_format ? {} : { response_format: { type: 'json_schema', json_schema: { strict: true, ...reviewJsonSchema(laneMode(scoped)) } } }),
       ...(scoped.reasoning_effort ? { reasoning_effort: scoped.reasoning_effort } : {}) };
   }
 

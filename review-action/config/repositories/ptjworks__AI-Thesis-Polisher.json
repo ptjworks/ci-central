@@ -36,7 +36,8 @@
         "context_profile": "full",
         "max_output_tokens": 65536,
         "diff_char_budget": 1200000,
-        "reporting_calibration": true
+        "reporting_calibration": true,
+        "omit_response_format": true
       },
       "routes": [
         {
