@@ -2,11 +2,11 @@
 
 const PROMPT_VERSION = 'review-contract-v1';
 const schema = {
-  summary: '简短结论；只说明这次材料支持的结果',
-  reviewed_files: ['实际审查的已提供文件路径'],
-  findings: [{ priority: 'P1', file: '已提供的路径', side: 'new', line: 1, title: '问题标题',
+  summary: '一到三句结论，不能为空，不超过 800 个字符；只说明这次材料支持的结果',
+  reviewed_files: ['实际审查过的已提供文件路径，至少一个'],
+  findings: [{ priority: 'P2', file: '已提供的路径', side: 'new', line: 1, title: '问题标题',
     trigger: '具体触发条件', impact: '实际影响', evidence: '从已提供 diff 复制的代码片段',
-    suggestion: '修复方向', confidence: 'high' }],
+    suggestion: '修复方向', confidence: 'medium' }],
   limitations: ['未完成的验证、缺失材料或待验证风险；不要冒充已证实缺陷'],
 };
 const focus = {
