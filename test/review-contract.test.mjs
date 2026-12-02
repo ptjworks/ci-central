@@ -102,7 +102,7 @@ test('all lanes retain core review duties and distinguish evidence from claims',
     assert.ok(system.includes('single JSON object'));
     const lines = system.split('\n\n');
     const instruction = lines.findIndex(line => line.startsWith('Report defects introduced or worsened by this change'));
-    assert.equal(lines[instruction + 1], 'Copy evidence as one contiguous excerpt from a single side of a single supplied hunk: the exact code text, without the leading +, - or space of diff lines and without line-number prefixes, and set line to a line inside that excerpt. When a defect involves several places, quote the one supplied place that shows it best and name the others in trigger.');
+    assert.equal(lines[instruction + 1], 'Copy evidence as one contiguous excerpt from a single side of a single supplied hunk: the exact code text, without the leading +, - or space of diff lines, without Markdown backticks or code fences, without line-number prefixes and without ellipses, and set line to a line inside that excerpt. When a defect involves several places, quote the one supplied place that shows it best and name the others in trigger.');
   }
 });
 test('supported findings render evidence without turning model completion into approval', () => {
@@ -186,6 +186,15 @@ test('mixed plus and minus prefixes cannot form a single code quote', () => {
   const literalSign = packDiff([{ ...file, patch: '@@ -10 +10,2 @@\n-old();\n+-first();\n+second();' }], 20000);
   const changed = { ...report, findings: [{ ...report.findings[0], evidence: '-first();' }] };
   assert.equal(parseReview(JSON.stringify(changed), literalSign).findings[0].evidence, '-first();');
+});
+test('a surrounding Markdown code wrapper is removed while internal backticks remain', () => {
+  const source = 'emit(`item`);';
+  const supplied = packDiff([{ ...file, patch: `@@ -11 +11 @@\n-old();\n+${source}` }], 20000);
+  for (const evidence of [source, ` \x60${source}\x60 `, `\x60\x60\x60\n${source}\n\x60\x60\x60`,
+    `\x60\x60\x60js\r\n+${source}\r\n\x60\x60\x60`]) {
+    const changed = { ...report, findings: [{ ...report.findings[0], evidence }] };
+    assert.equal(parseReview(JSON.stringify(changed), supplied).findings[0]?.evidence, source);
+  }
 });
 test('wrong files, unseen lines and invented quotes are withheld as unverified claims', () => {
   for (const mutation of [{ file: 'src/not-supplied.js' }, { line: 30, evidence: 'missingCode()' }, { evidence: 'missingCode()' },
