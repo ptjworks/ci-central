@@ -746,7 +746,7 @@ var require_review_report = __commonJS({
           rule = fixedRule(item, finding, supplied, removedFiles);
           if (!rule) status = "fix_unverified";
         }
-        if (status === "answered" && !replyIds.has(item.reply)) status = "answer_unverified";
+        if (finding.status === "open" && status === "answered" && !replyIds.has(item.reply)) status = "answer_unverified";
         given.set(item.id, { id: item.id, status, reason, ...rule ? { rule } : {} });
       }
       const verdicts = previous.map((finding) => given.get(finding.id) ?? { id: finding.id, status: "unclear", reason: "" });
@@ -868,9 +868,13 @@ var require_review_report = __commonJS({
     }
     function fixedRule(verdict, previous, supplied, removedFiles) {
       const { file, evidence } = verdict;
+      const original = normalize(previous.evidence ?? "");
+      const fragments = evidenceFragments(original);
       if (supplied.has(file) && typeof evidence === "string" && evidence.trim()) {
         try {
-          if (matchEvidence(supplied.get(file), evidence, "new", void 0, { currentOnly: true }).locations.length) return "quote";
+          const match = matchEvidence(supplied.get(file), evidence, "new", void 0, { currentOnly: true });
+          const quote = normalize(match.evidence);
+          if (match.locations.length && quote !== original && !fragments.some((fragment) => fragment.includes(quote))) return "quote";
         } catch (error) {
           if (!String(error?.message).startsWith("Review contract:")) throw error;
         }
@@ -880,10 +884,8 @@ var require_review_report = __commonJS({
       const previousFile = supplied.get(previous.file);
       const complete = previousFile?.hunks.find((hunk) => hunk.full_text || previousFile.mode === "head_source");
       if (!complete) return null;
-      const fragments = evidenceFragments(previous.evidence ?? "");
-      const minimumLength = fragments.length > 1 ? MIN_FRAGMENT_LENGTH : 1;
       const currentText = normalize(complete.new_code.join("\n"));
-      return fragments.some((fragment) => fragment.length >= minimumLength && !currentText.includes(fragment)) ? "gone" : null;
+      return fragments.some((fragment) => fragment.length >= MIN_FRAGMENT_LENGTH && !currentText.includes(fragment)) ? "gone" : null;
     }
     var priorities = ["P0", "P1", "P2"];
     var findingPriority = (value) => typeof value === "string" ? value.trim().toUpperCase() : "";
@@ -1156,9 +1158,8 @@ ${delimiter}`;
       const open = [];
       for (const finding of previous.toSorted(compareFindingPriority)) {
         const verdict = verdictOf.get(finding.id);
-        if (finding.status === "answered" && (!verdict || verdict.status === "unclear" || verdict.status === "answered")) {
-          if (verdict?.status === "answered") lines.push(`- ${short(finding)}\uFF1A${VERDICT_TEXT.answered}\u3002${safeText(verdict.reason || "")}`);
-          else remembered.push(finding);
+        if (finding.status === "answered" && !["fixed", "still_present"].includes(verdict?.status)) {
+          remembered.push(finding);
           continue;
         }
         const status = verdict?.status ?? "unclear";
@@ -1336,7 +1337,7 @@ var require_review_status = __commonJS({
       quorum,
       logger
     }) {
-      const textFiles = files.filter((file) => file.patchAvailable).sort((a, b) => a.risk - b.risk || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)).map((file) => file.name);
+      const textFiles = (files ?? []).filter((file) => file.patchAvailable).sort((a, b) => a.risk - b.risk || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)).map((file) => file.name);
       const rows = new Map(lanes.map((lane) => {
         const first = initial.get(lane.id) ?? {};
         if (first.state && !Object.hasOwn(labels, first.state)) throw new Error("Unknown lane/status transition.");
@@ -1354,13 +1355,13 @@ var require_review_status = __commonJS({
       let skipped = false;
       function coverageCell(row) {
         if (!VALID_STATES.has(row.state)) return "\u2014";
-        if (!row.coverage) return "\u672A\u8BB0\u5F55";
+        if (files === null || !row.coverage) return "\u672A\u8BB0\u5F55";
         const { reviewed, carried } = row.coverage;
         const count = textFiles.filter((file) => reviewed.has(file)).length;
         return `${count}/${textFiles.length}${carried ? `\uFF08\u542B\u6B64\u524D\u8F6E\u6B21 ${carried}\uFF09` : ""}`;
       }
       function coverageParagraph(valid) {
-        if (!valid.length) return [];
+        if (files === null || !valid.length) return [];
         const unknown = valid.filter(([, row]) => !row.coverage).map(([id]) => id);
         if (unknown.length === valid.length) return ["", "\u8986\u76D6\uFF1A\u672C\u8F6E\u6709\u6548\u7684\u5404\u8DEF\u90FD\u8FD8\u6CA1\u6709\u8986\u76D6\u8BB0\u5F55\uFF0C\u6682\u4E0D\u7EDF\u8BA1\u3002", ""];
         const missing = textFiles.filter((file) => !valid.some(([, row]) => row.coverage?.reviewed.has(file)));
@@ -1718,8 +1719,9 @@ var require_review_incremental = __commonJS({
         if (verdict?.status === "fixed") continue;
         const note = verdict?.reason ? { note: clip(verdict.reason, FINDING_LIMITS.note) } : {};
         if (verdict?.status === "answered") carried.push({ ...finding, status: "answered", ...note });
-        else if (["still_present", "fix_unverified", "answer_unverified"].includes(verdict?.status)) carried.push({ ...finding, status: "open", ...note });
-        else carried.push(finding);
+        else if (verdict?.status === "still_present" || finding.status === "open" && ["fix_unverified", "answer_unverified"].includes(verdict?.status)) {
+          carried.push({ ...finding, status: "open", ...note });
+        } else carried.push(finding);
       }
       let id = next;
       for (const finding of fresh.toSorted(compareFindingPriority)) {
@@ -1933,21 +1935,26 @@ async function runReview({
     return match && match[1] === lane.id ? { head: match[2], model: match[3], review: match[4] } : null;
   }
   const isManualReview = context.eventName === "issue_comment";
-  const files = await github.paginate(github.rest.pulls.listFiles, { owner, repo, pull_number: pullNumber, per_page: 100 });
-  const identity = diffIdentity(files);
-  const statusFiles = files.map(({ filename, patch }) => ({
+  const allSameHeadReusable = !isManualReview && lanes.every((lane) => reusableLaneIds.has(lane.id));
+  let files = null;
+  try {
+    files = await github.paginate(github.rest.pulls.listFiles, { owner, repo, pull_number: pullNumber, per_page: 100 });
+  } catch (error) {
+    if (!allSameHeadReusable) throw error;
+    console.log("PR file list unavailable; reusing same-head evidence without coverage.");
+  }
+  const identity = files === null ? null : diffIdentity(files);
+  const statusFiles = files?.map(({ filename, patch }) => ({
     name: filename,
     patchAvailable: typeof patch === "string" && Boolean(patch.trim()),
     risk: riskOrder(filename)
-  }));
-  const textPatchFiles = new Set(statusFiles.filter((file) => file.patchAvailable).map((file) => file.name));
-  const fileStatuses = new Map(files.map(({ filename, status }) => [filename, status]));
-  const removedFiles = new Set(files.filter((file) => file.status === "removed").map((file) => file.filename));
+  })) ?? null;
+  const textPatchFiles = new Set(statusFiles?.filter((file) => file.patchAvailable).map((file) => file.name));
   const statusCoverage = (coverage) => coverage ? {
     reviewed: coverage.reviewed,
     carried: [...coverage.carried].filter((file) => textPatchFiles.has(file)).length
   } : null;
-  const recordedCoverage = (state) => state?.fp === identity.fingerprint ? statusCoverage(previousCoverage(state, identity)) : null;
+  const recordedCoverage = (state) => identity && state?.fp === identity.fingerprint ? statusCoverage(previousCoverage(state, identity)) : null;
   const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
   const initialStatus = /* @__PURE__ */ new Map();
   const recordedServed = (state) => state?.served_model ? `${state.served_model} via ${state.served_provider}` : void 0;
@@ -1988,7 +1995,7 @@ async function runReview({
     await statusPublisher.publish();
     console.log(message);
   }
-  if (!isManualReview && lanes.every((lane) => reusableLaneIds.has(lane.id))) {
+  if (allSameHeadReusable) {
     statusPublisher = publisherFor();
     await finishWithoutModels(`All configured Lanes already have valid review evidence for head ${reviewHeadSha} at workflow ${workflowSha}; skipping model requests.`);
     return;
@@ -1996,6 +2003,8 @@ async function runReview({
   if (isManualReview) {
     console.log("Manual /review bypasses same-HEAD evidence reuse and forces every configured Lane to run a full review.");
   }
+  const fileStatuses = new Map(files.map(({ filename, status }) => [filename, status]));
+  const removedFiles = new Set(files.filter((file) => file.status === "removed").map((file) => file.filename));
   const prCommits = await github.paginate(github.rest.pulls.listCommits, { owner, repo, pull_number: pullNumber, per_page: 100 });
   const plans = /* @__PURE__ */ new Map();
   for (const lane of lanes) {
