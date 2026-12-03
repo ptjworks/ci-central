@@ -2529,6 +2529,19 @@ const withRecord = (body, lane, mutate) => { const lines = body.split(String.fro
   lines[2] = encodeState(record); return { body: lines.join(String.fromCharCode(10)) }; };
 const mergedRound = (comments) => atHead(H2, { files: [srcFile('run(user, tenant)', '@@ -40,3 +41,4 @@'), testFile('@@ -7,1 +9,2 @@'), otherFile()],
   commits: mergedTo(H2), contents: { 'src/a.ts': srcText }, comments });
+const knownCoverageRound = [withRecord(roundOne[0].body, 'A', (record) => { record.cov.r = 'BQ'; }), roundOne[1], roundOne[2]];
+r = await scenario(healthy, {}, linearRound({ comments: knownCoverageRound }));
+const coverageCall = r.captured.find(({ lane }) => lane === 'A')?.body;
+const coverageUser = userText(coverageCall);
+const reviewedSha7 = H1.slice(0, 7);
+check('incremental prompt splits the unchanged files by recorded review coverage', !r.error
+  && coverageUser.includes(`Files this PR changes that have not changed since commit ${reviewedSha7} and that this lane reviewed in an earlier round (not supplied again):\ntests/a.test.ts`)
+  && coverageUser.includes(`Files this PR changes that have not changed since commit ${reviewedSha7} and that this lane has not reviewed in any earlier round. Nobody on this lane has checked them, so do not assume they fit; the ones supplied below are marked as such:\nsrc/other.ts`)
+  && systemText(coverageCall).includes('The material lists what was supplied for each file. Files this pull request has not changed since that commit are not supplied again, except some this lane has not reviewed before, which come with their PR change only; the list of unchanged files says which ones this lane reviewed in an earlier round, and you must not assume the others were reviewed.'));
+const legacyCoverageRound = [withRecord(roundOne[0].body, 'A', (record) => { delete record.cov; }), roundOne[1], roundOne[2]];
+r = await scenario(healthy, {}, linearRound({ comments: legacyCoverageRound }));
+check('incremental prompt says coverage is unknown for records written without it', !r.error
+  && userText(r.captured.find(({ lane }) => lane === 'A')?.body).includes(`Files this PR changes that have not changed since commit ${reviewedSha7} (not supplied again; this lane's earlier rounds did not record which of them they reviewed):\n`));
 r = await scenario(healthy, {}, mergedRound([withRecord(roundOne[0].body, 'A', (record) => { record.files = null; }), roundOne[1], roundOne[2]]));
 check('a lane whose record lost its per-file hashes uses those of another lane for the same head', !r.error && r.captured.every(isIncremental));
 r = await scenario(healthy, {}, mergedRound(roundOne.map(({ body }, i) => withRecord(body, 'ABC'[i], (record) => { record.files = null; }))));
