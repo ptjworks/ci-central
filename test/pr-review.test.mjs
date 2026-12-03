@@ -2617,6 +2617,27 @@ r = await scenario(healthy, {}, manualRound(withRecord(otherContract.body, 'A', 
 check('full review does not carry open items from a model the lane no longer runs', !r.error
   && readState(laneComment(r, 'A'), 'A')?.findings.length === 0
   && !laneComment(r, 'A').includes('### 此前未关闭、本轮没有再次报告的发现'));
+const removedSrc = { ...srcFile(), status: 'removed', additions: 0, deletions: 1, patch: '@@ -3 +2,0 @@\n-run(user);' };
+const removedHistory = withRecord(roundOne[0].body, 'A', (record) => {
+  const prior = record.findings[0];
+  record.findings.push({ ...prior, id: 'A2', file: 'src/gone.ts' }, { ...prior, id: 'A3', side: 'old' });
+  record.next = 4;
+});
+r = await scenario(healthy, {}, { ...manualRound(removedHistory), files: [removedSrc, testFile(), otherFile()] });
+const removedReview = laneComment(r, 'A');
+const removedRecord = readState(removedReview, 'A');
+const droppedNotice = '此前的 `A1`、`A2` 所在的文件在本 PR 中已删除或不再改动，不再跟踪。';
+check('full review drops open findings on absent files and removed head lines while keeping removed base lines', !r.error
+  && removedRecord?.findings.map(({ id, side, status }) => `${id}:${side}:${status}`).join() === 'A3:old:open'
+  && removedRecord?.next === 4 && removedReview.includes('仍有 1 条此前的发现没有关闭，见下方。')
+  && removedReview.includes('- A3 P1 · 运行时缺少租户（`src/a.ts:3`，提交 `a1a1a1a` 报告）\n\n' + droppedNotice + '\n\n### 审查范围与限制'));
+const absentHistory = withRecord(removedHistory.body, 'A', (record) => { record.findings = record.findings.slice(0, 2); });
+r = await scenario(healthy, {}, { ...manualRound(absentHistory), files: [testFile(), otherFile()] });
+const absentReview = laneComment(r, 'A');
+check('full review shows the dropped IDs even when no earlier findings remain open', !r.error
+  && readState(absentReview, 'A')?.findings.length === 0 && readState(absentReview, 'A')?.next === 4
+  && !absentReview.includes('### 此前未关闭、本轮没有再次报告的发现')
+  && absentReview.includes(droppedNotice + '\n\n### 审查范围与限制'));
 r = await scenario(healthy, {}, manualRound({ body: answeredA }));
 check('an answered finding is kept through a full review for the next incremental round', !r.error && !r.captured.some(isIncremental)
   && readState(answeredA, 'A')?.findings.map(({ id, status }) => `${id}:${status}`).join() === 'A1:answered'

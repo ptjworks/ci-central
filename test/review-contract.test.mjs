@@ -587,7 +587,8 @@ test('full reconciliation reuses an id once, in priority order, and carries unma
     { ...base.findings[0], priority: 'P0', title: 'First finding on this line' },
   ];
   const prior = [{ ...previous[0], evidence: '  user.tenant ===\n tenant;' }, ...previous.slice(1)];
-  const reconciled = reconcileFullReview(fresh, prior);
+  const fileStatuses = new Map([[file.filename, file.status]]);
+  const reconciled = reconcileFullReview(fresh, prior, fileStatuses);
   const saved = nextFindings({ previous: reconciled.previous, fresh, head: 'a'.repeat(40), laneId: 'A', next: 4 });
   assert.deepEqual(fresh.map(({ id, reusedHead }) => [id, reusedHead]), [['A4', undefined], ['A1', previousHead]]);
   assert.equal(saved.next, 5);
@@ -600,7 +601,7 @@ test('full reconciliation reuses an id once, in priority order, and carries unma
   assert.ok(rendered.includes('- A2 P2 · 持久化缺少用户（`src/auth.js:41`，提交 `bbbbbbb` 报告）'));
   const mismatches = [{ ...fresh[1], file: 'src/other.js' }, { ...fresh[1], side: 'old' }, { ...fresh[1], evidence: 'user.tenant' }];
   for (const finding of mismatches) {
-    assert.deepEqual(reconcileFullReview([finding], [prior[0]]).carriedOpen.map(({ id }) => id), ['A1']);
+    assert.deepEqual(reconcileFullReview([finding], [prior[0]], fileStatuses).carriedOpen.map(({ id }) => id), ['A1']);
   }
 });
 

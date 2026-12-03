@@ -584,6 +584,8 @@ function renderReview(report, context, { complete = true } = {}) {
       ...report.carriedOpen.toSorted(compareFindingPriority).map((finding) =>
         `- ${finding.id} ${finding.priority} · ${safeText(finding.title)}（${code(`${finding.file}:${finding.line}`, { compact: true })}，提交 ${shaTag(finding.head)} 报告）`));
   }
+  if (report.droppedIds?.length) lines.push('',
+    `此前的 ${report.droppedIds.map(idTag).join('、')} 所在的文件在本 PR 中已删除或不再改动，不再跟踪。`);
   if (report.unverified_count) lines.push(...renderWithheld(report.unverified_findings));
   lines.push('', '### 审查范围与限制');
   if (incremental) {
@@ -616,8 +618,17 @@ function renderPartialReview(text, context) {
   }
 }
 
-function reconcileFullReview(fresh, previous) {
-  const unmatched = new Map(previous.filter((finding) => finding.status === 'open').map((finding) => [finding, normalize(finding.evidence)]));
+function reconcileFullReview(fresh, previous, fileStatuses) {
+  const unmatched = new Map();
+  const droppedIds = [];
+  for (const finding of previous) {
+    if (finding.status !== 'open') continue;
+    if (!fileStatuses.has(finding.file) || (fileStatuses.get(finding.file) === 'removed' && finding.side === 'new')) {
+      droppedIds.push(finding.id);
+    } else {
+      unmatched.set(finding, normalize(finding.evidence));
+    }
+  }
   for (const finding of fresh.toSorted(compareFindingPriority)) {
     const quote = normalize(finding.evidence);
     if (quote.length < 12) continue;
@@ -640,7 +651,7 @@ function reconcileFullReview(fresh, previous) {
       carried.push(open);
     }
   }
-  return { previous: carried, carriedOpen };
+  return { previous: carried, carriedOpen, droppedIds };
 }
 
 module.exports = { PROMPT_VERSION, buildSystemPrompt, reviewJsonSchema, parseReview, renderReview, renderPartialReview,

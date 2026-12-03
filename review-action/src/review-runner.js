@@ -162,6 +162,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
   const statusFiles = files.map(({ filename, patch }) => ({ name: filename,
     patchAvailable: typeof patch === 'string' && Boolean(patch.trim()), risk: riskOrder(filename) }));
   const textPatchFiles = new Set(statusFiles.filter((file) => file.patchAvailable).map((file) => file.name));
+  const fileStatuses = new Map(files.map(({ filename, status }) => [filename, status]));
   const removedFiles = new Set(files.filter((file) => file.status === 'removed').map((file) => file.filename));
   const statusCoverage = (coverage) => coverage ? { reviewed: coverage.reviewed,
     carried: [...coverage.carried].filter((file) => textPatchFiles.has(file)).length } : null;
@@ -907,9 +908,10 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     const state = laneRecords.get(lane.id)?.state;
     let previous = incremental?.state.findings ?? [];
     if (!incremental && runsRecordedModel(lane, state)) {
-      const reconciled = reconcileFullReview(report.findings, state.findings);
+      const reconciled = reconcileFullReview(report.findings, state.findings, fileStatuses);
       previous = reconciled.previous;
       report.carriedOpen = reconciled.carriedOpen;
+      report.droppedIds = reconciled.droppedIds;
     }
     const record = nextFindings({ previous, statuses: report.previous ?? [], fresh: report.findings,
       laneId: lane.id, next: state?.next ?? 1, head: reviewHeadSha });
