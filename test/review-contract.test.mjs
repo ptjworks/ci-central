@@ -756,6 +756,29 @@ test('answered verdicts can only close on a reply id supplied this round', () =>
     }
   }
 });
+test('previously answered findings stay remembered unless re-opened or verifiably fixed', () => {
+  const prior = [{ ...previous[0], status: 'answered', note: '作者给出了守卫位置' }];
+  for (const [verdict, parsedStatus, savedStatus] of [
+    [{ status: 'answered' }, 'answered', 'answered'],
+    [{ status: 'fixed', file: file.filename, evidence: 'absentGuard();' }, 'fix_unverified', 'answered'],
+    [{ status: 'unclear' }, 'unclear', 'answered'],
+    [{ status: 'still_present' }, 'still_present', 'open'],
+    [{ status: 'fixed', file: file.filename, evidence: 'if (!user) throw new Error();' }, 'fixed', undefined],
+    // Exercise storage and rendering with an already-normalized unverified answer.
+    [{ status: 'answered' }, 'answer_unverified', 'answered'],
+  ]) {
+    const parsed = parseReview(JSON.stringify({ ...report, findings: [],
+      previous_findings: [{ id: 'A1', reason: '复核当前代码', ...verdict }] }), context, { previous: prior });
+    if (parsedStatus === 'answer_unverified') parsed.previous[0].status = parsedStatus;
+    assert.equal(parsed.previous[0].status, parsedStatus);
+    const saved = nextFindings({ previous: prior, statuses: parsed.previous });
+    assert.equal(saved.findings[0]?.status, savedStatus);
+    const rendered = renderReview(parsed, { ...context, incremental: { previous: prior, since: previousHead, changedFiles: 1, unchangedFiles: 0 } });
+    assert.equal(rendered.includes('此前已答复、不再提出：`A1`'), savedStatus === 'answered');
+    assert.equal(rendered.includes('仍有 1 条此前的发现没有关闭，见下方。'), savedStatus === 'open');
+    if (savedStatus === 'open') assert.ok(rendered.includes('A1 · 仍存在'));
+  }
+});
 test('an incremental review renders new findings with ids and the re-check of every previous finding', () => {
   const parsed = parseReview(JSON.stringify({ ...report, previous_findings: [{ id: 'A1', status: 'answered', reason: '回复给出了调用方校验', reply: 'R1' },
     { id: 'A2', status: 'still_present', reason: '仍未传入用户' }] }), context, { previous, replyIds: new Set(['R1']) });

@@ -108,14 +108,14 @@ function readVerdicts(report, previous, supplied, replyIds, removedFiles) {
     let status = Object.hasOwn(VERDICTS, key) ? VERDICTS[key] : undefined;
     if (!status) continue;
     const reason = typeof item.reason === 'string' ? item.reason.trim().slice(0, 600) : '';
-    // A fix or an answer the model cannot explain does not close a finding; it stays open as unclear.
+    // A fix or an answer the model cannot explain is unclear.
     if (['fixed', 'answered'].includes(status) && !reason) status = 'unclear';
     let rule;
     if (status === 'fixed') {
       rule = fixedRule(item, finding, supplied, removedFiles);
       if (!rule) status = 'fix_unverified';
     }
-    if (status === 'answered' && !replyIds.has(item.reply)) status = 'answer_unverified';
+    if (finding.status === 'open' && status === 'answered' && !replyIds.has(item.reply)) status = 'answer_unverified';
     given.set(item.id, { id: item.id, status, reason, ...(rule ? { rule } : {}) });
   }
   const verdicts = previous.map((finding) => given.get(finding.id) ?? { id: finding.id, status: 'unclear', reason: '' });
@@ -535,9 +535,8 @@ function renderRecheck(previous, verdicts, since) {
   const open = [];
   for (const finding of previous.toSorted(compareFindingPriority)) {
     const verdict = verdictOf.get(finding.id);
-    if (finding.status === 'answered' && (!verdict || verdict.status === 'unclear' || verdict.status === 'answered')) {
-      if (verdict?.status === 'answered') lines.push(`- ${short(finding)}：${VERDICT_TEXT.answered}。${safeText(verdict.reason || '')}`);
-      else remembered.push(finding);
+    if (finding.status === 'answered' && !['fixed', 'still_present'].includes(verdict?.status)) {
+      remembered.push(finding);
       continue;
     }
     const status = verdict?.status ?? 'unclear';

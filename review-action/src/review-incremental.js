@@ -347,8 +347,9 @@ function nextFindings({ previous = [], statuses = [], fresh = [], laneId, next =
     if (verdict?.status === 'fixed') continue;
     const note = verdict?.reason ? { note: clip(verdict.reason, FINDING_LIMITS.note) } : {};
     if (verdict?.status === 'answered') carried.push({ ...finding, status: 'answered', ...note });
-    else if (['still_present', 'fix_unverified', 'answer_unverified'].includes(verdict?.status)) carried.push({ ...finding, status: 'open', ...note });
-    else carried.push(finding);
+    else if (verdict?.status === 'still_present' || (finding.status === 'open' && ['fix_unverified', 'answer_unverified'].includes(verdict?.status))) {
+      carried.push({ ...finding, status: 'open', ...note });
+    } else carried.push(finding);
   }
   let id = next;
   for (const finding of fresh.toSorted(compareFindingPriority)) {
