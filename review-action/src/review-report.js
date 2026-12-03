@@ -519,9 +519,16 @@ function renderReview(report, context, { complete = true } = {}) {
   }
   if (incremental) lines.push(...renderRecheck(incremental.previous, report.previous, incremental.since));
   if (report.unverified_count) lines.push(...renderWithheld(report.unverified_findings));
-  lines.push('', '### 审查范围与限制',
-    ...(incremental ? [`增量审核：本轮只提供自提交 ${shaTag(incremental.since)} 以来 PR 自身改动的 ${incremental.changedFiles} 个文件；其余 ${incremental.unchangedFiles} 个文件此后没有改动，本轮未再提供。`] : []),
-    `模型报告审查 ${report.reviewed_files.length} 个文件；提供 ${context.kept}/${context.coverage.length} 个文件的文本材料；省略 ${context.omittedHunks} 个完整 hunk。`);
+  lines.push('', '### 审查范围与限制');
+  if (incremental) {
+    const { since, changedFiles, unchangedFiles, reviewedBefore } = incremental;
+    const scope = `增量审核：本轮提供自提交 ${shaTag(since)} 以来 PR 自身改动的 ${changedFiles} 个文件；其余 ${unchangedFiles} 个文件此后没有改动`;
+    lines.push(reviewedBefore === undefined
+      ? `${scope}，本轮未再提供，本路此前审过其中哪些没有记录。`
+      : `${scope}，其中 ${reviewedBefore} 个本路此前审过，${unchangedFiles - reviewedBefore} 个本路此前没有审过。`);
+    if (context.extraFiles?.size) lines.push(`另补充了 ${context.extraFiles.size} 个本路此前没拿到的文件的 PR 改动：${formatFileList([...context.extraFiles])}。`);
+  }
+  lines.push(`模型报告审查 ${report.reviewed_files.length} 个文件；提供 ${context.kept}/${context.coverage.length} 个文件的文本材料；省略 ${context.omittedHunks} 个完整 hunk。`);
   const notReviewed = context.coverage.filter((file) => !report.reviewed_files.includes(file.file));
   if (notReviewed.length) lines.push(`未宣称审查：${notReviewed.slice(0, 20).map((file) => code(file.file)).join('、')}${notReviewed.length > 20 ? ' 等' : ''}。`);
   const partial = context.coverage.filter(file => file.supplied_hunks && file.supplied_hunks < file.total_hunks);

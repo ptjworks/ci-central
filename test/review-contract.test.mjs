@@ -590,7 +590,7 @@ test('an incremental review renders new findings with ids and the re-check of ev
   assert.ok(rendered.includes('本轮复核：仍未传入用户'));
   assert.ok(rendered.includes('persist(user);'), 'a still-present finding keeps its evidence');
   assert.ok(rendered.includes('此前已答复、不再提出：`A3` 旧的已答复问题'));
-  assert.ok(rendered.includes('增量审核：本轮只提供自提交 `bbbbbbb` 以来 PR 自身改动的 1 个文件；其余 3 个文件此后没有改动，本轮未再提供。'));
+  assert.ok(rendered.includes('增量审核：本轮提供自提交 `bbbbbbb` 以来 PR 自身改动的 1 个文件；其余 3 个文件此后没有改动，本轮未再提供，本路此前审过其中哪些没有记录。'));
 });
 test('previous findings from model output are escaped like any other model text', () => {
   const hostile = [{ ...previous[1], title: '<img src=x> @someone', suggestion: '![x](https://example.invalid/i)' }];

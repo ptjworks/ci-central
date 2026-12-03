@@ -2404,8 +2404,8 @@ for (const useBundle of [false, true]) {
   const incrementalA = laneComment(r, 'A');
   check(`source/bundle ${useBundle} the incremental comment says what it covered and records the re-check for the next round`,
     incrementalA.includes('status=valid') && incrementalA.includes('## AI PR Review · Lane A · Muse Spark 1.3 Contributor · 增量')
-    && incrementalA.includes(`增量审核：只审查自上次有效审核（提交 \`${H1.slice(0, 7)}\`）以来 PR 自身的改动`)
-    && incrementalA.includes('每个文件附完整的 PR 改动和完整当前文本') && incrementalA.includes('需要完整审核时评论 `/review`。')
+    && incrementalA.includes(`增量审核：本轮提供自提交 \`${H1.slice(0, 7)}\` 以来 PR 自身改动的 1 个文件；其余 2 个文件此后没有改动，其中 1 个本路此前审过，1 个本路此前没有审过。`)
+    && !incrementalA.includes('另补充了')
     && incrementalA.includes('`A1` P1 · 运行时缺少租户：模型复核认为已修复。已传入租户')
     && readState(incrementalA, 'A')?.head === H2 && readState(incrementalA, 'A')?.mode === 'incremental'
     && readState(incrementalA, 'A')?.findings.length === 0 && readState(incrementalA, 'A')?.next === 2
@@ -2565,6 +2565,7 @@ check('eligible extras are patch-only, appear after core and count as supplied a
   && extrasUser.includes('"file":"src/extra.ts","status":"modified","supplied_hunks":1')
   && !['src/other.ts', 'tests/a.test.ts', 'docs/schema.md', 'generated/index.js'].some((file) => extrasUser.includes(`File: ${file}\n`))
   && !r.apiCalls.includes(`content src/extra.ts@${H2}`)
+  && laneComment(r, 'A').includes('另补充了 1 个本路此前没拿到的文件的 PR 改动：`src/extra.ts`。')
   && readState(laneComment(r, 'A'), 'A')?.cov.s === 'HA' && readState(laneComment(r, 'A'), 'A')?.cov.r === 'DA');
 r = await scenario(healthy, {}, extrasRound({ compare: {}, comments: [withRecord(extraRoundOne[0].body, 'A', (record) => { delete record.cov; }), ...extraRoundOne.slice(1)] }));
 check('unknown coverage skips extras and the per-file incremental header still includes the fixed sentence', !r.error
