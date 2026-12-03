@@ -758,6 +758,8 @@ var require_review_report = __commonJS({
       return value.trim();
     };
     var normalize = (text) => text.replace(/\s+/g, " ").trim();
+    var MIN_FRAGMENT_LENGTH = 12;
+    var evidenceFragments = (text) => text.split(/\.{3}|…/).map(normalize);
     function quoteLocations(lines, firstLine, quote) {
       const normalized = [];
       let offset = 0;
@@ -826,8 +828,8 @@ var require_review_report = __commonJS({
       return { locations, aligned, side };
     }
     function locateFragments(file, sides, evidence) {
-      const fragments = evidence.split(/\.{3}|…/).map(normalize);
-      if (fragments.length < 2 || fragments.some((fragment) => fragment.length < 12)) return null;
+      const fragments = evidenceFragments(evidence);
+      if (fragments.length < 2 || fragments.some((fragment) => fragment.length < MIN_FRAGMENT_LENGTH)) return null;
       const [first, ...rest] = fragments;
       for (const side of sides) {
         const locations = locationsIn(file.hunks, side, first);
@@ -877,8 +879,11 @@ var require_review_report = __commonJS({
       if (evidence !== "" || previous.side !== "new") return null;
       const previousFile = supplied.get(previous.file);
       const complete = previousFile?.hunks.find((hunk) => hunk.full_text || previousFile.mode === "head_source");
-      const original = normalize(previous.evidence ?? "");
-      return complete && original && !normalize(complete.new_code.join("\n")).includes(original) ? "gone" : null;
+      if (!complete) return null;
+      const fragments = evidenceFragments(previous.evidence ?? "");
+      const minimumLength = fragments.length > 1 ? MIN_FRAGMENT_LENGTH : 1;
+      const currentText = normalize(complete.new_code.join("\n"));
+      return fragments.some((fragment) => fragment.length >= minimumLength && !currentText.includes(fragment)) ? "gone" : null;
     }
     var priorities = ["P0", "P1", "P2"];
     var findingPriority = (value) => typeof value === "string" ? value.trim().toUpperCase() : "";
@@ -1210,6 +1215,10 @@ ${delimiter}`;
           ...report.carriedOpen.toSorted(compareFindingPriority).map((finding) => `- ${finding.id} ${finding.priority} \xB7 ${safeText(finding.title)}\uFF08${code(`${finding.file}:${finding.line}`, { compact: true })}\uFF0C\u63D0\u4EA4 ${shaTag(finding.head)} \u62A5\u544A\uFF09`)
         );
       }
+      if (report.droppedIds?.length) lines.push(
+        "",
+        `\u6B64\u524D\u7684 ${report.droppedIds.map(idTag).join("\u3001")} \u6240\u5728\u7684\u6587\u4EF6\u5728\u672C PR \u4E2D\u5DF2\u5220\u9664\u6216\u4E0D\u518D\u6539\u52A8\uFF0C\u4E0D\u518D\u8DDF\u8E2A\u3002`
+      );
       if (report.unverified_count) lines.push(...renderWithheld(report.unverified_findings));
       lines.push("", "### \u5BA1\u67E5\u8303\u56F4\u4E0E\u9650\u5236");
       if (incremental) {
@@ -1238,8 +1247,17 @@ ${delimiter}`;
         return reason + "> \u8F93\u51FA\u672A\u5B8C\u6574\u7ED3\u675F\uFF0C\u5269\u4F59\u7247\u6BB5\u65E0\u6CD5\u6EE1\u8DB3\u62A5\u544A\u5951\u7EA6\uFF1B\u4E0D\u5C55\u793A\u539F\u59CB JSON\uFF0C\u4E0D\u8BA1\u5165 quorum\u3002\n\n\u8BF7\u67E5\u770B\u672C\u6B21\u8FD0\u884C\u7684\u7ED3\u675F\u539F\u56E0\u4E0E token \u7EDF\u8BA1\u3002";
       }
     }
-    function reconcileFullReview2(fresh, previous) {
-      const unmatched = new Map(previous.filter((finding) => finding.status === "open").map((finding) => [finding, normalize(finding.evidence)]));
+    function reconcileFullReview2(fresh, previous, fileStatuses) {
+      const unmatched = /* @__PURE__ */ new Map();
+      const droppedIds = [];
+      for (const finding of previous) {
+        if (finding.status !== "open") continue;
+        if (!fileStatuses.has(finding.file) || fileStatuses.get(finding.file) === "removed" && finding.side === "new") {
+          droppedIds.push(finding.id);
+        } else {
+          unmatched.set(finding, normalize(finding.evidence));
+        }
+      }
       for (const finding of fresh.toSorted(compareFindingPriority)) {
         const quote = normalize(finding.evidence);
         if (quote.length < 12) continue;
@@ -1261,7 +1279,7 @@ ${delimiter}`;
           carried.push(open);
         }
       }
-      return { previous: carried, carriedOpen };
+      return { previous: carried, carriedOpen, droppedIds };
     }
     module2.exports = {
       PROMPT_VERSION: PROMPT_VERSION2,
@@ -1343,8 +1361,9 @@ var require_review_status = __commonJS({
       }
       function coverageParagraph(valid) {
         if (!valid.length) return [];
-        const missing = textFiles.filter((file) => !valid.some(([, row]) => row.coverage?.reviewed.has(file)));
         const unknown = valid.filter(([, row]) => !row.coverage).map(([id]) => id);
+        if (unknown.length === valid.length) return ["", "\u8986\u76D6\uFF1A\u672C\u8F6E\u6709\u6548\u7684\u5404\u8DEF\u90FD\u8FD8\u6CA1\u6709\u8986\u76D6\u8BB0\u5F55\uFF0C\u6682\u4E0D\u7EDF\u8BA1\u3002", ""];
+        const missing = textFiles.filter((file) => !valid.some(([, row]) => row.coverage?.reviewed.has(file)));
         const summary = missing.length ? `\u8986\u76D6\uFF1A\u6709\u6587\u672C\u6539\u52A8\u7684 ${textFiles.length} \u4E2A\u6587\u4EF6\u4E2D\uFF0C${missing.length} \u4E2A\u6CA1\u6709\u4EFB\u4F55\u4E00\u8DEF\u58F0\u660E\u5BA1\u8FC7\uFF1A${formatFileList(missing)}` : `\u8986\u76D6\uFF1A\u6709\u6587\u672C\u6539\u52A8\u7684 ${textFiles.length} \u4E2A\u6587\u4EF6\u90FD\u81F3\u5C11\u6709\u4E00\u8DEF\u58F0\u660E\u5BA1\u8FC7`;
         return [
           "",
@@ -1504,7 +1523,8 @@ var require_review_incremental = __commonJS({
       }
       return { supplied, reviewed, carried, unchanged };
     }
-    function reviewCoverage2(identity, pack, reviewedFiles, previous = null) {
+    function reviewCoverage2(identity, pack, reviewedFiles, previous) {
+      if (previous === null) return null;
       const supplied = new Set(previous?.supplied);
       const carried = new Set(previous?.reviewed);
       const reviewed = /* @__PURE__ */ new Set([...carried, ...reviewedFiles]);
@@ -1921,6 +1941,7 @@ async function runReview({
     risk: riskOrder(filename)
   }));
   const textPatchFiles = new Set(statusFiles.filter((file) => file.patchAvailable).map((file) => file.name));
+  const fileStatuses = new Map(files.map(({ filename, status }) => [filename, status]));
   const removedFiles = new Set(files.filter((file) => file.status === "removed").map((file) => file.filename));
   const statusCoverage = (coverage) => coverage ? {
     reviewed: coverage.reviewed,
@@ -2646,9 +2667,10 @@ ${requestError || ""}`;
     const state = laneRecords.get(lane.id)?.state;
     let previous = incremental?.state.findings ?? [];
     if (!incremental && runsRecordedModel(lane, state)) {
-      const reconciled = reconcileFullReview(report.findings, state.findings);
+      const reconciled = reconcileFullReview(report.findings, state.findings, fileStatuses);
       previous = reconciled.previous;
       report.carriedOpen = reconciled.carriedOpen;
+      report.droppedIds = reconciled.droppedIds;
     }
     const record = nextFindings({
       previous,
@@ -3118,7 +3140,7 @@ ${fence}
       files: identity.files,
       findings: result.record.findings,
       next: result.record.next,
-      ...result.record.coverage.cov ? { cov: result.record.coverage.cov } : {},
+      ...result.record.coverage?.cov ? { cov: result.record.coverage.cov } : {},
       ...result.record.lossy ? { lossy: true } : {}
     } : laneRecords.get(lane.id)?.state ?? null;
     const recordLine = record ? [encodeState(record)] : [];
