@@ -152,10 +152,11 @@ function quoteLocations(lines, firstLine, quote) {
   return matches;
 }
 
-function stripEvidencePrefixes(text) {
+function stripEvidencePrefixes(text, { fragments = false } = {}) {
   const marker = /^(?:\d+ \| |[ +\-])/;
   const lines = text.split(/\r?\n/);
-  const prefixes = lines.filter(line => line.trim()).map(line => marker.exec(line)?.[0]);
+  const prefixes = lines.filter((line) => line.trim() && !(fragments && /^(?:\.{3}|…)$/.test(line.trim())))
+    .map((line) => marker.exec(line)?.[0]);
   if (prefixes.some(prefix => !prefix) || (prefixes.includes('+') && prefixes.includes('-'))) return null;
   const evidence = lines.map(line => line.replace(marker, '')).join('\n').trim();
   if (!evidence) return null;
@@ -236,6 +237,12 @@ function matchEvidence(file, quote, reportedSide, line, { currentOnly = false } 
     const sides = currentOnly ? ['new'] : [reportedSide, otherSide(reportedSide)];
     const fragments = locateFragments(file, sides, unwrapped);
     if (fragments) return { ...fragments, evidence: plain(unwrapped, 'evidence') };
+    const strippedFragments = stripped ?? stripEvidencePrefixes(unwrapped, { fragments: true });
+    if (strippedFragments && strippedFragments.evidence !== unwrapped.trim()) {
+      const fragmentSides = strippedFragments.side ? sides.filter((side) => side === strippedFragments.side) : sides;
+      const match = locateFragments(file, fragmentSides, strippedFragments.evidence);
+      if (match) return { ...match, evidence: strippedFragments.evidence };
+    }
   }
   return { ...match, evidence };
 }

@@ -253,6 +253,25 @@ test('ellipsis-separated fragments can cite different hunks of the same side and
     assert.equal(finding.evidence, evidence.trim());
   }
 });
+
+test('prefix-stripped ellipsis evidence stays on the marked side for findings and verdicts', () => {
+  const first = 'return user.tenant === tenant;';
+  const second = 'persist(user);';
+  for (const separator of ['+...', '…']) {
+    const evidence = `+ ${first}\n${separator}\n+ ${second}`;
+    const payload = { ...report, findings: [{ ...report.findings[0], side: 'old', evidence }],
+      previous_findings: [{ id: 'A1', status: 'fixed', reason: '引用了修复处', file: file.filename, evidence }] };
+    const parsed = parseReview(JSON.stringify(payload), context, { previous: [previous[0]] });
+    assert.equal(parsed.findings[0]?.line, 11);
+    assert.equal(parsed.findings[0].side, 'new');
+    assert.equal(parsed.findings[0].evidence, `${first}\n${separator.replace(/^\+/, '')}\n ${second}`);
+    assert.equal(parsed.previous[0].rule, 'quote');
+    payload.findings[0].evidence = payload.previous_findings[0].evidence = evidence.replace(/^\+/gm, '-');
+    const wrongSide = parseReview(JSON.stringify(payload), context, { previous: [previous[0]] });
+    assert.equal(wrongSide.unverified_count, 1);
+    assert.equal(wrongSide.previous[0].status, 'fix_unverified');
+  }
+});
 test('ellipsis evidence is withheld for short, missing, cross-file, mixed-side or ambiguous fragments', () => {
   const first = 'return user.tenant === tenant;';
   const second = 'persistAccount(user);';
