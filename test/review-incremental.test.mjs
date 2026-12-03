@@ -136,7 +136,7 @@ test('incremental coverage carries equal PR changes and re-review replaces the c
   assert.deepEqual([...incremental.reviewed].sort(), ['b', 'c']);
   assert.deepEqual([...incremental.carried], ['b']);
   const fromLegacy = previousCoverage(state({ files: before.files }), now);
-  assert.deepEqual(reviewCoverage(now, supplied('a', 'c'), ['c'], fromLegacy).cov, { s: 'BQ', r: 'BA', c: 'AA' });
+  assert.equal(reviewCoverage(now, supplied('a', 'c'), ['c'], fromLegacy), null);
   assert.equal(reviewCoverage({ ...now, files: null }, supplied('c'), ['c'], fromPrevious).cov, undefined);
 });
 

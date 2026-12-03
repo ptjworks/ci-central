@@ -67,10 +67,22 @@ test('coverage gaps are ordered by risk and name and list at most 15 paths', asy
   const names = Array.from({ length: 16 }, (_, index) => `f${String(index).padStart(2, '0')}`);
   const files = [...names.toReversed().map((name) => ({ name, patchAvailable: true, risk: 2 })),
     { name: 'z', patchAvailable: true, risk: 0 }];
-  const initial = new Map([['A', { state: 'reused' }], ['C', { state: 'complete' }]]);
+  const initial = new Map([['A', { state: 'reused' }], ['C', { state: 'complete', coverage: { reviewed: new Set(), carried: 0 } }]]);
   const { publisher, writes } = fixture({ files, initial });
   await publisher.publish();
-  assert.ok(writes[0].includes(`覆盖：有文本改动的 17 个文件中，17 个没有任何一路声明审过：${['z', ...names.slice(0, 14)].map((name) => '\`' + name + '\`').join('、')} 等（Lane A、C 的覆盖没有记录，未计入）。`));
+  assert.ok(writes[0].includes(`覆盖：有文本改动的 17 个文件中，17 个没有任何一路声明审过：${['z', ...names.slice(0, 14)].map((name) => '\`' + name + '\`').join('、')} 等（Lane A 的覆盖没有记录，未计入）。`));
+});
+test('all valid lanes with unknown coverage produce one coverage line', async () => {
+  const files = [{ name: 'a', patchAvailable: true, risk: 0 }];
+  const initial = new Map([['A', { state: 'reused' }], ['B', { state: 'complete' }],
+    ['C', { state: 'failed', coverage: { reviewed: new Set(['a']), carried: 0 } }]]);
+  const { publisher, writes } = fixture({ files, initial });
+  await publisher.publish();
+  const lines = writes[0].split('\n');
+  assert.deepEqual(lines.filter((line) => line.startsWith('覆盖：') || line.startsWith('声明审过是模型自报')),
+    ['覆盖：本轮有效的各路都还没有覆盖记录，暂不统计。']);
+  assert.match(writes[0], /\| A .* \| 未记录 \|/);
+  assert.match(writes[0], /\| B .* \| 未记录 \|/);
 });
 test('duplicate summaries are reconciled without deleting human comments or quoted markers', async () => {
   const comments = [

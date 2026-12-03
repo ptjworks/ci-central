@@ -42,8 +42,9 @@ function createStatusPublisher({ github, owner, repo, pullNumber, head, workflow
   }
   function coverageParagraph(valid) {
     if (!valid.length) return [];
-    const missing = textFiles.filter((file) => !valid.some(([, row]) => row.coverage?.reviewed.has(file)));
     const unknown = valid.filter(([, row]) => !row.coverage).map(([id]) => id);
+    if (unknown.length === valid.length) return ['', '覆盖：本轮有效的各路都还没有覆盖记录，暂不统计。', ''];
+    const missing = textFiles.filter((file) => !valid.some(([, row]) => row.coverage?.reviewed.has(file)));
     const summary = missing.length
       ? `覆盖：有文本改动的 ${textFiles.length} 个文件中，${missing.length} 个没有任何一路声明审过：${formatFileList(missing)}`
       : `覆盖：有文本改动的 ${textFiles.length} 个文件都至少有一路声明审过`;

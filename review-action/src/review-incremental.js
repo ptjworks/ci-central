@@ -114,7 +114,9 @@ function previousCoverage(state, identity) {
   return { supplied, reviewed, carried, unchanged };
 }
 
-function reviewCoverage(identity, pack, reviewedFiles, previous = null) {
+// A full review passes undefined. An incremental baseline without coverage passes null.
+function reviewCoverage(identity, pack, reviewedFiles, previous) {
+  if (previous === null) return null;
   const supplied = new Set(previous?.supplied);
   const carried = new Set(previous?.reviewed);
   const reviewed = new Set([...carried, ...reviewedFiles]);

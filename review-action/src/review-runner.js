@@ -1418,7 +1418,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       prompt: PROMPT_VERSION, model: servedBy.id, mode: incrementalContexts.has(lane.id) ? 'incremental' : 'full', at: contextAt,
       served_model: servedModelId, served_provider: servedVia?.provider ?? ownProvider(lane),
       fp: identity.fingerprint, files: identity.files, findings: result.record.findings, next: result.record.next,
-      ...(result.record.coverage.cov ? { cov: result.record.coverage.cov } : {}),
+      ...(result.record.coverage?.cov ? { cov: result.record.coverage.cov } : {}),
       ...(result.record.lossy ? { lossy: true } : {}) }
       : laneRecords.get(lane.id)?.state ?? null;
     const recordLine = record ? [encodeState(record)] : [];

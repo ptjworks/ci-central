@@ -2298,7 +2298,7 @@ check('same-head reuse reports recorded coverage without calling models', !r.err
   && r.statusUpdates.at(-1).includes('| A | muse-spark-1.3-contributor | 复用当前提交的有效证据 | muse-spark-1.3-contributor via opencode-go | 2/3 |'));
 r = await scenario(() => { throw new Error('model should not run'); }, {}, atHead(H1, { files: [srcFile('different()'), testFile(), otherFile()], comments: roundOne }));
 check('same-head reuse with a different PR fingerprint leaves coverage unknown', !r.error && r.captured.length === 0
-  && r.statusUpdates.at(-1).includes('（Lane A、B、C 的覆盖没有记录，未计入）。'));
+  && r.statusUpdates.at(-1).includes('覆盖：本轮有效的各路都还没有覆盖记录，暂不统计。'));
 // Approved 2026-10-19: a trusted record from an older central version is reused when the PR's own
 // patch is identical, and the status table names that version next to the current one.
 const olderCentral = '0123abc'.padEnd(40, '0');
@@ -2551,6 +2551,17 @@ const legacyCoverageRound = [withRecord(roundOne[0].body, 'A', (record) => { del
 r = await scenario(healthy, {}, linearRound({ comments: legacyCoverageRound }));
 check('incremental prompt says coverage is unknown for records written without it', !r.error
   && userText(r.captured.find(({ lane }) => lane === 'A')?.body).includes(`Files this PR changes that have not changed since commit ${reviewedSha7} (not supplied again; this lane's earlier rounds did not record which of them they reviewed):\n`));
+const legacyIncrementalState = readState(laneComment(r, 'A'), 'A');
+const mixedCoverageStatus = r.statusUpdates.at(-1);
+check('incremental review from a legacy record keeps coverage unknown in state and in a mixed status table', !r.error
+  && legacyIncrementalState?.mode === 'incremental' && legacyIncrementalState.head === H2 && !Object.hasOwn(legacyIncrementalState, 'cov')
+  && /\| A .* \| 未记录 \|/.test(mixedCoverageStatus)
+  && mixedCoverageStatus.includes('（Lane A 的覆盖没有记录，未计入）。\n声明审过是模型自报：'));
+const laterComments = ['A', 'B', 'C'].map((lane) => ({ body: laneComment(r, lane) }));
+r = await scenario(healthy, {}, { ...linearRound({ comments: laterComments }), ...manualAt(H2) });
+check('a full review records coverage again after a legacy incremental round', !r.error
+  && readState(laneComment(r, 'A'), 'A')?.mode === 'full' && Boolean(readState(laneComment(r, 'A'), 'A')?.cov)
+  && !/\| A .* \| 未记录 \|/.test(r.statusUpdates.at(-1)));
 const extraSrc = { ...testFile(), filename: 'src/extra.ts' };
 const untouchedFiles = [otherFile(), extraSrc, testFile(), ...['docs/schema.md', 'generated/index.js'].map((filename) => ({ ...testFile(), filename }))];
 r = await scenario(roundOneRoute, {}, atHead(H1, { files: [srcFile(), ...untouchedFiles], commits: [one(H1, [root])] }));
