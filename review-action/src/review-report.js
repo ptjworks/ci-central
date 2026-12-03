@@ -220,6 +220,8 @@ function matchEvidence(file, quote, reportedSide, line, { currentOnly = false } 
     ? { locations: markedSide === 'old' ? [] : locationsIn(file.hunks, 'new', evidence), side: 'new', aligned: false }
     : locateEvidence(file, line, reportedSide, evidence, markedSide);
   plain(quote, 'evidence');
+  const literal = locate(quote);
+  if (literal.locations.length) return { ...literal, evidence: quote };
   const unwrapped = unwrapEvidence(quote);
   let evidence = plain(unwrapped, 'evidence');
   const stripped = stripEvidencePrefixes(unwrapped);

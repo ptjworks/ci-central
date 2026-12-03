@@ -218,6 +218,18 @@ test('a surrounding Markdown code wrapper is removed while internal backticks re
     assert.equal(parseReview(JSON.stringify(changed), supplied).findings[0]?.evidence, source);
   }
 });
+
+test('literal quotes keep source backticks and indentation in the report and record', () => {
+  const code = ['`literal template`', '    callWithIndent();'];
+  const supplied = packDiff([{ ...file, patch: `@@ -11,0 +11,2 @@\n+${code.join('\n+')}` }], 20000);
+  const raw = { ...report, findings: code.map((evidence, i) => ({ ...report.findings[0], evidence, line: i + 11 })) };
+  const parsed = parseReview(JSON.stringify(raw), supplied);
+  assert.deepEqual(parsed.findings.map(({ evidence }) => evidence), code);
+  const saved = nextFindings({ fresh: parsed.findings, laneId: 'A', head: 'a'.repeat(40) });
+  assert.deepEqual(saved.findings.map(({ evidence }) => evidence), code);
+  const comment = renderReview(parsed, supplied);
+  for (const evidence of code) assert.ok(comment.includes('\n' + evidence + '\n'));
+});
 test('quotes can skip blank source lines without shifting the matched line numbers', () => {
   const supplied = packDiff([{ ...file, patch: '@@ -20 +20,6 @@\n-old();\n+\n+const token = input.token;\n+  \n+const claims = decode(token);\n+return claims;\n+other();' }], 20000);
   const evidence = 'const token = input.token;\nconst claims = decode(token);\nreturn claims;';
