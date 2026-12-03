@@ -6,7 +6,7 @@ const { packDiff, packIncremental, collectIssues, excerpt, enrichWorkflows } = r
 const { PROMPT_VERSION, buildSystemPrompt, reviewJsonSchema, parseReview, renderReview, renderPartialReview } = require('./review-report.js');
 const { createStatusPublisher } = require('./review-status.js');
 const { diffIdentity, changedSince, sinceReviewScope, encodeState, readState, collectReplies, trustedState, planLane,
-  chooseIncremental, nextFindings, sinceLines, INCREMENTAL_SHARE_LIMIT } = require('./review-incremental.js');
+  chooseIncremental, nextFindings, sinceLines, previousCoverage, reviewCoverage, INCREMENTAL_SHARE_LIMIT } = require('./review-incremental.js');
 
 // Verified with final model output from the self-hosted CN runner (MiniMax M3.1 Flash: 60+ direct
 // requests from szlab, the review VMs' host, on 2026-11-18; DeepSeek V4.1 Flash: 24 on 2026-11-19; Step 5: 26 on 2026-12-02, all HTTP 200;
@@ -880,6 +880,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       : trustedState(lane, state, PROMPT_VERSION) ? state.findings.filter((finding) => finding.status === 'answered') : [];
     const record = nextFindings({ previous, statuses: report.previous ?? [], fresh: report.findings,
       laneId: lane.id, next: state?.next ?? 1, head: reviewHeadSha });
+    record.coverage = reviewCoverage(identity, supplied, report.reviewed_files, incremental ? previousCoverage(state, identity) : null);
     return { record, text: renderReview(report, { ...supplied, issues: issues.manifest, ...(incremental ? { incremental: {
       since: incremental.state.head, previous: incremental.state.findings, changedFiles: incremental.since.changes.length,
       unchangedFiles: incremental.since.unchanged.length } } : {}) }) };
@@ -1382,6 +1383,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       prompt: PROMPT_VERSION, model: servedBy.id, mode: incrementalContexts.has(lane.id) ? 'incremental' : 'full', at: contextAt,
       served_model: servedModelId, served_provider: servedVia?.provider ?? ownProvider(lane),
       fp: identity.fingerprint, files: identity.files, findings: result.record.findings, next: result.record.next,
+      ...(result.record.coverage.cov ? { cov: result.record.coverage.cov } : {}),
       ...(result.record.lossy ? { lossy: true } : {}) }
       : laneRecords.get(lane.id)?.state ?? null;
     const recordLine = record ? [encodeState(record)] : [];

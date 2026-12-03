@@ -50,23 +50,88 @@ function diffIdentity(files) {
   return { fingerprint, perFile, files: packed };
 }
 
+function recordedFileEntries(packed) {
+  const bytes = Buffer.from(packed, 'base64url');
+  const recorded = new Map();
+  for (let offset = 0; offset + FILE_HASH_BYTES <= bytes.length; offset += FILE_HASH_BYTES) {
+    recorded.set(bytes.subarray(offset, offset + 6).toString('hex'), {
+      hash: bytes.subarray(offset + 6, offset + FILE_HASH_BYTES).toString('hex'), index: offset / FILE_HASH_BYTES,
+    });
+  }
+  return recorded;
+}
+
+const pathHash = (name) => digest(name).subarray(0, 6).toString('hex');
+
 // Files whose PR-own change differs from the recorded review, by path. Files the PR no longer
 // changes are only counted: the record keeps path hashes, not paths.
 function changedSince(packed, current) {
   if (typeof packed !== 'string') return null;
-  const bytes = Buffer.from(packed, 'base64url');
-  const recorded = new Map();
-  for (let offset = 0; offset + FILE_HASH_BYTES <= bytes.length; offset += FILE_HASH_BYTES) {
-    recorded.set(bytes.subarray(offset, offset + 6).toString('hex'), bytes.subarray(offset + 6, offset + FILE_HASH_BYTES).toString('hex'));
-  }
+  const recorded = recordedFileEntries(packed);
   const changed = [];
   const present = new Set();
   for (const [name, hash] of current.perFile) {
-    const key = digest(name).subarray(0, 6).toString('hex');
+    const key = pathHash(name);
     present.add(key);
-    if (recorded.get(key) !== hash) changed.push(name);
+    if (recorded.get(key)?.hash !== hash) changed.push(name);
   }
   return { changed: changed.sort(), dropped: [...recorded.keys()].filter((key) => !present.has(key)).length };
+}
+
+const coverageKeys = ['s', 'r', 'c'];
+const bitmapBytes = (size) => Math.ceil(size / 8);
+const hasBit = (bytes, index) => Boolean(bytes[index >> 3] & (1 << (index % 8)));
+
+function validCoverage(cov, size) {
+  if (!cov || typeof cov !== 'object' || Array.isArray(cov)) return null;
+  const bitmaps = {};
+  for (const key of coverageKeys) {
+    const value = cov[key];
+    if (typeof value !== 'string' || value.length !== Math.ceil(bitmapBytes(size) * 4 / 3)) return null;
+    const bytes = Buffer.from(value, 'base64url');
+    if (bytes.length !== bitmapBytes(size) || bytes.toString('base64url') !== value) return null;
+    if (size % 8 && bytes.at(-1) >> (size % 8)) return null;
+    bitmaps[key] = bytes;
+  }
+  const { s, r, c } = bitmaps;
+  if (r.some((byte, i) => byte & ~s[i]) || c.some((byte, i) => byte & ~r[i])) return null;
+  return { s: cov.s, r: cov.r, c: cov.c };
+}
+
+function previousCoverage(state, identity) {
+  if (!state?.cov) return null;
+  const recorded = recordedFileEntries(state.files);
+  const [s, r, c] = coverageKeys.map((key) => Buffer.from(state.cov[key], 'base64url'));
+  const supplied = new Set(), reviewed = new Set(), carried = new Set();
+  for (const [name, hash] of identity.perFile) {
+    const entry = recorded.get(pathHash(name));
+    if (entry?.hash !== hash) continue;
+    if (hasBit(s, entry.index)) supplied.add(name);
+    if (hasBit(r, entry.index)) reviewed.add(name);
+    if (hasBit(c, entry.index)) carried.add(name);
+  }
+  return { supplied, reviewed, carried };
+}
+
+function reviewCoverage(identity, pack, reviewedFiles, previous = null) {
+  const supplied = new Set(previous?.supplied);
+  const carried = new Set(previous?.reviewed);
+  const reviewed = new Set([...carried, ...reviewedFiles]);
+  for (const file of pack.coverage) {
+    if (file.supplied_hunks && file.patch_available) supplied.add(file.file);
+  }
+  for (const file of reviewedFiles) carried.delete(file);
+  const coverage = { reviewed, carried: carried.size };
+  if (identity.files === null) return coverage;
+  const names = [...identity.perFile.keys()];
+  const bitmap = (set) => {
+    const bytes = Buffer.alloc(bitmapBytes(names.length));
+    names.forEach((name, index) => {
+      if (set.has(name)) bytes[index >> 3] |= 1 << (index % 8);
+    });
+    return bytes.toString('base64url');
+  };
+  return { ...coverage, cov: { s: bitmap(supplied), r: bitmap(reviewed), c: bitmap(carried) } };
 }
 
 // Whether the commits after the reviewed head are the PR's own: a merge commit after it may bring
@@ -111,8 +176,10 @@ function validState(state, laneId) {
   if (checked.some((finding) => !finding)) return null;
   const hasServedRoute = typeof served_model === 'string' && served_model.trim()
     && typeof served_provider === 'string' && served_provider.trim();
+  const cov = files === null ? null : validCoverage(state.cov, Buffer.from(files, 'base64url').length / FILE_HASH_BYTES);
   return { v: STATE_VERSION, lane: laneId, head, workflow, base, prompt, model, mode, at, fp, files, findings: checked, next,
     ...(hasServedRoute ? { served_model, served_provider } : {}),
+    ...(cov ? { cov } : {}),
     ...(lossy ? { lossy } : {}) };
 }
 
@@ -126,7 +193,8 @@ const stateLine = (state) => `<!-- ai-pr-review-state:v1 ${JSON.stringify(state)
 // finally the lowest-priority open findings. Open findings are what the next round re-checks, so a
 // record that lost any is marked lossy and the next changed diff gets a full review.
 function encodeState(state) {
-  let current = state;
+  let current = { ...state };
+  if (current.files === null) delete current.cov;
   let line = stateLine(current);
   const fits = () => (line = stateLine(current)).length <= STATE_LIMIT;
   if (line.length <= STATE_LIMIT) return line;
@@ -139,6 +207,7 @@ function encodeState(state) {
   current = { ...current, findings: [...open, ...answered.slice(-10)] };
   if (fits()) return line;
   current = { ...current, files: null };
+  delete current.cov;
   if (fits()) return line;
   current = { ...current, findings: open };
   if (fits()) return line;
@@ -328,4 +397,4 @@ function sinceLines(patch) {
 }
 
 module.exports = { STATE_VERSION, diffIdentity, changedSince, sinceReviewScope, encodeState, readState, collectReplies,
-  trustedState, planLane, chooseIncremental, nextFindings, sinceLines, INCREMENTAL_SHARE_LIMIT };
+  trustedState, planLane, chooseIncremental, nextFindings, sinceLines, previousCoverage, reviewCoverage, INCREMENTAL_SHARE_LIMIT };
