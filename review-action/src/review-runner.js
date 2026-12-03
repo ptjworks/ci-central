@@ -162,6 +162,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
   const statusFiles = files.map(({ filename, patch }) => ({ name: filename,
     patchAvailable: typeof patch === 'string' && Boolean(patch.trim()), risk: riskOrder(filename) }));
   const textPatchFiles = new Set(statusFiles.filter((file) => file.patchAvailable).map((file) => file.name));
+  const removedFiles = new Set(files.filter((file) => file.status === 'removed').map((file) => file.filename));
   const statusCoverage = (coverage) => coverage ? { reviewed: coverage.reviewed,
     carried: [...coverage.carried].filter((file) => textPatchFiles.has(file)).length } : null;
   const recordedCoverage = (state) => state?.fp === identity.fingerprint ? statusCoverage(previousCoverage(state, identity)) : null;
@@ -539,7 +540,8 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
         const extras = coverage ? files.filter(({ filename, patch }) => unchanged.has(filename) && coverage.unchanged.has(filename)
           && !coverage.supplied.has(filename) && typeof patch === 'string' && patch.trim() && riskOrder(filename) <= 2
           && !/(^|\/)(docs?|documentation)\/|\.(md|txt)$/i.test(filename)) : [];
-        incrementalContexts.set(lane.id, { state, since, replies, previousJson, repliesJson, coverage, unchangedReview, extras, packs: new Map() });
+        const replyIds = new Set(replies.items.map((reply) => reply.id));
+        incrementalContexts.set(lane.id, { state, since, replies, replyIds, previousJson, repliesJson, coverage, unchangedReview, extras, packs: new Map() });
         initialStatus.set(lane.id, { state: 'incremental', detail: `自 ${state.head.slice(0, 7)}` });
       } else {
         plans.set(lane.id, { mode: 'full', reason: decision.reason });
@@ -901,7 +903,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     const supplied = contextFor(model, lane.id).pack;
     if (!complete) return { text: renderPartialReview(text, { ...supplied, issues: issues.manifest, finishReason }) };
     const incremental = incrementalContexts.get(lane.id);
-    const report = parseReview(text, supplied, incremental ? { previous: incremental.state.findings } : {});
+    const report = parseReview(text, supplied, incremental ? { previous: incremental.state.findings, replyIds: incremental.replyIds, removedFiles } : {});
     // A full review re-checks nothing, but keeps the findings authors answered in a record the lane
     // can trust, so the next incremental round still knows them.
     const state = laneRecords.get(lane.id)?.state;

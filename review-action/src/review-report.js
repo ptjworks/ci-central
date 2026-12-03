@@ -18,10 +18,12 @@ const focus = {
 
 // An incremental re-review answers for the previous round too. Each verdict is a model claim:
 // read for known ids only, never turned into evidence by itself.
-const incrementalSchema = { ...schema, previous_findings: [{ id: 'A1', status: 'still_present', reason: '对照当前代码与回复的复核理由' }] };
+const incrementalSchema = { ...schema, previous_findings: [
+  { id: 'A1', status: 'still_present', reason: '对照当前代码与回复的复核理由', file: '', evidence: '', reply: '' },
+] };
 const incrementalContract = [
   'This is an incremental re-review. This lane already reviewed the pull request at an earlier commit. You receive that round\'s findings, replies the PR author or maintainers posted since, and every file the pull request has changed since that commit, each as its complete PR change and its complete current text; where the commits since then can be told apart, the lines they changed are named with the file.',
-  'Re-check every previous finding against the current code and the replies, and give each one a verdict in previous_findings with status fixed, still_present, answered or unclear. Use answered only when a reply gives concrete evidence that holds against the current code; an assertion without evidence is not an answer.',
+  'Re-check every previous finding against the current code and the replies, and give each one a verdict in previous_findings with status fixed, still_present, answered or unclear. For fixed, set file and evidence to the supplied current code that shows the fix, copied the way finding evidence is copied; it may be in another file. If the fix is that the quoted code is gone and nothing replaces it, leave evidence empty and say so in reason. For answered, set reply to the id of the reply that answers the finding (R1, R2, ...), and use answered only when that reply gives concrete evidence that holds against the current code; an assertion without evidence is not an answer. Leave a field empty when it does not apply. A fixed or answered verdict that cannot be checked this way stays open.',
   'Do not report again, as a new finding, an issue that was answered with evidence, unless the new code contradicts that answer; then mark it still_present and say why.',
   'The material lists what was supplied for each file. Files this pull request has not changed since that commit are not supplied again, except some this lane has not reviewed before, which come with their PR change only; the list of unchanged files says which ones this lane reviewed in an earlier round, and you must not assume the others were reviewed. You cannot see code that was not supplied: mark a previous finding fixed only when the supplied material shows the fix, and when it points at code you were not given or the material cannot settle it, mark it unclear and say what is missing. When a change could affect code in files that were not supplied (callers, implementations, tests, configuration), name those files and the risk in limitations instead of assuming they still fit.',
   'Review the changes since that commit in depth, including how they interact with the rest of each supplied file, and report new defects in findings with a code quote from the supplied patch or file text. Do not repeat still-present previous findings in findings.',
@@ -78,8 +80,11 @@ function reviewJsonSchema({ incremental = false } = {}) {
         id: { type: 'string' },
         status: { type: 'string', enum: ['fixed', 'still_present', 'answered', 'unclear'] },
         reason: { type: 'string' },
+        file: { type: 'string', description: '修复所在的已提供文件路径；不适用时为空字符串' },
+        evidence: { type: 'string', description: '显示修复的当前代码原文；不适用时为空字符串' },
+        reply: { type: 'string', description: '答复该发现的回复 id，如 R1；不适用时为空字符串' },
       },
-      required: ['id', 'status', 'reason'],
+      required: ['id', 'status', 'reason', 'file', 'evidence', 'reply'],
     } };
   }
   return { name: incremental ? 'review_report_incremental' : 'review_report',
@@ -91,18 +96,27 @@ const VERDICTS = { fixed: 'fixed', still_present: 'still_present', 'still presen
   '已答复': 'answered', '不确定': 'unclear' };
 // One verdict per previous finding, in the previous round's order. Unknown ids and malformed items
 // are ignored, the first verdict for an id wins, and an open finding without one stays unclear.
-function readVerdicts(report, previous) {
+function readVerdicts(report, previous, supplied, replyIds, removedFiles) {
   const given = new Map();
+  const previousById = new Map(previous.map((finding) => [finding.id, finding]));
   for (const item of Array.isArray(report.previous_findings) ? report.previous_findings.slice(0, 200) : []) {
     if (!item || typeof item !== 'object' || typeof item.id !== 'string' || given.has(item.id)) continue;
-    if (!previous.some((finding) => finding.id === item.id)) continue;
+    const finding = previousById.get(item.id);
+    if (!finding) continue;
     const key = typeof item.status === 'string' ? item.status.trim().toLowerCase() : '';
     // Own keys only: a status named after an inherited property ("constructor") is no verdict.
-    const status = Object.hasOwn(VERDICTS, key) ? VERDICTS[key] : undefined;
+    let status = Object.hasOwn(VERDICTS, key) ? VERDICTS[key] : undefined;
     if (!status) continue;
     const reason = typeof item.reason === 'string' ? item.reason.trim().slice(0, 600) : '';
     // A fix or an answer the model cannot explain does not close a finding; it stays open as unclear.
-    given.set(item.id, { id: item.id, status: ['fixed', 'answered'].includes(status) && !reason ? 'unclear' : status, reason });
+    if (['fixed', 'answered'].includes(status) && !reason) status = 'unclear';
+    let rule;
+    if (status === 'fixed') {
+      rule = fixedRule(item, finding, supplied, removedFiles);
+      if (!rule) status = 'fix_unverified';
+    }
+    if (status === 'answered' && !replyIds.has(item.reply)) status = 'answer_unverified';
+    given.set(item.id, { id: item.id, status, reason, ...(rule ? { rule } : {}) });
   }
   const verdicts = previous.map((finding) => given.get(finding.id) ?? { id: finding.id, status: 'unclear', reason: '' });
   const unanswered = previous.filter((finding) => finding.status === 'open' && !given.has(finding.id)).length;
@@ -188,17 +202,57 @@ function locateEvidence(file, reportedLine, reportedSide, evidence, markedSide) 
   return { locations, aligned, side };
 }
 
-function locateFragments(file, reportedSide, evidence) {
+function locateFragments(file, sides, evidence) {
   const fragments = evidence.split(/\.{3}|…/).map(normalize);
   if (fragments.length < 2 || fragments.some(fragment => fragment.length < 12)) return null;
   const [first, ...rest] = fragments;
-  for (const side of [reportedSide, otherSide(reportedSide)]) {
+  for (const side of sides) {
     const locations = locationsIn(file.hunks, side, first);
     if (locations.length && rest.every(fragment => file.hunks.some(hunk => locationsIn([hunk], side, fragment).length))) {
       return { locations, aligned: false, side };
     }
   }
   return null;
+}
+
+function matchEvidence(file, quote, reportedSide, line, { currentOnly = false } = {}) {
+  const locate = (evidence, markedSide) => currentOnly
+    ? { locations: markedSide === 'old' ? [] : locationsIn(file.hunks, 'new', evidence), side: 'new', aligned: false }
+    : locateEvidence(file, line, reportedSide, evidence, markedSide);
+  plain(quote, 'evidence');
+  const unwrapped = unwrapEvidence(quote);
+  let evidence = plain(unwrapped, 'evidence');
+  const stripped = stripEvidencePrefixes(unwrapped);
+  // Indentation-only prefixes do not change the normalized quote.
+  if (stripped && normalize(stripped.evidence) === normalize(evidence)) evidence = stripped.evidence;
+  let match = locate(evidence);
+  if (!match.locations.length && stripped && stripped.evidence !== evidence) {
+    evidence = stripped.evidence;
+    match = locate(evidence, stripped.side);
+  }
+  if (!match.locations.length) {
+    const sides = currentOnly ? ['new'] : [reportedSide, otherSide(reportedSide)];
+    const fragments = locateFragments(file, sides, unwrapped);
+    if (fragments) return { ...fragments, evidence: plain(unwrapped, 'evidence') };
+  }
+  return { ...match, evidence };
+}
+
+function fixedRule(verdict, previous, supplied, removedFiles) {
+  const { file, evidence } = verdict;
+  if (supplied.has(file) && typeof evidence === 'string' && evidence.trim()) {
+    try {
+      if (matchEvidence(supplied.get(file), evidence, 'new', undefined, { currentOnly: true }).locations.length) return 'quote';
+    } catch (error) {
+      if (!String(error?.message).startsWith('Review contract:')) throw error;
+    }
+  }
+  if (removedFiles.has(previous.file)) return 'gone';
+  if (evidence !== '' || previous.side !== 'new') return null;
+  const previousFile = supplied.get(previous.file);
+  const complete = previousFile?.hunks.find((hunk) => hunk.full_text || previousFile.mode === 'head_source');
+  const original = normalize(previous.evidence ?? '');
+  return complete && original && !normalize(complete.new_code.join('\n')).includes(original) ? 'gone' : null;
 }
 
 const priorities = ['P0', 'P1', 'P2'];
@@ -329,7 +383,7 @@ function parseJsonReport(text) {
   reject('prose', 'no_object');
 }
 
-function parseReview(text, context, { previous } = {}) {
+function parseReview(text, context, { previous, replyIds = new Set(), removedFiles = new Set() } = {}) {
   const report = parseJsonReport(text);
   if (!isJsonObject(report)) throw new Error('Review contract: report is not an object.');
   const summary = plain(report.summary, 'summary', 800);
@@ -351,26 +405,7 @@ function parseReview(text, context, { previous } = {}) {
     const file = supplied.get(finding.file);
     const reportedSide = findingSide(finding.side);
     if (!['new', 'old'].includes(reportedSide) || !Number.isSafeInteger(finding.line) || finding.line < 1) throw new Error('Review contract: line is outside supplied hunks.');
-    plain(finding.evidence, 'evidence');
-    const unwrapped = unwrapEvidence(finding.evidence);
-    let evidence = plain(unwrapped, 'evidence');
-    const stripped = stripEvidencePrefixes(unwrapped);
-    // Indentation-only prefixes do not change the normalized quote.
-    if (stripped && normalize(stripped.evidence) === normalize(evidence)) evidence = stripped.evidence;
-    let match = locateEvidence(file, finding.line, reportedSide, evidence);
-    // A literal leading sign can be part of the code. Prefer a match with it intact.
-    if (!match.locations.length && stripped && stripped.evidence !== evidence) {
-      evidence = stripped.evidence;
-      match = locateEvidence(file, finding.line, reportedSide, evidence, stripped.side);
-    }
-    if (!match.locations.length) {
-      const fragments = locateFragments(file, reportedSide, unwrapped);
-      if (fragments) {
-        match = fragments;
-        evidence = plain(unwrapped, 'evidence');
-      }
-    }
-    const { locations, aligned, side } = match;
+    const { locations, aligned, side, evidence } = matchEvidence(file, finding.evidence, reportedSide, finding.line);
     if (!locations.length) {
       const ranges = reportedSide === 'old' ? file.old_ranges : file.ranges;
       if (!ranges.some(([start, end]) => finding.line >= start && finding.line <= end)) throw new Error('Review contract: line is outside supplied hunks.');
@@ -411,7 +446,7 @@ function parseReview(text, context, { previous } = {}) {
   if (excludedClaims) limitations.push(`模型的 ${excludedClaims} 项覆盖声明不对应实际提供的文本材料，已从覆盖统计排除；未据此假设审查完成。`);
   const parsed = { summary, reviewed_files: reviewed, findings, limitations, unverified_findings: unverified, unverified_count: unverified.length };
   if (Array.isArray(previous)) {
-    const { verdicts, unanswered } = readVerdicts(report, previous);
+    const { verdicts, unanswered } = readVerdicts(report, previous, supplied, replyIds, removedFiles);
     parsed.previous = verdicts;
     if (unanswered) limitations.push(`模型没有对 ${unanswered} 条上一轮发现给出复核结论，它们继续保留为待确认的发现。`);
   }
@@ -440,8 +475,12 @@ const token = (value, pattern) => '`' + String(value).replace(pattern, '') + '`'
 const idTag = (id) => token(id, /[^A-Za-z0-9]/g);
 const shaTag = (sha) => token(String(sha).slice(0, 7), /[^0-9a-f]/g);
 // Every verdict is the model's re-check, not a verified fact, and reads as such.
-const VERDICT_TEXT = { fixed: '模型复核认为已修复', still_present: '模型复核认为仍存在', answered: '模型复核认为作者的答复有证据支持，不再提出',
-  unclear: '模型复核无法确认，继续保留' };
+const FIXED_TEXT = { quote: '模型复核认为已修复，修复处的代码引文已校验',
+  gone: '模型复核认为已修复，原先引用的代码已不在文件当前文本中' };
+const VERDICT_TEXT = { still_present: '模型复核认为仍存在', answered: '模型复核认为作者的答复有证据支持，不再提出',
+  unclear: '模型复核无法确认，继续保留', fix_unverified: '模型认为已修复，但没有给出能核实的依据，继续保留',
+  answer_unverified: '模型认为已有答复，但没有指明是哪条回复，继续保留' };
+const OPEN_HEADINGS = { still_present: '仍存在', unclear: '待复核', fix_unverified: '待复核', answer_unverified: '待复核' };
 const findingBody = (finding) => [
   `文件：${code(`${finding.file}:${finding.line}`)}（${finding.side === 'old' ? 'base/删除侧' : 'head/新增侧'}）`, '',
   ...(finding.reported_line ? [`模型原行号为 ${finding.reported_line}；已按唯一代码引用定位到上述行号。`] : []),
@@ -486,15 +525,15 @@ function renderRecheck(previous, verdicts, since) {
       continue;
     }
     const status = verdict?.status ?? 'unclear';
-    lines.push(`- ${short(finding)}：${VERDICT_TEXT[status]}。${safeText(verdict?.reason || '')}`);
-    if (status === 'still_present' || status === 'unclear') open.push([finding, status, verdict]);
+    const text = status === 'fixed' ? FIXED_TEXT[verdict.rule] : VERDICT_TEXT[status];
+    lines.push(`- ${short(finding)}：${text}。${safeText(verdict?.reason || '')}`);
+    if (Object.hasOwn(OPEN_HEADINGS, status)) open.push([finding, status, verdict]);
   }
   if (remembered.length) {
     lines.push('', `此前已答复、不再提出：${remembered.map((finding) => `${idTag(finding.id)} ${safeText(finding.title)}`).join('；')}。`);
   }
-  const heading = { still_present: '仍存在', unclear: '待复核' };
   for (const [finding, status, verdict] of open) {
-    lines.push('', `#### ${finding.priority} · ${finding.id} · ${heading[status]} · ${safeText(finding.title)}`,
+    lines.push('', `#### ${finding.priority} · ${finding.id} · ${OPEN_HEADINGS[status]} · ${safeText(finding.title)}`,
       `上一轮于提交 ${shaTag(finding.head)} 报告，行号以该提交为准。`, ...findingBody(finding),
       ...(verdict?.reason ? [`本轮复核：${safeText(verdict.reason)}`] : []));
   }

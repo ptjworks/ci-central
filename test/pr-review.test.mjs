@@ -2347,7 +2347,7 @@ const replies = [
 ];
 const verdictA = (call) => call.lane === 'A' && isIncremental(call)
   ? report({ summary: '复核完成', reviewed_files: ['src/a.ts'], findings: [], limitations: [],
-    previous_findings: [{ id: 'A1', status: 'fixed', reason: '已传入租户' }] }) : healthy(call);
+    previous_findings: [{ id: 'A1', status: 'fixed', reason: '已传入租户', file: 'src/a.ts', evidence: 'run(user, tenant);', reply: '' }] }) : healthy(call);
 const linearRound = (extra = {}) => atHead(H2, { files: [srcFile('run(user, tenant)'), testFile(), otherFile()], commits: linearTo(H2),
   compare: { [`${H1}...${H2}`]: sinceH1 }, contents: { 'src/a.ts': srcText }, comments: [...roundOne, ...replies], ...extra });
 const unsortedFindings = [
@@ -2407,7 +2407,7 @@ for (const useBundle of [false, true]) {
     incrementalA.includes('status=valid') && incrementalA.includes('## AI PR Review · Lane A · Muse Spark 1.3 Contributor · 增量')
     && incrementalA.includes(`增量审核：本轮提供自提交 \`${H1.slice(0, 7)}\` 以来 PR 自身改动的 1 个文件；其余 2 个文件此后没有改动，其中 1 个本路此前审过，1 个本路此前没有审过。`)
     && !incrementalA.includes('另补充了')
-    && incrementalA.includes('`A1` P1 · 运行时缺少租户：模型复核认为已修复。已传入租户')
+    && incrementalA.includes('`A1` P1 · 运行时缺少租户：模型复核认为已修复，修复处的代码引文已校验。已传入租户')
     && readState(incrementalA, 'A')?.head === H2 && readState(incrementalA, 'A')?.mode === 'incremental'
     && readState(incrementalA, 'A')?.findings.length === 0 && readState(incrementalA, 'A')?.next === 2
     && r.statusUpdates.at(-1).includes('有效发布：3/3') && r.statusUpdates.at(-1).includes(`已生成，证据格式已校验（增量审核，自 ${H1.slice(0, 7)}）`));
@@ -2594,7 +2594,7 @@ check('a lane whose record could not keep every open finding reviews the changed
 // so the next incremental round still knows them. A record the lane cannot trust carries nothing.
 const answerA = (call) => call.lane === 'A' && isIncremental(call)
   ? report({ summary: '复核完成', reviewed_files: ['src/a.ts'], findings: [], limitations: [],
-    previous_findings: [{ id: 'A1', status: 'answered', reason: '作者说明调用方已传入租户' }] }) : healthy(call);
+    previous_findings: [{ id: 'A1', status: 'answered', reason: '作者说明调用方已传入租户', file: '', evidence: '', reply: 'R1' }] }) : healthy(call);
 r = await scenario(answerA, {}, linearRound());
 const answeredA = laneComment(r, 'A');
 const manualRound = (laneA) => ({ files: [srcFile('run(user, tenant)'), testFile(), otherFile()], commits: linearTo(H2),
