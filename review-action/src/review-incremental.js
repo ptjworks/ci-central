@@ -102,15 +102,16 @@ function previousCoverage(state, identity) {
   if (!state?.cov) return null;
   const recorded = recordedFileEntries(state.files);
   const [s, r, c] = coverageKeys.map((key) => Buffer.from(state.cov[key], 'base64url'));
-  const supplied = new Set(), reviewed = new Set(), carried = new Set();
+  const supplied = new Set(), reviewed = new Set(), carried = new Set(), unchanged = new Set();
   for (const [name, hash] of identity.perFile) {
     const entry = recorded.get(pathHash(name));
     if (entry?.hash !== hash) continue;
+    unchanged.add(name);
     if (hasBit(s, entry.index)) supplied.add(name);
     if (hasBit(r, entry.index)) reviewed.add(name);
     if (hasBit(c, entry.index)) carried.add(name);
   }
-  return { supplied, reviewed, carried };
+  return { supplied, reviewed, carried, unchanged };
 }
 
 function reviewCoverage(identity, pack, reviewedFiles, previous = null) {

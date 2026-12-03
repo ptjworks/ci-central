@@ -2,13 +2,34 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const { packDiff, packIncremental, excerpt, collectIssues, enrichWorkflows } = require('../review-action/src/review-context.js');
+const { packDiff, packIncremental, packIncrementalExtras, excerpt, collectIssues, enrichWorkflows } = require('../review-action/src/review-context.js');
 const { buildSystemPrompt, reviewJsonSchema, parseReview, renderReview, renderPartialReview } = require('../review-action/src/review-report.js');
 const { nextFindings } = require('../review-action/src/review-incremental.js');
 
 const file = { filename: 'src/auth.js', status: 'modified', additions: 2, deletions: 1,
   patch: '@@ -10,2 +10,3 @@\n- return true;\n+ if (!user) throw new Error();\n+ return user.tenant === tenant;\n }\n@@ -40 +41 @@\n- persist();\n+ persist(user);' };
 const context = packDiff([file], 20000);
+
+test('incremental extras follow the core by risk and stop at either material limit', () => {
+  const core = packIncremental([{ ...file, full_text: 'current text' }], 20000);
+  const source = { ...file, filename: 'src/extra.js', after_image: 'do not send this', full_text: 'or this' };
+  const workflow = { ...file, filename: '.github/workflows/extra.yml' };
+  const packed = packIncrementalExtras(core, [source, workflow], 20000, 20000);
+  assert.ok(packed.text.startsWith(core.text + '\n\n---\n\nFile: .github/workflows/extra.yml'));
+  assert.deepEqual([...packed.extraFiles], [workflow.filename, source.filename]);
+  assert.match(packed.text, /\(its complete PR change only; unchanged since the reviewed commit and supplied because this lane has not reviewed it before\)/);
+  assert.doesNotMatch(packed.text, /do not send this|or this/);
+  assert.ok(packed.manifest.slice(1).every(({ mode, supplied_hunks }) => mode === 'patch' && supplied_hunks === 2));
+  const atLimit = packIncrementalExtras(core, [workflow], 20000, 20000).packedChars;
+  for (const [budget, fullSize] of [[atLimit, 20000], [20000, atLimit]]) {
+    const capped = packIncrementalExtras(core, [source, workflow], budget, fullSize);
+    assert.deepEqual([...capped.extraFiles], [workflow.filename]);
+    assert.equal(capped.packedChars, atLimit);
+    assert.equal(capped.omittedHunks, 0);
+  }
+  assert.equal(packIncrementalExtras(core, [workflow], core.packedChars, 20000), core);
+  assert.equal(packIncrementalExtras(core, [workflow], 20000, core.packedChars), core);
+});
 const report = { summary: '存在一处授权缺陷。', reviewed_files: ['src/auth.js'], findings: [{
   priority: 'P1', file: 'src/auth.js', side: 'new', line: 11, title: '授权路径缺少检查', confidence: 'high',
   trigger: '访客读取其他租户的数据', impact: '跨租户访问', evidence: 'return user.tenant === tenant;', suggestion: '补充授权检查',

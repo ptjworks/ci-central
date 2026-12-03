@@ -2,7 +2,7 @@
 
 const { validateConfig, keySlotFor } = require('./index.js');
 const { readCredentials } = require('./review-credentials.js');
-const { packDiff, packIncremental, collectIssues, excerpt, enrichWorkflows } = require('./review-context.js');
+const { packDiff, packIncremental, packIncrementalExtras, riskOrder, collectIssues, excerpt, enrichWorkflows } = require('./review-context.js');
 const { PROMPT_VERSION, buildSystemPrompt, reviewJsonSchema, parseReview, renderReview, renderPartialReview } = require('./review-report.js');
 const { createStatusPublisher } = require('./review-status.js');
 const { diffIdentity, changedSince, sinceReviewScope, encodeState, readState, collectReplies, trustedState, planLane,
@@ -451,7 +451,9 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     ...(incremental.since.dropped ? [`Files the previous round reviewed that this PR no longer changes: ${incremental.since.dropped}.`] : []),
     '',
     'What was supplied for each file changed since that commit (nothing else of these files was supplied):',
-    ...pack.coverage.map((file) => `- ${file.file}: ${file.mode === 'patch+head_text'
+    ...pack.coverage.map((file) => pack.extraFiles?.has(file.file)
+      ? `- ${file.file}: its complete PR change only; unchanged since commit ${incremental.state.head.slice(0, 7)} and not reviewed by this lane before`
+      : `- ${file.file}: ${file.mode === 'patch+head_text'
       ? 'its complete PR change and its complete current text'
       : file.status === 'removed' ? 'deleted; only the removed lines are shown' : 'no text to show (binary, rename only or unavailable)'}`),
     '',
@@ -459,9 +461,10 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     JSON.stringify({ prompt_version: PROMPT_VERSION, head: reviewHeadSha, reviewed_head: incremental.state.head, files: pack.manifest,
       issues: issues.manifest, omitted_issue_references: issues.omitted_references, description: fullDescription.coverage }),
     '',
-    incremental.since.kind === 'pr'
+    (incremental.since.kind === 'pr'
       ? 'Changed files (the commits since the reviewed one could not be compared on their own, for example after a merge or a rebase, so each file whose PR change differs is given as its complete PR change), each followed by its complete current text:'
-      : 'Files the PR\'s own commits changed since the reviewed commit, each as its complete PR change (as a full review shows it, with the lines changed since that commit named in its header), followed by the file\'s complete current text:',
+      : 'Files the PR\'s own commits changed since the reviewed commit, each as its complete PR change (as a full review shows it, with the lines changed since that commit named in its header), followed by the file\'s complete current text:')
+      + ' Files supplied only because this lane has not reviewed them before come last, with their PR change only.',
     pack.text || '[No diff available]',
     '',
     `End of supplied material. Reply with only the single JSON object defined by ${PROMPT_VERSION} in the system message, including previous_findings; a Markdown review cannot be accepted.`,
@@ -472,7 +475,8 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     if (!incremental) return fullContextFor(model);
     const budget = budgetOf(model);
     if (!incremental.packs.has(budget)) {
-      const pack = packIncremental(incremental.since.changes, budget);
+      const core = packIncremental(incremental.since.changes, budget);
+      const pack = incremental.extras.length ? packIncrementalExtras(core, incremental.extras, budget, fullPackFor(model).packedChars) : core;
       incremental.packs.set(budget, { pack, user: buildIncrementalUser(incremental, pack) });
     }
     return incremental.packs.get(budget);
@@ -529,7 +533,11 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
           reviewed: since.unchanged.filter((file) => coverage.reviewed.has(file)),
           unreviewed: since.unchanged.filter((file) => !coverage.reviewed.has(file)),
         } : null;
-        incrementalContexts.set(lane.id, { state, since, replies, previousJson, repliesJson, coverage, unchangedReview, packs: new Map() });
+        const unchanged = new Set(since.unchanged);
+        const extras = coverage ? files.filter(({ filename, patch }) => unchanged.has(filename) && coverage.unchanged.has(filename)
+          && !coverage.supplied.has(filename) && typeof patch === 'string' && patch.trim() && riskOrder(filename) <= 2
+          && !/(^|\/)(docs?|documentation)\/|\.(md|txt)$/i.test(filename)) : [];
+        incrementalContexts.set(lane.id, { state, since, replies, previousJson, repliesJson, coverage, unchangedReview, extras, packs: new Map() });
         initialStatus.set(lane.id, { state: 'incremental', detail: `自 ${state.head.slice(0, 7)}` });
       } else {
         plans.set(lane.id, { mode: 'full', reason: decision.reason });

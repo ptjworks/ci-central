@@ -2542,6 +2542,28 @@ const legacyCoverageRound = [withRecord(roundOne[0].body, 'A', (record) => { del
 r = await scenario(healthy, {}, linearRound({ comments: legacyCoverageRound }));
 check('incremental prompt says coverage is unknown for records written without it', !r.error
   && userText(r.captured.find(({ lane }) => lane === 'A')?.body).includes(`Files this PR changes that have not changed since commit ${reviewedSha7} (not supplied again; this lane's earlier rounds did not record which of them they reviewed):\n`));
+const extraSrc = { ...testFile(), filename: 'src/extra.ts' };
+const untouchedFiles = [otherFile(), extraSrc, testFile(), ...['docs/schema.md', 'generated/index.js'].map((filename) => ({ ...testFile(), filename }))];
+r = await scenario(roundOneRoute, {}, atHead(H1, { files: [srcFile(), ...untouchedFiles], commits: [one(H1, [root])] }));
+const extraRoundOne = ['A', 'B', 'C'].map((lane) => ({ body: laneComment(r, lane) }));
+extraRoundOne[0] = withRecord(extraRoundOne[0].body, 'A', (record) => { record.cov.s = 'FA'; record.cov.r = 'BA'; });
+const extrasRound = (extra = {}) => linearRound({ files: [srcFile('run(user, tenant)'), ...untouchedFiles], comments: extraRoundOne, ...extra });
+r = await scenario((call) => call.lane === 'A' && isIncremental(call)
+  ? report({ summary: '补充检查', reviewed_files: ['src/a.ts', extraSrc.filename], findings: [], limitations: [], previous_findings: [] })
+  : healthy(call), {}, extrasRound());
+const extrasUser = userText(r.captured.find(({ lane }) => lane === 'A')?.body);
+check('eligible extras are patch-only, appear after core and count as supplied and reviewed', !r.error
+  && extrasUser.indexOf('File: src/extra.ts') > extrasUser.indexOf('File: src/a.ts')
+  && extrasUser.includes(`- src/extra.ts: its complete PR change only; unchanged since commit ${reviewedSha7} and not reviewed by this lane before`)
+  && extrasUser.includes('followed by the file\'s complete current text: Files supplied only because this lane has not reviewed them before come last, with their PR change only.')
+  && extrasUser.includes('"file":"src/extra.ts","status":"modified","supplied_hunks":1')
+  && !['src/other.ts', 'tests/a.test.ts', 'docs/schema.md', 'generated/index.js'].some((file) => extrasUser.includes(`File: ${file}\n`))
+  && !r.apiCalls.includes(`content src/extra.ts@${H2}`)
+  && readState(laneComment(r, 'A'), 'A')?.cov.s === 'HA' && readState(laneComment(r, 'A'), 'A')?.cov.r === 'DA');
+r = await scenario(healthy, {}, extrasRound({ compare: {}, comments: [withRecord(extraRoundOne[0].body, 'A', (record) => { delete record.cov; }), ...extraRoundOne.slice(1)] }));
+check('unknown coverage skips extras and the per-file incremental header still includes the fixed sentence', !r.error
+  && userText(r.captured.find(({ lane }) => lane === 'A')?.body).includes('each followed by its complete current text: Files supplied only because this lane has not reviewed them before come last, with their PR change only.')
+  && !userText(r.captured.find(({ lane }) => lane === 'A')?.body).includes('File: src/extra.ts'));
 r = await scenario(healthy, {}, mergedRound([withRecord(roundOne[0].body, 'A', (record) => { record.files = null; }), roundOne[1], roundOne[2]]));
 check('a lane whose record lost its per-file hashes uses those of another lane for the same head', !r.error && r.captured.every(isIncremental));
 r = await scenario(healthy, {}, mergedRound(roundOne.map(({ body }, i) => withRecord(body, 'ABC'[i], (record) => { record.files = null; }))));
