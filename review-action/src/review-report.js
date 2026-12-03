@@ -513,7 +513,7 @@ function renderWithheld(findings) {
 // The previous round's findings as this round re-checked them. Still-present and unconfirmed ones
 // are shown in full, since the comment that first showed them has been replaced.
 function renderRecheck(previous, verdicts, since) {
-  if (!previous.length) return [];
+  if (!previous.length) return { lines: [], openCount: 0 };
   const verdictOf = new Map((verdicts || []).map((verdict) => [verdict.id, verdict]));
   const short = (finding) => `${idTag(finding.id)} ${finding.priority} · ${safeText(finding.title)}`;
   const lines = ['', `### 上一轮发现复核（上次有效审核：提交 ${shaTag(since)}）`];
@@ -539,26 +539,31 @@ function renderRecheck(previous, verdicts, since) {
       `上一轮于提交 ${shaTag(finding.head)} 报告，行号以该提交为准。`, ...findingBody(finding),
       ...(verdict?.reason ? [`本轮复核：${safeText(verdict.reason)}`] : []));
   }
-  return lines;
+  return { lines, openCount: open.length };
 }
 
 function renderReview(report, context, { complete = true } = {}) {
   const incremental = context.incremental;
-  const stillOpen = (report.previous || []).some((verdict) => ['still_present', 'unclear'].includes(verdict.status)
-    && incremental?.previous.some((finding) => finding.id === verdict.id && (finding.status === 'open' || verdict.status === 'still_present')));
-  const hasRisks = report.findings.some(finding => finding.confidence !== 'high') || report.unverified_count > 0 || stillOpen;
+  const recheck = incremental ? renderRecheck(incremental.previous, report.previous, incremental.since) : { lines: [], openCount: 0 };
+  const openCount = recheck.openCount + (report.carriedOpen?.length ?? 0);
+  const hasRisks = report.findings.some(finding => finding.confidence !== 'high') || report.unverified_count > 0 || openCount > 0;
+  const reviewed = new Set(report.reviewed_files);
+  const textFiles = context.textPatchFiles ?? context.coverage.filter((file) => file.patch_available).map((file) => file.file);
+  const allReviewed = [...textFiles].every((file) => reviewed.has(file));
   const lines = [...(hasRisks ? ['本报告包含待核实风险；置信度是模型自报信息，不代表结论成立。',
-    `模型原结论（待确认）：${safeText(report.summary)}`] : [safeText(report.summary)]), '',
+    `模型原结论（待确认）：${safeText(report.summary)}`] : [`模型摘要：${safeText(report.summary)}`]), '',
     complete ? '> 模型输出完整，证据位置与代码引用已校验；这不代表结论已被人工确认，也不代表 PR 已获批准。'
       : '> 输出未完整结束，仅对可解析片段作引用定位校验；不计入 quorum，可能仍有遗漏。', '',
-    report.findings.length ? '### 有证据支持的发现' : '### 未发现有证据支持的实质缺陷',
+    ...(report.findings.length ? ['### 有证据支持的发现']
+      : openCount ? ['### 本轮没有新的有证据支持的发现', '', `仍有 ${openCount} 条此前的发现没有关闭，见下方。`]
+        : [allReviewed ? '### 未发现有证据支持的实质缺陷' : '### 已审文件中未发现有证据支持的实质缺陷']),
     ...(!report.findings.length && report.unverified_count
       ? ['', `另有 ${report.unverified_count} 条结论的代码引文未通过校验，未计入发现，列在下方“待核实”一节。`] : [])];
   for (const finding of report.findings.toSorted(compareFindingPriority)) {
     lines.push('', `#### ${finding.priority} · ${finding.id ? `${finding.id} · ` : ''}${finding.confidence === 'high' ? '' : '待核实 · '}${safeText(finding.title)}`,
       ...findingBody(finding));
   }
-  if (incremental) lines.push(...renderRecheck(incremental.previous, report.previous, incremental.since));
+  lines.push(...recheck.lines);
   if (report.carriedOpen?.length) {
     lines.push('', '### 此前未关闭、本轮没有再次报告的发现',
       '本轮是完整审核，模型没有看到此前的发现。以下发现此前没有关闭，本轮没有再次报告，不代表已经修复；下一轮增量审核会复核它们。',
@@ -576,7 +581,7 @@ function renderReview(report, context, { complete = true } = {}) {
     if (context.extraFiles?.size) lines.push(`另补充了 ${context.extraFiles.size} 个本路此前没拿到的文件的 PR 改动：${formatFileList([...context.extraFiles])}。`);
   }
   lines.push(`模型报告审查 ${report.reviewed_files.length} 个文件；提供 ${context.kept}/${context.coverage.length} 个文件的文本材料；省略 ${context.omittedHunks} 个完整 hunk。`);
-  const notReviewed = context.coverage.filter((file) => !report.reviewed_files.includes(file.file));
+  const notReviewed = context.coverage.filter((file) => !reviewed.has(file.file));
   if (notReviewed.length) lines.push(`未宣称审查：${notReviewed.slice(0, 20).map((file) => code(file.file)).join('、')}${notReviewed.length > 20 ? ' 等' : ''}。`);
   const partial = context.coverage.filter(file => file.supplied_hunks && file.supplied_hunks < file.total_hunks);
   if (partial.length) lines.push(`部分提供：${partial.slice(0, 20).map(file => `${code(file.file)}（${file.supplied_hunks}/${file.total_hunks} hunks）`).join('、')}。`);

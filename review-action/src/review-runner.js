@@ -901,7 +901,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
   // next round will re-check them by, and an incremental report also answers for the previous ones.
   function validateAndRender(lane, text, model, complete, finishReason) {
     const supplied = contextFor(model, lane.id).pack;
-    if (!complete) return { text: renderPartialReview(text, { ...supplied, issues: issues.manifest, finishReason }) };
+    if (!complete) return { text: renderPartialReview(text, { ...supplied, textPatchFiles, issues: issues.manifest, finishReason }) };
     const incremental = incrementalContexts.get(lane.id);
     const report = parseReview(text, supplied, incremental ? { previous: incremental.state.findings, replyIds: incremental.replyIds, removedFiles } : {});
     const state = laneRecords.get(lane.id)?.state;
@@ -914,7 +914,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     const record = nextFindings({ previous, statuses: report.previous ?? [], fresh: report.findings,
       laneId: lane.id, next: state?.next ?? 1, head: reviewHeadSha });
     record.coverage = reviewCoverage(identity, supplied, report.reviewed_files, incremental?.coverage);
-    return { record, text: renderReview(report, { ...supplied, issues: issues.manifest, ...(incremental ? { incremental: {
+    return { record, text: renderReview(report, { ...supplied, textPatchFiles, issues: issues.manifest, ...(incremental ? { incremental: {
       since: incremental.state.head, previous: incremental.state.findings, changedFiles: incremental.since.changes.length,
       unchangedFiles: incremental.since.unchanged.length, reviewedBefore: incremental.unchangedReview?.reviewed.length } } : {}) }) };
   }

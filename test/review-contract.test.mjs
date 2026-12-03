@@ -573,6 +573,29 @@ test('full reconciliation reuses an id once, in priority order, and carries unma
   }
 });
 
+test('the lane headline distinguishes findings, prior open items and incomplete text-patch coverage', () => {
+  const clean = parseReview(JSON.stringify({ ...report, summary: '未发现缺陷', findings: [] }), context);
+  const render = (parsed = clean, overrides = {}) => renderReview(parsed, { ...context, ...overrides });
+  const rendered = render();
+  assert.ok(rendered.startsWith('模型摘要：未发现缺陷\n'));
+  assert.ok(rendered.includes('### 未发现有证据支持的实质缺陷'));
+  const partial = render(clean, { textPatchFiles: new Set([file.filename, 'omitted.js']) });
+  assert.ok(partial.includes('### 已审文件中未发现有证据支持的实质缺陷'));
+  const withFinding = render(parseReview(JSON.stringify(report), context));
+  assert.ok(withFinding.includes('### 有证据支持的发现'));
+  const incremental = { previous, since: previousHead, changedFiles: 1, unchangedFiles: 1 };
+  const open = render({ ...clean, previous: [
+    { id: 'A1', status: 'fix_unverified', reason: '说明' },
+    { id: 'A2', status: 'answer_unverified', reason: '说明' },
+    { id: 'A3', status: 'unclear', reason: '' },
+  ] }, { incremental });
+  assert.ok(open.includes('模型原结论（待确认）：未发现缺陷'));
+  assert.ok(open.includes('### 本轮没有新的有证据支持的发现\n\n仍有 2 条此前的发现没有关闭，见下方。'));
+  const carried = render({ ...clean, carriedOpen: [previous[0]] });
+  assert.ok(carried.includes('### 本轮没有新的有证据支持的发现\n\n仍有 1 条此前的发现没有关闭，见下方。'));
+  assert.ok(carried.includes('模型原结论（待确认）：未发现缺陷'));
+});
+
 test('an incremental prompt asks for verdicts on previous findings and keeps every core duty', () => {
   const system = buildSystemPrompt('Repository-specific boundaries.', 'A', { incremental: true });
   assert.ok(system.includes('Every lane must check correctness, security and regressions'));

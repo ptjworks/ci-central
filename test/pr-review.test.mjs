@@ -2408,6 +2408,7 @@ for (const useBundle of [false, true]) {
     && incrementalA.includes(`增量审核：本轮提供自提交 \`${H1.slice(0, 7)}\` 以来 PR 自身改动的 1 个文件；其余 2 个文件此后没有改动，其中 1 个本路此前审过，1 个本路此前没有审过。`)
     && incrementalA.includes(`> ♻️ 增量审核：只审查自上次有效审核（提交 \`${H1.slice(0, 7)}\`）以来 PR 自身的改动，共 1 个文件，每个文件附完整的 PR 改动和完整当前文本（不含从其他分支合入的改动，并标出此后改动的行），并复核上一轮的 1 条发现与 1 条作者或维护者回复。需要完整审核时评论 \`/review\`。`)
     && !incrementalA.includes('另补充了')
+    && incrementalA.includes('### 已审文件中未发现有证据支持的实质缺陷')
     && incrementalA.includes('`A1` P1 · 运行时缺少租户：模型复核认为已修复，修复处的代码引文已校验。已传入租户')
     && readState(incrementalA, 'A')?.head === H2 && readState(incrementalA, 'A')?.mode === 'incremental'
     && readState(incrementalA, 'A')?.findings.length === 0 && readState(incrementalA, 'A')?.next === 2
@@ -2610,6 +2611,7 @@ check('a full review carries open items from another prompt version and base wit
   && !r.captured.some(isIncremental) && !userText(r.captured.find(({ lane }) => lane === 'A')?.body).includes('Previous findings of this lane')
   && readState(reconciledA, 'A')?.findings[0]?.id === 'A1' && readState(reconciledA, 'A')?.findings[0]?.status === 'open'
   && readState(reconciledA, 'A')?.findings[0]?.note === '完整审核没有再次报告'
+  && reconciledA.includes('### 本轮没有新的有证据支持的发现\n\n仍有 1 条此前的发现没有关闭，见下方。')
   && reconciledA.includes('- A1 P1 · 运行时缺少租户（`src/a.ts:3`，提交 `a1a1a1a` 报告）'));
 r = await scenario(healthy, {}, manualRound(withRecord(otherContract.body, 'A', (record) => { record.model = 'hy3'; })));
 check('full review does not carry open items from a model the lane no longer runs', !r.error
