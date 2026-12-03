@@ -128,6 +128,8 @@ const plain = (value, field, limit = 2000) => {
   return value.trim();
 };
 const normalize = (text) => text.replace(/\s+/g, ' ').trim();
+const MIN_FRAGMENT_LENGTH = 12;
+const evidenceFragments = (text) => text.split(/\.{3}|…/).map(normalize);
 function quoteLocations(lines, firstLine, quote) {
   const normalized = [];
   let offset = 0;
@@ -204,8 +206,8 @@ function locateEvidence(file, reportedLine, reportedSide, evidence, markedSide) 
 }
 
 function locateFragments(file, sides, evidence) {
-  const fragments = evidence.split(/\.{3}|…/).map(normalize);
-  if (fragments.length < 2 || fragments.some(fragment => fragment.length < 12)) return null;
+  const fragments = evidenceFragments(evidence);
+  if (fragments.length < 2 || fragments.some(fragment => fragment.length < MIN_FRAGMENT_LENGTH)) return null;
   const [first, ...rest] = fragments;
   for (const side of sides) {
     const locations = locationsIn(file.hunks, side, first);
@@ -260,8 +262,11 @@ function fixedRule(verdict, previous, supplied, removedFiles) {
   if (evidence !== '' || previous.side !== 'new') return null;
   const previousFile = supplied.get(previous.file);
   const complete = previousFile?.hunks.find((hunk) => hunk.full_text || previousFile.mode === 'head_source');
-  const original = normalize(previous.evidence ?? '');
-  return complete && original && !normalize(complete.new_code.join('\n')).includes(original) ? 'gone' : null;
+  if (!complete) return null;
+  const fragments = evidenceFragments(previous.evidence ?? '');
+  const minimumLength = fragments.length > 1 ? MIN_FRAGMENT_LENGTH : 1;
+  const currentText = normalize(complete.new_code.join('\n'));
+  return fragments.some((fragment) => fragment.length >= minimumLength && !currentText.includes(fragment)) ? 'gone' : null;
 }
 
 const priorities = ['P0', 'P1', 'P2'];

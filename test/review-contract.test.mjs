@@ -699,6 +699,26 @@ test('fixed verdicts require a current quote, confirmed disappearance or a remov
   }
 });
 
+test('an empty fix quote only closes fragment evidence when a substantive fragment is gone', () => {
+  const first = 'validate(x);';
+  const second = 'return user.tenant === tenant;';
+  const inspect = (evidence, lines) => {
+    const material = packIncremental([{ ...file, full_text: lines.join('\n') }], 20000);
+    const saved = [{ ...previous[0], evidence }];
+    const parsed = parseReview(JSON.stringify({ ...report, findings: [],
+      previous_findings: [{ id: 'A1', status: 'fixed', reason: '复核当前文本', evidence: '' }] }), material, { previous: saved });
+    return parsed.previous[0];
+  };
+  for (const separator of ['...', '…']) {
+    const quote = `${first}\n${separator}\nreturn  user.tenant === tenant;`;
+    assert.equal(inspect(quote, [first, 'other();', second]).status, 'fix_unverified');
+    assert.equal(inspect(quote, ['other();', second]).rule, 'gone');
+    assert.equal(inspect(`short ${separator} ${second}`, [second]).status, 'fix_unverified');
+    assert.equal(inspect(`short ${separator} ${second}`, [first]).rule, 'gone');
+    assert.equal(inspect(`short ${separator} tiny`, [first]).status, 'fix_unverified');
+  }
+});
+
 test('answered verdicts can only close on a reply id supplied this round', () => {
   for (const [reply, expected] of [['R1', 'answered'], ['R2', 'answer_unverified'], ['', 'answer_unverified'], [undefined, 'answer_unverified']]) {
     const prior = [previous[0]];
