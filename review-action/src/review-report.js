@@ -633,8 +633,7 @@ function reconcileFullReview(fresh, previous, fileStatuses) {
     const quote = normalize(finding.evidence);
     if (quote.length < 12) continue;
     for (const [earlier, evidence] of unmatched) {
-      if (earlier.file !== finding.file || earlier.side !== finding.side || evidence.length < 12
-        || !(evidence.includes(quote) || quote.includes(evidence))) continue;
+      if (earlier.file !== finding.file || earlier.side !== finding.side || evidence !== quote) continue;
       finding.id = earlier.id;
       finding.reusedHead = earlier.head;
       unmatched.delete(earlier);

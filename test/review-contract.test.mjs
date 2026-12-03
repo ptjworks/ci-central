@@ -586,7 +586,7 @@ test('full reconciliation reuses an id once, in priority order, and carries unma
     { ...base.findings[0], priority: 'P2', title: 'Second finding on this line' },
     { ...base.findings[0], priority: 'P0', title: 'First finding on this line' },
   ];
-  const prior = [{ ...previous[0], evidence: '  user.tenant ===\n tenant;' }, ...previous.slice(1)];
+  const prior = [{ ...previous[0], evidence: '  return  user.tenant ===\n tenant; ' }, ...previous.slice(1)];
   const fileStatuses = new Map([[file.filename, file.status]]);
   const reconciled = reconcileFullReview(fresh, prior, fileStatuses);
   const saved = nextFindings({ previous: reconciled.previous, fresh, head: 'a'.repeat(40), laneId: 'A', next: 4 });
@@ -599,9 +599,28 @@ test('full reconciliation reuses an id once, in priority order, and carries unma
   assert.match(rendered, /文件：[^\n]+\n此发现与提交 `bbbbbbb` 报告的 A1 相同，沿用原编号。/);
   assert.ok(rendered.includes('### 此前未关闭、本轮没有再次报告的发现\n本轮是完整审核，模型没有看到此前的发现。以下发现此前没有关闭，本轮没有再次报告，不代表已经修复；下一轮增量审核会复核它们。'));
   assert.ok(rendered.includes('- A2 P2 · 持久化缺少用户（`src/auth.js:41`，提交 `bbbbbbb` 报告）'));
-  const mismatches = [{ ...fresh[1], file: 'src/other.js' }, { ...fresh[1], side: 'old' }, { ...fresh[1], evidence: 'user.tenant' }];
+  const mismatches = [{ ...fresh[1], file: 'src/other.js' }, { ...fresh[1], side: 'old' }];
   for (const finding of mismatches) {
     assert.deepEqual(reconcileFullReview([finding], [prior[0]], fileStatuses).carriedOpen.map(({ id }) => id), ['A1']);
+  }
+});
+
+test('full reconciliation keeps prior findings when quotes only overlap by containment or are too short', () => {
+  const fullQuote = previous[0].evidence;
+  const containedQuote = 'user.tenant === tenant;';
+  const shortQuote = 'user.tenant';
+  const fileStatuses = new Map([[file.filename, file.status]]);
+  for (const [earlier, current] of [[fullQuote, containedQuote], [containedQuote, fullQuote], [shortQuote, shortQuote]]) {
+    const prior = { ...previous[0], evidence: earlier };
+    const fresh = [{ ...report.findings[0], evidence: current }];
+    const reconciled = reconcileFullReview(fresh, [prior], fileStatuses);
+    const saved = nextFindings({ previous: reconciled.previous, fresh, head: 'a'.repeat(40), laneId: 'A', next: 2 });
+    const carried = { ...prior, note: '完整审核没有再次报告' };
+    assert.deepEqual(reconciled.carriedOpen, [carried]);
+    assert.deepEqual(saved.findings[0], carried);
+    assert.equal(saved.findings[1].id, 'A2');
+    assert.equal(fresh[0].reusedHead, undefined);
+    assert.equal(saved.next, 3);
   }
 });
 
