@@ -217,7 +217,7 @@ test('ellipsis-separated fragments can cite different hunks of the same side and
     assert.equal(finding?.line, expectedLine);
     assert.equal(finding.reported_line, 12);
     assert.equal(finding.side, 'new');
-    assert.equal(finding.evidence, evidence);
+    assert.equal(finding.evidence, evidence.trim());
   }
 });
 test('ellipsis evidence is withheld for short, missing, cross-file, mixed-side or ambiguous fragments', () => {
@@ -276,7 +276,8 @@ test('withheld claims render with a separate escaped section and bounded details
   const parsed = parseReview(JSON.stringify({ ...report, findings }), context);
   const rendered = renderReview(parsed, context);
   const note = '以下结论的代码引文没能在所供材料中原样找到，未经核实，不计入有效发现，也不会在下一轮复核；请按文件和行号人工确认。';
-  assert.ok(rendered.includes(`### 未发现有证据支持的实质缺陷\n\n${note}`));
+  assert.ok(rendered.includes('### 未发现有证据支持的实质缺陷\n\n另有 4 条结论的代码引文未通过校验，未计入发现，列在下方“待核实”一节。'));
+  assert.equal(rendered.split(note).length, 2);
   assert.ok(rendered.includes(`### 待核实：引文未通过校验的结论\n\n${note}`));
   assert.ok(rendered.includes('- **P1 · &lt;img&gt; \\*\\*title\\*\\* @\u200breader**（`src/auth.js:11`，new 侧；引文在该文件已提供的改动里找不到）'));
   assert.ok(rendered.includes(`  触发：@\u200bauthor ${'t'.repeat(291)}…\n  影响：${'i'.repeat(299)}…`));

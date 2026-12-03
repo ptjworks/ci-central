@@ -994,7 +994,9 @@ check('full replies keep the newest that fit the 12,000-character budget with no
   && cappedReplyJson.length <= 12000 && isDeepStrictEqual(JSON.parse(cappedReplyJson).map(({ text }) =>
     [text.slice(0, 5), text.slice(-5), text.length <= 4000]), [['HEAD3', 'TAIL3', true], ['HEAD4', 'TAIL4', true]]));
 check('a successful empty reply collection supplies an empty JSON array', shortDescriptionPrompt.includes(`\n\n${fullReplyHeader}:\n[]\n`));
-for (const rejectPagination of ['comments', 'reviews', 'review-comments']) {
+r = await scenario(healthy, {}, { ...fullReplyOptions, rejectPagination: 'comments' });
+check('a failed comment listing still stops the run before any model request', Boolean(r.error) && r.captured.length === 0);
+for (const rejectPagination of ['reviews', 'review-comments']) {
   r = await scenario(healthy, {}, { ...fullReplyOptions, rejectPagination });
   const prompt = userText(r.captured.find(({ lane }) => lane === 'B')?.body);
   check(`full reviews disclose unavailable replies when ${rejectPagination} cannot be listed`, !r.error

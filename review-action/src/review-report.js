@@ -367,7 +367,7 @@ function parseReview(text, context, { previous } = {}) {
       const fragments = locateFragments(file, reportedSide, unwrapped);
       if (fragments) {
         match = fragments;
-        evidence = finding.evidence;
+        evidence = plain(unwrapped, 'evidence');
       }
     }
     const { locations, aligned, side } = match;
@@ -398,9 +398,9 @@ function parseReview(text, context, { previous } = {}) {
       const priority = findingPriority(finding?.priority);
       const title = typeof finding?.title === 'string' && finding.title.trim() ? finding.title.trim().slice(0, 180) : '（无标题）';
       unverified.push({ priority: priorities.includes(priority) ? priority : '未知优先级', title,
-        file: typeof finding?.file === 'string' ? finding.file : '',
-        line: typeof finding?.line === 'number' || typeof finding?.line === 'string' ? finding.line : '',
-        side: findingSide(finding?.side),
+        file: typeof finding?.file === 'string' ? finding.file.slice(0, 400) : '',
+        line: typeof finding?.line === 'number' || typeof finding?.line === 'string' ? String(finding.line).slice(0, 20) : '',
+        side: findingSide(finding?.side).slice(0, 20),
         trigger: typeof finding?.trigger === 'string' ? finding.trigger : '', impact: typeof finding?.impact === 'string' ? finding.impact : '',
         reason: error.message.slice('Review contract: '.length).replace(/\.$/, '') });
     }
@@ -509,7 +509,8 @@ function renderReview(report, context, { complete = true } = {}) {
     complete ? '> 模型输出完整，证据位置与代码引用已校验；这不代表结论已被人工确认，也不代表 PR 已获批准。'
       : '> 输出未完整结束，仅对可解析片段作引用定位校验；不计入 quorum，可能仍有遗漏。', '',
     report.findings.length ? '### 有证据支持的发现' : '### 未发现有证据支持的实质缺陷',
-    ...(!report.findings.length && report.unverified_count ? ['', withheldNote] : [])];
+    ...(!report.findings.length && report.unverified_count
+      ? ['', `另有 ${report.unverified_count} 条结论的代码引文未通过校验，未计入发现，列在下方“待核实”一节。`] : [])];
   for (const finding of report.findings.toSorted(compareFindingPriority)) {
     lines.push('', `#### ${finding.priority} · ${finding.id ? `${finding.id} · ` : ''}${finding.confidence === 'high' ? '' : '待核实 · '}${safeText(finding.title)}`,
       ...findingBody(finding));

@@ -960,7 +960,7 @@ var require_review_report = __commonJS({
           const fragments = locateFragments(file, reportedSide, unwrapped);
           if (fragments) {
             match = fragments;
-            evidence = finding.evidence;
+            evidence = plain(unwrapped, "evidence");
           }
         }
         const { locations, aligned, side } = match;
@@ -999,9 +999,9 @@ var require_review_report = __commonJS({
           unverified.push({
             priority: priorities.includes(priority) ? priority : "\u672A\u77E5\u4F18\u5148\u7EA7",
             title,
-            file: typeof finding?.file === "string" ? finding.file : "",
-            line: typeof finding?.line === "number" || typeof finding?.line === "string" ? finding.line : "",
-            side: findingSide(finding?.side),
+            file: typeof finding?.file === "string" ? finding.file.slice(0, 400) : "",
+            line: typeof finding?.line === "number" || typeof finding?.line === "string" ? String(finding.line).slice(0, 20) : "",
+            side: findingSide(finding?.side).slice(0, 20),
             trigger: typeof finding?.trigger === "string" ? finding.trigger : "",
             impact: typeof finding?.impact === "string" ? finding.impact : "",
             reason: error.message.slice("Review contract: ".length).replace(/\.$/, "")
@@ -1123,7 +1123,7 @@ ${delimiter}`;
         complete ? "> \u6A21\u578B\u8F93\u51FA\u5B8C\u6574\uFF0C\u8BC1\u636E\u4F4D\u7F6E\u4E0E\u4EE3\u7801\u5F15\u7528\u5DF2\u6821\u9A8C\uFF1B\u8FD9\u4E0D\u4EE3\u8868\u7ED3\u8BBA\u5DF2\u88AB\u4EBA\u5DE5\u786E\u8BA4\uFF0C\u4E5F\u4E0D\u4EE3\u8868 PR \u5DF2\u83B7\u6279\u51C6\u3002" : "> \u8F93\u51FA\u672A\u5B8C\u6574\u7ED3\u675F\uFF0C\u4EC5\u5BF9\u53EF\u89E3\u6790\u7247\u6BB5\u4F5C\u5F15\u7528\u5B9A\u4F4D\u6821\u9A8C\uFF1B\u4E0D\u8BA1\u5165 quorum\uFF0C\u53EF\u80FD\u4ECD\u6709\u9057\u6F0F\u3002",
         "",
         report.findings.length ? "### \u6709\u8BC1\u636E\u652F\u6301\u7684\u53D1\u73B0" : "### \u672A\u53D1\u73B0\u6709\u8BC1\u636E\u652F\u6301\u7684\u5B9E\u8D28\u7F3A\u9677",
-        ...!report.findings.length && report.unverified_count ? ["", withheldNote] : []
+        ...!report.findings.length && report.unverified_count ? ["", `\u53E6\u6709 ${report.unverified_count} \u6761\u7ED3\u8BBA\u7684\u4EE3\u7801\u5F15\u6587\u672A\u901A\u8FC7\u6821\u9A8C\uFF0C\u672A\u8BA1\u5165\u53D1\u73B0\uFF0C\u5217\u5728\u4E0B\u65B9\u201C\u5F85\u6838\u5B9E\u201D\u4E00\u8282\u3002`] : []
       ];
       for (const finding of report.findings.toSorted(compareFindingPriority)) {
         lines.push(
@@ -1653,13 +1653,12 @@ async function runReview({
     return;
   }
   const contextAt = new Date(Date.now() - 6e4).toISOString().replace(/\.\d{3}Z$/, "Z");
-  const issueComments = await github.paginate(github.rest.issues.listComments, {
+  const existingComments = await github.paginate(github.rest.issues.listComments, {
     owner,
     repo,
     issue_number: pullNumber,
     per_page: 100
-  }).catch(() => null);
-  const existingComments = issueComments ?? [];
+  });
   const evidencePattern = /<!-- ai-pr-review-evidence:v2 lane=([A-C]) head=([0-9a-f]{40}) workflow=([0-9a-f]{40}) status=(valid|diagnostic|partial) -->/i;
   const reusableLaneIds = /* @__PURE__ */ new Set();
   const laneRecords = /* @__PURE__ */ new Map();
@@ -2090,13 +2089,13 @@ ${reportingCalibration}` : text;
   }
   if ([...plans.values()].some((plan) => plan.mode === "full")) {
     const [reviews, reviewComments] = await loadReviewReplies();
-    if (!issueComments || !reviews || !reviewComments) {
+    if (!reviews || !reviewComments) {
       fullReplyLines = ["Replies from the PR author or maintainers: unavailable in this run; do not assume there are none.", ""];
     } else {
       const { items, omitted } = collectReplies({
         pull,
         since: pull.created_at,
-        comments: issueComments,
+        comments: existingComments,
         reviews,
         reviewComments,
         budget: 12e3,
