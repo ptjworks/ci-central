@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { createStatusPublisher, MARKER } = require('../review-action/src/review-status.js');
 const head = 'a'.repeat(40);
-function fixture({ stale = false, fail = false, comments = [] } = {}) {
+function fixture({ stale = false, fail = false, comments = [], files, initial } = {}) {
   const writes = [], logs = [], deleted = [];
   let comment;
   const github = { rest: {
@@ -18,7 +18,7 @@ function fixture({ stale = false, fail = false, comments = [] } = {}) {
   const publisher = createStatusPublisher({ github, owner: 'TshyGO', repo: 'sample', pullNumber: 1,
     head, workflow: 'c'.repeat(40), runUrl: 'https://github.com/TshyGO/sample/actions/runs/1', runId: 1,
     lanes: ['A', 'B', 'C'].map((id) => ({ id, model: { id: 'primary-' + id } })),
-    comments, quorum: 2, logger: { log: (text) => logs.push(text) } });
+    comments, files, initial, quorum: 2, logger: { log: (text) => logs.push(text) } });
   return { publisher, writes, logs, deleted };
 }
 test('one current-head summary distinguishes running, cross-provider and completed lanes', async () => {
@@ -41,6 +41,48 @@ test('status updates never write against an obsolete head', async () => {
   await publisher.publish();
   await publisher.update('A', 'complete', 'primary-A');
   assert.equal(writes.length, 0);
+});
+test('coverage unions valid lanes, counts carried files and excludes patchless changes', async () => {
+  const files = [{ name: 'a', patchAvailable: true, risk: 0 }, { name: 'b', patchAvailable: true, risk: 2 },
+    { name: 'binary', patchAvailable: false, risk: 2 }];
+  const { publisher, writes } = fixture({ files });
+  await publisher.publish();
+  assert.ok(!writes.at(-1).includes('覆盖：'));
+  assert.ok(writes.at(-1).includes('| Lane | 主模型 | 当前状态 | 实际服务模型 | 声明审过 |\n|---|---|---|---|---|'));
+  await publisher.update('A', 'complete', null, null, { reviewed: new Set(['a', 'binary']), carried: 1 });
+  await publisher.update('B', 'failed', null, null, { reviewed: new Set(['b']), carried: 0 });
+  assert.match(writes.at(-1), /\| A .* \| 1\/2（含此前轮次 1） \|/);
+  assert.match(writes.at(-1), /\| B .* \| — \|/);
+  assert.ok(writes.at(-1).includes('覆盖：有文本改动的 2 个文件中，1 个没有任何一路声明审过：`b`。'));
+  await publisher.update('B', 'unchanged', null, null, { reviewed: new Set(['b']), carried: 0 });
+  await publisher.update('C', 'reused');
+  assert.match(writes.at(-1), /\| B .* \| 1\/2 \|/);
+  assert.match(writes.at(-1), /\| C .* \| 未记录 \|/);
+  assert.ok(writes.at(-1).includes('覆盖：有文本改动的 2 个文件都至少有一路声明审过（Lane C 的覆盖没有记录，未计入）。\n声明审过是模型自报：文件提供给了模型，且模型说审过或有通过校验的发现落在其中；不代表逐行看过。'));
+  await publisher.skip();
+  assert.ok(!writes.at(-1).includes('覆盖：'));
+});
+
+test('coverage gaps are ordered by risk and name and list at most 15 paths', async () => {
+  const names = Array.from({ length: 16 }, (_, index) => `f${String(index).padStart(2, '0')}`);
+  const files = [...names.toReversed().map((name) => ({ name, patchAvailable: true, risk: 2 })),
+    { name: 'z', patchAvailable: true, risk: 0 }];
+  const initial = new Map([['A', { state: 'reused' }], ['C', { state: 'complete', coverage: { reviewed: new Set(), carried: 0 } }]]);
+  const { publisher, writes } = fixture({ files, initial });
+  await publisher.publish();
+  assert.ok(writes[0].includes(`覆盖：有文本改动的 17 个文件中，17 个没有任何一路声明审过：${['z', ...names.slice(0, 14)].map((name) => '\`' + name + '\`').join('、')} 等（Lane A 的覆盖没有记录，未计入）。`));
+});
+test('all valid lanes with unknown coverage produce one coverage line', async () => {
+  const files = [{ name: 'a', patchAvailable: true, risk: 0 }];
+  const initial = new Map([['A', { state: 'reused' }], ['B', { state: 'complete' }],
+    ['C', { state: 'failed', coverage: { reviewed: new Set(['a']), carried: 0 } }]]);
+  const { publisher, writes } = fixture({ files, initial });
+  await publisher.publish();
+  const lines = writes[0].split('\n');
+  assert.deepEqual(lines.filter((line) => line.startsWith('覆盖：') || line.startsWith('声明审过是模型自报')),
+    ['覆盖：本轮有效的各路都还没有覆盖记录，暂不统计。']);
+  assert.match(writes[0], /\| A .* \| 未记录 \|/);
+  assert.match(writes[0], /\| B .* \| 未记录 \|/);
 });
 test('duplicate summaries are reconciled without deleting human comments or quoted markers', async () => {
   const comments = [

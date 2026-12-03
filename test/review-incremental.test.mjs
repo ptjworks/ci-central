@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const incremental = require('../review-action/src/review-incremental.js');
 const { diffIdentity, encodeState, readState, changedSince, sinceReviewScope, collectReplies, planLane,
-  chooseIncremental, nextFindings, sinceLines } = incremental;
+  chooseIncremental, nextFindings, sinceLines, previousCoverage, reviewCoverage } = incremental;
 
 const head = 'a'.repeat(40);
 const older = 'b'.repeat(40);
@@ -95,11 +95,49 @@ test('a state with many long findings still fits a comment and stays readable', 
   assert.equal(typeof files, 'string');
   assert.equal(diffIdentity(Array.from({ length: 2000 }, (_, i) => patch(`src/f${i}.js`, '@@ -1 +1 @@\n-a\n+b'))).files, null,
     'a PR too large to record per-file hashes records none');
-  const line = encodeState(state({ findings: long, files }));
+  const empty = Buffer.alloc(63).toString('base64url');
+  const line = encodeState(state({ findings: long, files, cov: { s: empty, r: empty, c: empty } }));
   assert.ok(line.length <= 24000, String(line.length));
   const read = readState(body('A', line), 'A');
+  assert.equal(read.files, null);
+  assert.equal(read.cov, undefined);
   assert.ok(read && read.findings.length >= 10 && read.findings.every(({ status }) => status === 'open'),
     'open findings outlast remembered answers when space runs out');
+});
+
+test('coverage round-trips in filename order and malformed bitmaps leave a readable record', () => {
+  const identity = diffIdentity(Array.from({ length: 9 }, (_, i) => patch(`f${8 - i}`, authPatch)));
+  const cov = { s: 'BQE', r: 'AQE', c: 'AAE' };
+  const saved = state({ files: identity.files, cov });
+  assert.deepEqual(readState(body('A', encodeState(saved)), 'A'), saved);
+  const coverage = previousCoverage(saved, identity);
+  assert.deepEqual([...coverage.supplied], ['f0', 'f2', 'f8']);
+  assert.deepEqual([...coverage.reviewed], ['f0', 'f8']);
+  assert.deepEqual([...coverage.carried], ['f8']);
+  const legacy = state({ files: identity.files });
+  for (const invalid of [null, { ...cov, s: 'BQ' }, { ...cov, s: 'BQI' }, { ...cov, r: 'B0E' },
+    { ...cov, r: 'AwE' }, { ...cov, c: 'BAA' }, { ...cov, c: 'AAF' }, { s: cov.s, r: cov.r }]) {
+    assert.deepEqual(readState(body('A', encodeState({ ...saved, cov: invalid })), 'A'), legacy);
+  }
+  assert.equal(readState(body('A', encodeState({ ...saved, files: null })), 'A').cov, undefined);
+  assert.equal(previousCoverage(legacy, identity), null);
+});
+
+test('incremental coverage carries equal PR changes and re-review replaces the carried bit', () => {
+  const file = (name, patchText = authPatch) => patch(name, patchText);
+  const before = diffIdentity(['b', 'c', 'd', 'e', 'f'].map((name) => file(name)));
+  const supplied = (...names) => ({ coverage: names.map((name) => ({ file: name, patch_available: true, supplied_hunks: 1 })) });
+  const full = reviewCoverage(before, supplied('b', 'c', 'd', 'e', 'f'), ['b', 'c', 'd', 'f']);
+  assert.deepEqual(full.cov, { s: 'Hw', r: 'Fw', c: 'AA' });
+  const now = diffIdentity([file('a'), file('b'), file('c'), file('d', authPatch.replace('true', 'false')), file('e')]);
+  const fromPrevious = previousCoverage(state({ files: before.files, cov: full.cov }), now);
+  const incremental = reviewCoverage(now, supplied('a', 'c'), ['c'], fromPrevious);
+  assert.deepEqual(incremental.cov, { s: 'Fw', r: 'Bg', c: 'Ag' });
+  assert.deepEqual([...incremental.reviewed].sort(), ['b', 'c']);
+  assert.deepEqual([...incremental.carried], ['b']);
+  const fromLegacy = previousCoverage(state({ files: before.files }), now);
+  assert.equal(reviewCoverage(now, supplied('a', 'c'), ['c'], fromLegacy), null);
+  assert.equal(reviewCoverage({ ...now, files: null }, supplied('c'), ['c'], fromPrevious).cov, undefined);
 });
 
 test('only files whose PR-own change differs since the review are reported as changed', () => {
@@ -156,6 +194,19 @@ test('replies are the author’s and members’ words after the review, never bo
   assert.ok(JSON.stringify(many.items).length <= 1300);
   assert.equal(many.items.at(-1).text.slice(0, 1), '7', 'the newest replies are kept when the budget runs out');
   assert.ok(many.omitted > 0);
+});
+
+test('incremental reply ids are assigned oldest first after selecting the newest replies within budget', () => {
+  const pull = { user: { login: 'author' } };
+  const comments = [1, 2, 3].map((index) => ({ user: { login: 'author' },
+    created_at: `2026-10-19T08:0${index}:00Z`, body: `reply ${index}` }));
+  const input = { pull, since: '2026-10-19T07:00:00Z', comments };
+  const budget = 1 + JSON.stringify(collectReplies({ ...input, comments: comments.slice(1), includeIds: true }).items).length;
+  const incremental = collectReplies({ ...input, budget, includeIds: true });
+  assert.equal(incremental.omitted, 1);
+  assert.deepEqual(incremental.items.map(({ id, text }) => [id, text]), [['R1', 'reply 2'], ['R2', 'reply 3']]);
+  assert.ok(JSON.stringify(incremental.items).length <= budget);
+  assert.ok(collectReplies(input).items.every((reply) => !Object.hasOwn(reply, 'id')));
 });
 
 const lane = { id: 'A', model: { id: 'muse-spark-1.3-contributor' }, routes: [{ provider: 'opencode-go' }] };

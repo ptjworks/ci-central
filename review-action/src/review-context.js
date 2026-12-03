@@ -47,14 +47,15 @@ function hunks(file) {
   });
 }
 
-function packDiff(files, budget) {
+function packDiff(files, budget, { extra = false } = {}) {
   const blocks = [];
   const coverage = [];
   let used = 0;
   const ordered = [...files].sort((a, b) => riskOrder(a.filename) - riskOrder(b.filename));
   for (const file of ordered) {
-    const prefix = `File: ${file.filename}\nStatus: ${file.status}; +${file.additions} -${file.deletions}\n`;
-    const candidates = hunks(file);
+    const prefix = `File: ${file.filename}\nStatus: ${file.status}; +${file.additions} -${file.deletions}`
+      + (extra ? ' (its complete PR change only; unchanged since the reviewed commit and supplied because this lane has not reviewed it before)\n' : '\n');
+    const candidates = hunks(extra ? { patch: file.patch } : file);
     const selected = [];
     for (const hunk of candidates) {
       if (hunk.complete === false) continue;
@@ -66,7 +67,7 @@ function packDiff(files, budget) {
     if (selected.length) blocks.push(prefix + selected.map((hunk) => hunk.text).join('\n'));
     coverage.push({ file: file.filename, status: file.status, supplied_hunks: selected.length,
       total_hunks: candidates.length, patch_available: Boolean(file.patch),
-      mode: typeof file.after_image === 'string' ? 'head_source' : 'patch',
+      mode: !extra && typeof file.after_image === 'string' ? 'head_source' : 'patch',
       ranges: selected.flatMap((hunk) => hunk.ranges), old_ranges: selected.flatMap((hunk) => hunk.old_ranges),
       hunks: selected.map(({ text, ...evidence }) => evidence),
       code: selected.flatMap((hunk) => hunk.code) });
@@ -123,6 +124,19 @@ function packIncremental(files, budget) {
   return { text, kept: blocks.length, packedChars: text.length, omitted: coverage.filter((file) => !file.supplied_hunks).length,
     omittedHunks: coverage.reduce((sum, file) => sum + file.total_hunks - file.supplied_hunks, 0), coverage,
     manifest: coverage.map(({ code, ranges, old_ranges, hunks: _, ...metadata }) => metadata) };
+}
+
+function packIncrementalExtras(core, files, budget, fullMaterialChars) {
+  const remaining = Math.min(budget, fullMaterialChars) - core.packedChars - SEPARATOR.length;
+  if (!files.length || remaining <= 0 || core.omittedHunks || !core.kept) return core;
+  const extras = packDiff(files, remaining, { extra: true });
+  if (!extras.kept) return core;
+  const text = core.text + SEPARATOR + extras.text;
+  const supplied = extras.coverage.filter((file) => file.supplied_hunks);
+  return { ...core, text, kept: core.kept + extras.kept, packedChars: text.length,
+    omittedHunks: core.omittedHunks + supplied.reduce((sum, file) => sum + file.total_hunks - file.supplied_hunks, 0),
+    coverage: [...core.coverage, ...supplied], manifest: [...core.manifest, ...extras.manifest.filter((file) => file.supplied_hunks)],
+    extraFiles: new Set(supplied.map((file) => file.file)) };
 }
 
 async function enrichWorkflows({ github, owner, repo, head, files, logger }) {
@@ -190,4 +204,4 @@ async function collectIssues({ github, owner, repo, pull, commits, logger, budge
   return { text: blocks.join(''), manifest, omitted_references: Math.max(0, all.length - numbers.length) };
 }
 
-module.exports = { packDiff, packIncremental, collectIssues, excerpt, hunks, enrichWorkflows };
+module.exports = { packDiff, packIncremental, packIncrementalExtras, riskOrder, collectIssues, excerpt, hunks, enrichWorkflows };

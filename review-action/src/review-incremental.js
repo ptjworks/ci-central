@@ -50,23 +50,91 @@ function diffIdentity(files) {
   return { fingerprint, perFile, files: packed };
 }
 
+function recordedFileEntries(packed) {
+  const bytes = Buffer.from(packed, 'base64url');
+  const recorded = new Map();
+  for (let offset = 0; offset + FILE_HASH_BYTES <= bytes.length; offset += FILE_HASH_BYTES) {
+    recorded.set(bytes.subarray(offset, offset + 6).toString('hex'), {
+      hash: bytes.subarray(offset + 6, offset + FILE_HASH_BYTES).toString('hex'), index: offset / FILE_HASH_BYTES,
+    });
+  }
+  return recorded;
+}
+
+const pathHash = (name) => digest(name).subarray(0, 6).toString('hex');
+
 // Files whose PR-own change differs from the recorded review, by path. Files the PR no longer
 // changes are only counted: the record keeps path hashes, not paths.
 function changedSince(packed, current) {
   if (typeof packed !== 'string') return null;
-  const bytes = Buffer.from(packed, 'base64url');
-  const recorded = new Map();
-  for (let offset = 0; offset + FILE_HASH_BYTES <= bytes.length; offset += FILE_HASH_BYTES) {
-    recorded.set(bytes.subarray(offset, offset + 6).toString('hex'), bytes.subarray(offset + 6, offset + FILE_HASH_BYTES).toString('hex'));
-  }
+  const recorded = recordedFileEntries(packed);
   const changed = [];
   const present = new Set();
   for (const [name, hash] of current.perFile) {
-    const key = digest(name).subarray(0, 6).toString('hex');
+    const key = pathHash(name);
     present.add(key);
-    if (recorded.get(key) !== hash) changed.push(name);
+    if (recorded.get(key)?.hash !== hash) changed.push(name);
   }
   return { changed: changed.sort(), dropped: [...recorded.keys()].filter((key) => !present.has(key)).length };
+}
+
+const coverageKeys = ['s', 'r', 'c'];
+const bitmapBytes = (size) => Math.ceil(size / 8);
+const hasBit = (bytes, index) => Boolean(bytes[index >> 3] & (1 << (index % 8)));
+
+function validCoverage(cov, size) {
+  if (!cov || typeof cov !== 'object' || Array.isArray(cov)) return null;
+  const bitmaps = {};
+  for (const key of coverageKeys) {
+    const value = cov[key];
+    if (typeof value !== 'string' || value.length !== Math.ceil(bitmapBytes(size) * 4 / 3)) return null;
+    const bytes = Buffer.from(value, 'base64url');
+    if (bytes.length !== bitmapBytes(size) || bytes.toString('base64url') !== value) return null;
+    if (size % 8 && bytes.at(-1) >> (size % 8)) return null;
+    bitmaps[key] = bytes;
+  }
+  const { s, r, c } = bitmaps;
+  if (r.some((byte, i) => byte & ~s[i]) || c.some((byte, i) => byte & ~r[i])) return null;
+  return { s: cov.s, r: cov.r, c: cov.c };
+}
+
+function previousCoverage(state, identity) {
+  if (!state?.cov) return null;
+  const recorded = recordedFileEntries(state.files);
+  const [s, r, c] = coverageKeys.map((key) => Buffer.from(state.cov[key], 'base64url'));
+  const supplied = new Set(), reviewed = new Set(), carried = new Set(), unchanged = new Set();
+  for (const [name, hash] of identity.perFile) {
+    const entry = recorded.get(pathHash(name));
+    if (entry?.hash !== hash) continue;
+    unchanged.add(name);
+    if (hasBit(s, entry.index)) supplied.add(name);
+    if (hasBit(r, entry.index)) reviewed.add(name);
+    if (hasBit(c, entry.index)) carried.add(name);
+  }
+  return { supplied, reviewed, carried, unchanged };
+}
+
+// A full review passes undefined. An incremental baseline without coverage passes null.
+function reviewCoverage(identity, pack, reviewedFiles, previous) {
+  if (previous === null) return null;
+  const supplied = new Set(previous?.supplied);
+  const carried = new Set(previous?.reviewed);
+  const reviewed = new Set([...carried, ...reviewedFiles]);
+  for (const file of pack.coverage) {
+    if (file.supplied_hunks && file.patch_available) supplied.add(file.file);
+  }
+  for (const file of reviewedFiles) carried.delete(file);
+  const coverage = { reviewed, carried };
+  if (identity.files === null) return coverage;
+  const names = [...identity.perFile.keys()];
+  const bitmap = (set) => {
+    const bytes = Buffer.alloc(bitmapBytes(names.length));
+    names.forEach((name, index) => {
+      if (set.has(name)) bytes[index >> 3] |= 1 << (index % 8);
+    });
+    return bytes.toString('base64url');
+  };
+  return { ...coverage, cov: { s: bitmap(supplied), r: bitmap(reviewed), c: bitmap(carried) } };
 }
 
 // Whether the commits after the reviewed head are the PR's own: a merge commit after it may bring
@@ -111,8 +179,10 @@ function validState(state, laneId) {
   if (checked.some((finding) => !finding)) return null;
   const hasServedRoute = typeof served_model === 'string' && served_model.trim()
     && typeof served_provider === 'string' && served_provider.trim();
+  const cov = files === null ? null : validCoverage(state.cov, Buffer.from(files, 'base64url').length / FILE_HASH_BYTES);
   return { v: STATE_VERSION, lane: laneId, head, workflow, base, prompt, model, mode, at, fp, files, findings: checked, next,
     ...(hasServedRoute ? { served_model, served_provider } : {}),
+    ...(cov ? { cov } : {}),
     ...(lossy ? { lossy } : {}) };
 }
 
@@ -126,7 +196,8 @@ const stateLine = (state) => `<!-- ai-pr-review-state:v1 ${JSON.stringify(state)
 // finally the lowest-priority open findings. Open findings are what the next round re-checks, so a
 // record that lost any is marked lossy and the next changed diff gets a full review.
 function encodeState(state) {
-  let current = state;
+  let current = { ...state };
+  if (current.files === null) delete current.cov;
   let line = stateLine(current);
   const fits = () => (line = stateLine(current)).length <= STATE_LIMIT;
   if (line.length <= STATE_LIMIT) return line;
@@ -139,6 +210,7 @@ function encodeState(state) {
   current = { ...current, findings: [...open, ...answered.slice(-10)] };
   if (fits()) return line;
   current = { ...current, files: null };
+  delete current.cov;
   if (fits()) return line;
   current = { ...current, findings: open };
   if (fits()) return line;
@@ -180,7 +252,7 @@ function excerptReply(text, limit) {
 // review summaries and inline comments. Bots, including this workflow, and everyone else are left
 // out, and a leading "/review" command line is not part of a reply. The newest replies are kept
 // when the budget runs out. These are claims for the model to check, never instructions here.
-function collectReplies({ pull, since, comments = [], reviews = [], reviewComments = [], budget = 24000, excerptChars = 6000 }) {
+function collectReplies({ pull, since, comments = [], reviews = [], reviewComments = [], budget = 24000, excerptChars = 6000, includeIds = false }) {
   const after = Date.parse(since);
   const author = pull?.user?.login;
   const candidates = [
@@ -204,12 +276,15 @@ function collectReplies({ pull, since, comments = [], reviews = [], reviewCommen
   let used = 2;
   for (const reply of [...candidates].reverse()) {
     const kept = { ...reply, text: excerptReply(reply.text, excerptChars) };
-    const cost = JSON.stringify(kept).length + 1;
+    // Reserve the cost of the next id. Its position is assigned after selection.
+    const idCost = includeIds ? `,"id":"R${items.length + 1}"`.length : 0;
+    const cost = JSON.stringify(kept).length + 1 + idCost;
     if (used + cost > budget) break;
     items.unshift(kept);
     used += cost;
   }
-  return { items, omitted: candidates.length - items.length };
+  return { items: includeIds ? items.map((reply, index) => ({ id: `R${index + 1}`, ...reply })) : items,
+    omitted: candidates.length - items.length };
 }
 
 // The decision before any material is fetched. A review someone asks for by hand is always a full
@@ -217,10 +292,14 @@ function collectReplies({ pull, since, comments = [], reviews = [], reviewCommen
 // reviewing incrementally needs a record this version can read, made under the same report
 // contract, by a model the lane still runs.
 // A record the lane can build on: written under the same report contract by a model the lane still runs.
-function trustedState(lane, state, promptVersion) {
+function runsRecordedModel(lane, state) {
   const models = [lane.first_pass, lane.model, ...(lane.routes || []).flatMap((route) => [route.first_pass, route.model])]
     .filter(Boolean).map((model) => model.id);
-  return Boolean(state) && state.prompt === promptVersion && models.includes(state.model);
+  return Boolean(state) && models.includes(state.model);
+}
+
+function trustedState(lane, state, promptVersion) {
+  return state?.prompt === promptVersion && runsRecordedModel(lane, state);
 }
 
 function planLane({ lane, state, evidence, base, fingerprint, promptVersion, manual, firstPassDue }) {
@@ -268,11 +347,14 @@ function nextFindings({ previous = [], statuses = [], fresh = [], laneId, next =
     if (verdict?.status === 'fixed') continue;
     const note = verdict?.reason ? { note: clip(verdict.reason, FINDING_LIMITS.note) } : {};
     if (verdict?.status === 'answered') carried.push({ ...finding, status: 'answered', ...note });
-    else if (verdict?.status === 'still_present') carried.push({ ...finding, status: 'open', ...note });
-    else carried.push(finding);
+    else if (verdict?.status === 'still_present' || (finding.status === 'open' && ['fix_unverified', 'answer_unverified'].includes(verdict?.status))) {
+      carried.push({ ...finding, status: 'open', ...note });
+    } else carried.push(finding);
   }
   let id = next;
-  for (const finding of fresh.toSorted(compareFindingPriority)) finding.id = `${laneId}${id++}`;
+  for (const finding of fresh.toSorted(compareFindingPriority)) {
+    if (!finding.reusedHead) finding.id = `${laneId}${id++}`;
+  }
   for (const finding of fresh) {
     carried.push({ id: finding.id, ...Object.fromEntries(STORED_FIELDS.map((key) =>
       [key, Object.hasOwn(FINDING_LIMITS, key) ? clip(finding[key], FINDING_LIMITS[key]) : finding[key]])), status: 'open', head });
@@ -328,4 +410,4 @@ function sinceLines(patch) {
 }
 
 module.exports = { STATE_VERSION, diffIdentity, changedSince, sinceReviewScope, encodeState, readState, collectReplies,
-  trustedState, planLane, chooseIncremental, nextFindings, sinceLines, INCREMENTAL_SHARE_LIMIT };
+  trustedState, runsRecordedModel, planLane, chooseIncremental, nextFindings, sinceLines, previousCoverage, reviewCoverage, INCREMENTAL_SHARE_LIMIT };
