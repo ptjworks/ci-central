@@ -196,6 +196,19 @@ test('replies are the author’s and members’ words after the review, never bo
   assert.ok(many.omitted > 0);
 });
 
+test('incremental reply ids are assigned oldest first after selecting the newest replies within budget', () => {
+  const pull = { user: { login: 'author' } };
+  const comments = [1, 2, 3].map((index) => ({ user: { login: 'author' },
+    created_at: `2026-10-19T08:0${index}:00Z`, body: `reply ${index}` }));
+  const input = { pull, since: '2026-10-19T07:00:00Z', comments };
+  const budget = 1 + JSON.stringify(collectReplies({ ...input, comments: comments.slice(1), includeIds: true }).items).length;
+  const incremental = collectReplies({ ...input, budget, includeIds: true });
+  assert.equal(incremental.omitted, 1);
+  assert.deepEqual(incremental.items.map(({ id, text }) => [id, text]), [['R1', 'reply 2'], ['R2', 'reply 3']]);
+  assert.ok(JSON.stringify(incremental.items).length <= budget);
+  assert.ok(collectReplies(input).items.every((reply) => !Object.hasOwn(reply, 'id')));
+});
+
 const lane = { id: 'A', model: { id: 'muse-spark-1.3-contributor' }, routes: [{ provider: 'opencode-go' }] };
 const plan = (overrides = {}) => planLane({ lane, state: state(), evidence: { head: older, status: 'valid', workflow }, base: 'main',
   head, fingerprint: 'd'.repeat(64), promptVersion: 'review-contract-v1', manual: false, firstPassDue: false, ...overrides });

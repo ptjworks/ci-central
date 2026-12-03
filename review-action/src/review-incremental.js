@@ -250,7 +250,7 @@ function excerptReply(text, limit) {
 // review summaries and inline comments. Bots, including this workflow, and everyone else are left
 // out, and a leading "/review" command line is not part of a reply. The newest replies are kept
 // when the budget runs out. These are claims for the model to check, never instructions here.
-function collectReplies({ pull, since, comments = [], reviews = [], reviewComments = [], budget = 24000, excerptChars = 6000 }) {
+function collectReplies({ pull, since, comments = [], reviews = [], reviewComments = [], budget = 24000, excerptChars = 6000, includeIds = false }) {
   const after = Date.parse(since);
   const author = pull?.user?.login;
   const candidates = [
@@ -274,12 +274,15 @@ function collectReplies({ pull, since, comments = [], reviews = [], reviewCommen
   let used = 2;
   for (const reply of [...candidates].reverse()) {
     const kept = { ...reply, text: excerptReply(reply.text, excerptChars) };
-    const cost = JSON.stringify(kept).length + 1;
+    // Reserve the cost of the next id. Its position is assigned after selection.
+    const idCost = includeIds ? `,"id":"R${items.length + 1}"`.length : 0;
+    const cost = JSON.stringify(kept).length + 1 + idCost;
     if (used + cost > budget) break;
     items.unshift(kept);
     used += cost;
   }
-  return { items, omitted: candidates.length - items.length };
+  return { items: includeIds ? items.map((reply, index) => ({ id: `R${index + 1}`, ...reply })) : items,
+    omitted: candidates.length - items.length };
 }
 
 // The decision before any material is fetched. A review someone asks for by hand is always a full
