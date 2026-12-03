@@ -2299,6 +2299,22 @@ check('same-head reuse reports recorded coverage without calling models', !r.err
 r = await scenario(() => { throw new Error('model should not run'); }, {}, atHead(H1, { files: [srcFile('different()'), testFile(), otherFile()], comments: roundOne }));
 check('same-head reuse with a different PR fingerprint leaves coverage unknown', !r.error && r.captured.length === 0
   && r.statusUpdates.at(-1).includes('覆盖：本轮有效的各路都还没有覆盖记录，暂不统计。'));
+for (const useBundle of [false, true]) {
+  const unavailableFiles = { comments: roundOne, rejectPagination: 'files', useBundle };
+  r = await scenario(healthy, {}, atHead(H1, unavailableFiles));
+  const status = r.statusUpdates.at(-1) ?? '';
+  const lanesWithUnknownCoverage = status.split('\n').filter((line) => /^\| [ABC] \|.* \| 未记录 \|$/.test(line));
+  check(`source/bundle ${useBundle} same-head reuse still publishes all lanes with unknown coverage when listFiles fails`, !r.error
+    && r.captured.length === 0 && r.posted.length === 0 && status.includes('有效发布：3/3')
+    && lanesWithUnknownCoverage.length === 3 && !status.includes('\n覆盖：') && !status.includes('\n声明审过是模型自报：')
+    && r.logs.includes('PR file list unavailable; reusing same-head evidence without coverage.'));
+  r = await scenario(healthy, {}, atHead(H1, { ...unavailableFiles, comments: roundOne.slice(0, 2) }));
+  check(`source/bundle ${useBundle} a listFiles failure is fatal when only some lanes can reuse evidence`, r.error?.message === 'pagination failed'
+    && r.statusUpdates.length === 0 && r.captured.length === 0);
+  r = await scenario(healthy, {}, { ...unavailableFiles, ...manualAt(H1) });
+  check(`source/bundle ${useBundle} a listFiles failure is fatal on manual review`, r.error?.message === 'pagination failed'
+    && r.statusUpdates.length === 0 && r.captured.length === 0);
+}
 // Approved 2026-10-19: a trusted record from an older central version is reused when the PR's own
 // patch is identical, and the status table names that version next to the current one.
 const olderCentral = '0123abc'.padEnd(40, '0');

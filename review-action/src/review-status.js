@@ -21,7 +21,7 @@ const cell = (text) => String(text ?? '').replace(/[|`<>\r\n]/g, ' ');
 // and a lane reviewing incrementally or in full for a reason says so from the start.
 function createStatusPublisher({ github, owner, repo, pullNumber, head, workflow, runUrl, runId,
   lanes, files = [], initial = new Map(), comments, quorum, logger }) {
-  const textFiles = files.filter((file) => file.patchAvailable).sort((a, b) => a.risk - b.risk
+  const textFiles = (files ?? []).filter((file) => file.patchAvailable).sort((a, b) => a.risk - b.risk
     || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)).map((file) => file.name);
   const rows = new Map(lanes.map((lane) => {
     const first = initial.get(lane.id) ?? {};
@@ -35,13 +35,13 @@ function createStatusPublisher({ github, owner, repo, pullNumber, head, workflow
   let skipped = false;
   function coverageCell(row) {
     if (!VALID_STATES.has(row.state)) return '—';
-    if (!row.coverage) return '未记录';
+    if (files === null || !row.coverage) return '未记录';
     const { reviewed, carried } = row.coverage;
     const count = textFiles.filter((file) => reviewed.has(file)).length;
     return `${count}/${textFiles.length}${carried ? `（含此前轮次 ${carried}）` : ''}`;
   }
   function coverageParagraph(valid) {
-    if (!valid.length) return [];
+    if (files === null || !valid.length) return [];
     const unknown = valid.filter(([, row]) => !row.coverage).map(([id]) => id);
     if (unknown.length === valid.length) return ['', '覆盖：本轮有效的各路都还没有覆盖记录，暂不统计。', ''];
     const missing = textFiles.filter((file) => !valid.some(([, row]) => row.coverage?.reviewed.has(file)));

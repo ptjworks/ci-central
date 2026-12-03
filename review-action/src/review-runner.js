@@ -157,16 +157,21 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
   // A review someone asks for by hand ("/review") is always a full review of every lane on the
   // current version: no reuse, no skip and no incremental round (Peter, 2026-10-19).
   const isManualReview = context.eventName === 'issue_comment';
-  const files = await github.paginate(github.rest.pulls.listFiles, { owner, repo, pull_number: pullNumber, per_page: 100 });
-  const identity = diffIdentity(files);
-  const statusFiles = files.map(({ filename, patch }) => ({ name: filename,
-    patchAvailable: typeof patch === 'string' && Boolean(patch.trim()), risk: riskOrder(filename) }));
-  const textPatchFiles = new Set(statusFiles.filter((file) => file.patchAvailable).map((file) => file.name));
-  const fileStatuses = new Map(files.map(({ filename, status }) => [filename, status]));
-  const removedFiles = new Set(files.filter((file) => file.status === 'removed').map((file) => file.filename));
+  const allSameHeadReusable = !isManualReview && lanes.every((lane) => reusableLaneIds.has(lane.id));
+  let files = null;
+  try {
+    files = await github.paginate(github.rest.pulls.listFiles, { owner, repo, pull_number: pullNumber, per_page: 100 });
+  } catch (error) {
+    if (!allSameHeadReusable) throw error;
+    console.log('PR file list unavailable; reusing same-head evidence without coverage.');
+  }
+  const identity = files === null ? null : diffIdentity(files);
+  const statusFiles = files?.map(({ filename, patch }) => ({ name: filename,
+    patchAvailable: typeof patch === 'string' && Boolean(patch.trim()), risk: riskOrder(filename) })) ?? null;
+  const textPatchFiles = new Set(statusFiles?.filter((file) => file.patchAvailable).map((file) => file.name));
   const statusCoverage = (coverage) => coverage ? { reviewed: coverage.reviewed,
     carried: [...coverage.carried].filter((file) => textPatchFiles.has(file)).length } : null;
-  const recordedCoverage = (state) => state?.fp === identity.fingerprint ? statusCoverage(previousCoverage(state, identity)) : null;
+  const recordedCoverage = (state) => identity && state?.fp === identity.fingerprint ? statusCoverage(previousCoverage(state, identity)) : null;
   const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
   const initialStatus = new Map();
   const recordedServed = (state) => state?.served_model ? `${state.served_model} via ${state.served_provider}` : undefined;
@@ -196,7 +201,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     await statusPublisher.publish();
     console.log(message);
   }
-  if (!isManualReview && lanes.every((lane) => reusableLaneIds.has(lane.id))) {
+  if (allSameHeadReusable) {
     statusPublisher = publisherFor();
     await finishWithoutModels(`All configured Lanes already have valid review evidence for head ${reviewHeadSha} at workflow ${workflowSha}; skipping model requests.`);
     return;
@@ -205,6 +210,8 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     console.log('Manual /review bypasses same-HEAD evidence reuse and forces every configured Lane to run a full review.');
   }
 
+  const fileStatuses = new Map(files.map(({ filename, status }) => [filename, status]));
+  const removedFiles = new Set(files.filter((file) => file.status === 'removed').map((file) => file.filename));
   const prCommits = await github.paginate(github.rest.pulls.listCommits, { owner, repo, pull_number: pullNumber, per_page: 100 });
   const plans = new Map();
   for (const lane of lanes) {
