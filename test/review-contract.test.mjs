@@ -740,7 +740,7 @@ test('a quoted fix needs code beyond the previous finding evidence', () => {
   assert.deepEqual(guarded.saved, []);
 });
 
-test('an empty fix quote only closes fragment evidence when a substantive fragment is gone', () => {
+test('an empty fix quote only closes when at least 12 normalized characters of original evidence are gone', () => {
   const first = 'validate(x);';
   const second = 'return user.tenant === tenant;';
   const inspect = (evidence, lines) => {
@@ -750,6 +750,8 @@ test('an empty fix quote only closes fragment evidence when a substantive fragme
       previous_findings: [{ id: 'A1', status: 'fixed', reason: '复核当前文本', evidence: '' }] }), material, { previous: saved });
     return parsed.previous[0];
   };
+  assert.equal(inspect('   short();   ', [second]).status, 'fix_unverified');
+  assert.equal(inspect(first, [second]).rule, 'gone');
   for (const separator of ['...', '…']) {
     const quote = `${first}\n${separator}\nreturn  user.tenant === tenant;`;
     assert.equal(inspect(quote, [first, 'other();', second]).status, 'fix_unverified');

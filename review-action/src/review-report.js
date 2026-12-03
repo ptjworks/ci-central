@@ -267,9 +267,8 @@ function fixedRule(verdict, previous, supplied, removedFiles) {
   const previousFile = supplied.get(previous.file);
   const complete = previousFile?.hunks.find((hunk) => hunk.full_text || previousFile.mode === 'head_source');
   if (!complete) return null;
-  const minimumLength = fragments.length > 1 ? MIN_FRAGMENT_LENGTH : 1;
   const currentText = normalize(complete.new_code.join('\n'));
-  return fragments.some((fragment) => fragment.length >= minimumLength && !currentText.includes(fragment)) ? 'gone' : null;
+  return fragments.some((fragment) => fragment.length >= MIN_FRAGMENT_LENGTH && !currentText.includes(fragment)) ? 'gone' : null;
 }
 
 const priorities = ['P0', 'P1', 'P2'];
