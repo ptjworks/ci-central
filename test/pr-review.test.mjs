@@ -2290,9 +2290,15 @@ for (const useBundle of [false, true]) {
   r = await scenario(() => { throw new Error('model should not run'); }, {}, atHead(H2, { files: mergedMainFiles, commits: mergedTo(H2), comments: roundOne, useBundle }));
   check(`source/bundle ${useBundle} merging main without touching the PR's own lines skips every lane without a model call`, !r.error
     && r.captured.length === 0 && r.posted.length === 0
-    && r.statusUpdates.at(-1).includes(`| A | muse-spark-1.3-contributor | 复用此前提交的有效证据，未请求模型（提交 ${H1.slice(0, 7)} 的审核，中央版本 ${workflowSha.slice(0, 7)}；PR 自身改动未变，期间合并了其他分支，如 main） | muse-spark-1.3-contributor via opencode-go |`)
+    && r.statusUpdates.at(-1).includes(`| A | muse-spark-1.3-contributor | 复用此前提交的有效证据，未请求模型（提交 ${H1.slice(0, 7)} 的审核，中央版本 ${workflowSha.slice(0, 7)}；PR 自身改动未变，期间合并了其他分支，如 main） | muse-spark-1.3-contributor via opencode-go | 2/3 |`)
     && r.statusUpdates.at(-1).includes('有效发布：3/3') && r.logs.some((line) => line.includes('[Lane A] plan=skip')));
 }
+r = await scenario(() => { throw new Error('model should not run'); }, {}, atHead(H1, { files: [srcFile(), testFile(), otherFile()], comments: roundOne }));
+check('same-head reuse reports recorded coverage without calling models', !r.error && r.captured.length === 0
+  && r.statusUpdates.at(-1).includes('| A | muse-spark-1.3-contributor | 复用当前提交的有效证据 | muse-spark-1.3-contributor via opencode-go | 2/3 |'));
+r = await scenario(() => { throw new Error('model should not run'); }, {}, atHead(H1, { files: [srcFile('different()'), testFile(), otherFile()], comments: roundOne }));
+check('same-head reuse with a different PR fingerprint leaves coverage unknown', !r.error && r.captured.length === 0
+  && r.statusUpdates.at(-1).includes('（Lane A、B、C 的覆盖没有记录，未计入）。'));
 // Approved 2026-10-19: a trusted record from an older central version is reused when the PR's own
 // patch is identical, and the status table names that version next to the current one.
 const olderCentral = '0123abc'.padEnd(40, '0');
@@ -2714,7 +2720,7 @@ check('NebulaLab C: reused same-head evidence shows Luna on Go under the Terra p
 r = await scenario(healthy, liveNebulaEgress, atHead(H2, { files: mergedMainFiles, commits: mergedTo(H2), comments: lunaRound }));
 check('NebulaLab C: unchanged-diff evidence is compatible with Terra and shows Luna on Go', !r.error && r.captured.length === 0
   && r.statusUpdates.at(-1).split('\n').some((line) => line.startsWith('| C | gpt-6.1-terra | 复用此前提交的有效证据')
-    && line.endsWith('| gpt-6-luna via opencode-go |')));
+    && line.includes('| gpt-6-luna via opencode-go |')));
 const unnamedFallback = structuredClone(nebulaConfig);
 delete unnamedFallback.lanes[2].routes[1].label;
 r = await scenario((call) => openaiUnavailable(call) ? reply(503, 'unavailable') : healthy(call), {

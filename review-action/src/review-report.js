@@ -433,6 +433,8 @@ const fenced = (text) => {
   const delimiter = '`'.repeat(Math.max(3, longest + 1));
   return `${delimiter}\n${text}\n${delimiter}`;
 };
+const formatFileList = (files) => files.slice(0, 15).map((file) => code(file, { compact: true })).join('、')
+  + (files.length > 15 ? ' 等' : '');
 // Finding ids and commit SHAs are validated tokens; anything else is stripped before display.
 const token = (value, pattern) => '`' + String(value).replace(pattern, '') + '`';
 const idTag = (id) => token(id, /[^A-Za-z0-9]/g);
@@ -541,4 +543,4 @@ function renderPartialReview(text, context) {
   }
 }
 
-module.exports = { PROMPT_VERSION, buildSystemPrompt, reviewJsonSchema, parseReview, renderReview, renderPartialReview, compareFindingPriority };
+module.exports = { PROMPT_VERSION, buildSystemPrompt, reviewJsonSchema, parseReview, renderReview, renderPartialReview, compareFindingPriority, formatFileList };

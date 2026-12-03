@@ -122,7 +122,7 @@ function reviewCoverage(identity, pack, reviewedFiles, previous = null) {
     if (file.supplied_hunks && file.patch_available) supplied.add(file.file);
   }
   for (const file of reviewedFiles) carried.delete(file);
-  const coverage = { reviewed, carried: carried.size };
+  const coverage = { reviewed, carried };
   if (identity.files === null) return coverage;
   const names = [...identity.perFile.keys()];
   const bitmap = (set) => {

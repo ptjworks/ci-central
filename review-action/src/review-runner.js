@@ -157,19 +157,30 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
   // A review someone asks for by hand ("/review") is always a full review of every lane on the
   // current version: no reuse, no skip and no incremental round (Peter, 2026-10-19).
   const isManualReview = context.eventName === 'issue_comment';
+  const files = await github.paginate(github.rest.pulls.listFiles, { owner, repo, pull_number: pullNumber, per_page: 100 });
+  const identity = diffIdentity(files);
+  const statusFiles = files.map(({ filename, patch }) => ({ name: filename,
+    patchAvailable: typeof patch === 'string' && Boolean(patch.trim()), risk: riskOrder(filename) }));
+  const textPatchFiles = new Set(statusFiles.filter((file) => file.patchAvailable).map((file) => file.name));
+  const statusCoverage = (coverage) => coverage ? { reviewed: coverage.reviewed,
+    carried: [...coverage.carried].filter((file) => textPatchFiles.has(file)).length } : null;
+  const recordedCoverage = (state) => state?.fp === identity.fingerprint ? statusCoverage(previousCoverage(state, identity)) : null;
   const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
   const initialStatus = new Map();
   const recordedServed = (state) => state?.served_model ? `${state.served_model} via ${state.served_provider}` : undefined;
   let statusPublisher;
   const publisherFor = () => createStatusPublisher({ github, owner, repo, pullNumber, head: reviewHeadSha,
     workflow: workflowSha, runUrl, runId: context.runId, lanes, comments: existingComments,
-    initial: initialStatus, quorum: reviewPolicy.min_valid_lanes, logger: console });
+    files: statusFiles, initial: initialStatus, quorum: reviewPolicy.min_valid_lanes, logger: console });
   if (!isManualReview && reusableLaneIds.size) {
-    for (const id of reusableLaneIds) initialStatus.set(id, { state: 'reused', served: recordedServed(laneRecords.get(id).state) });
+    for (const id of reusableLaneIds) {
+      const { state } = laneRecords.get(id);
+      initialStatus.set(id, { state: 'reused', served: recordedServed(state), coverage: recordedCoverage(state) });
+    }
     console.log(`Reusable valid review evidence for ${reviewHeadSha.slice(0, 7)}: ${[...reusableLaneIds].sort().map((lane) => `Lane ${lane}`).join(', ')}.`);
   }
-  // Nothing is fetched or sent when every lane already shows valid evidence for this head and
-  // workflow, or when the PR's own diff has not changed since each lane's valid review.
+  // Only the file inventory is needed for coverage when all lanes have valid same-head evidence.
+  // No model requests are needed for that case or for valid reviews of an unchanged diff.
   async function finishWithoutModels(message) {
     const { data: dedupePull } = await github.rest.pulls.get({
       owner,
@@ -192,17 +203,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     console.log('Manual /review bypasses same-HEAD evidence reuse and forces every configured Lane to run a full review.');
   }
 
-  const files = await github.paginate(github.rest.pulls.listFiles, {
-    owner,
-    repo,
-    pull_number: pullNumber,
-    per_page: 100,
-  });
-
   const prCommits = await github.paginate(github.rest.pulls.listCommits, { owner, repo, pull_number: pullNumber, per_page: 100 });
-  // The PR's own diff, as git patch-id sees it: unchanged by a merge from the base branch or by
-  // re-pushing the same change, changed by any edit to the PR's own lines.
-  const identity = diffIdentity(files);
   const plans = new Map();
   for (const lane of lanes) {
     if (!isManualReview && reusableLaneIds.has(lane.id)) {
@@ -225,7 +226,8 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     const { state } = laneRecords.get(lane.id);
     const why = skipReason(state);
     const central = `中央版本 ${state.workflow.slice(0, 7)}${state.workflow === workflowSha ? '' : `（当前 ${workflowSha.slice(0, 7)}）`}`;
-    initialStatus.set(lane.id, { state: 'unchanged', served: recordedServed(state) ?? state.model, detail: `提交 ${state.head.slice(0, 7)} 的审核，${central}；PR 自身改动未变，${why}` });
+    initialStatus.set(lane.id, { state: 'unchanged', served: recordedServed(state) ?? state.model,
+      detail: `提交 ${state.head.slice(0, 7)} 的审核，${central}；PR 自身改动未变，${why}`, coverage: recordedCoverage(state) });
     console.log(`[Lane ${lane.id}] plan=skip reason=unchanged reviewed=${state.head.slice(0, 7)} workflow=${state.workflow.slice(0, 7)} (${why}); the PR's own diff is identical, so no model is called.`);
   }
   if (lanes.every((lane) => ['reuse', 'skip'].includes(plans.get(lane.id).mode))) {
@@ -1477,7 +1479,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       if (status === 'valid') validLaneIds.add(lane.id);
       await statusPublisher.update(lane.id, status === 'valid' ? 'complete' : status === 'partial' ? 'partial' : result.onlyQuota ? 'quota' : 'failed',
         servedLabel, status === 'diagnostic' ? result.routeDetail || null
-          : incremental ? `增量审核，自 ${incremental.state.head.slice(0, 7)}` : null);
+          : incremental ? `增量审核，自 ${incremental.state.head.slice(0, 7)}` : null, statusCoverage(result.record?.coverage));
       console.log(`${currentComment ? 'Updated' : 'Created'} AI PR Review comment ${publishedComment.id} for Lane ${lane.id} with status=${status}.`);
     } catch (error) {
       // One failed comment must not swallow the others.

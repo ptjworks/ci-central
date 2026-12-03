@@ -1,5 +1,7 @@
 'use strict';
 
+const { formatFileList } = require('./review-report.js');
+
 const MARKER = '<!-- ai-pr-review-status:v1 -->';
 const labels = { running: '主模型运行中', complete: '已生成，证据格式已校验',
   reused: '复用当前提交的有效证据', failed: '审核未生成', partial: '输出不完整，不计入 quorum',
@@ -18,24 +20,45 @@ const cell = (text) => String(text ?? '').replace(/[|`<>\r\n]/g, ' ');
 // `initial` sets a lane's first row: a skipped lane shows the earlier review it reuses and why,
 // and a lane reviewing incrementally or in full for a reason says so from the start.
 function createStatusPublisher({ github, owner, repo, pullNumber, head, workflow, runUrl, runId,
-  lanes, initial = new Map(), comments, quorum, logger }) {
+  lanes, files = [], initial = new Map(), comments, quorum, logger }) {
+  const textFiles = files.filter((file) => file.patchAvailable).sort((a, b) => a.risk - b.risk
+    || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)).map((file) => file.name);
   const rows = new Map(lanes.map((lane) => {
     const first = initial.get(lane.id) ?? {};
     if (first.state && !Object.hasOwn(labels, first.state)) throw new Error('Unknown lane/status transition.');
-    return [lane.id, { primary: lane.model.id, state: first.state ?? 'running', served: first.served ?? null, detail: first.detail ?? null }];
+    return [lane.id, { primary: lane.model.id, state: first.state ?? 'running', served: first.served ?? null,
+      detail: first.detail ?? null, coverage: first.coverage ?? null }];
   }));
   const summaries = comments.filter((item) => item.user?.login === 'github-actions[bot]' && item.body?.split(/\r?\n/, 1)[0] === MARKER);
   let comment = summaries.at(-1);
   let queue = Promise.resolve();
   let skipped = false;
+  function coverageCell(row) {
+    if (!VALID_STATES.has(row.state)) return '—';
+    if (!row.coverage) return '未记录';
+    const { reviewed, carried } = row.coverage;
+    const count = textFiles.filter((file) => reviewed.has(file)).length;
+    return `${count}/${textFiles.length}${carried ? `（含此前轮次 ${carried}）` : ''}`;
+  }
+  function coverageParagraph(valid) {
+    if (!valid.length) return [];
+    const missing = textFiles.filter((file) => !valid.some(([, row]) => row.coverage?.reviewed.has(file)));
+    const unknown = valid.filter(([, row]) => !row.coverage).map(([id]) => id);
+    const summary = missing.length
+      ? `覆盖：有文本改动的 ${textFiles.length} 个文件中，${missing.length} 个没有任何一路声明审过：${formatFileList(missing)}`
+      : `覆盖：有文本改动的 ${textFiles.length} 个文件都至少有一路声明审过`;
+    return ['', `${summary}${unknown.length ? `（Lane ${unknown.join('、')} 的覆盖没有记录，未计入）` : ''}。`,
+      '声明审过是模型自报：文件提供给了模型，且模型说审过或有通过校验的发现落在其中；不代表逐行看过。', ''];
+  }
   function body() {
-    const valid = [...rows.values()].filter((row) => VALID_STATES.has(row.state)).length;
+    const valid = [...rows].filter(([, row]) => VALID_STATES.has(row.state));
     return [MARKER, `<!-- ai-pr-review-status-head:${head} workflow:${workflow} run:${runId} -->`,
       '## AI 审核 · 当前提交状态', '', `提交：\`${head}\` · [本轮运行](${runUrl})`,
-      `中央版本：\`${workflow}\``, '', '| Lane | 主模型 | 当前状态 | 实际服务模型 |', '|---|---|---|---|',
-      ...lanes.map((lane) => { const row = rows.get(lane.id); return `| ${lane.id} | ${cell(row.primary)} | ${labels[row.state]}${row.detail ? `（${cell(row.detail)}）` : ''} | ${cell(row.served || (row.state === 'reused' ? '见该 Lane 评论' : '—'))} |`; }),
+      `中央版本：\`${workflow}\``, '', '| Lane | 主模型 | 当前状态 | 实际服务模型 | 声明审过 |', '|---|---|---|---|---|',
+      ...lanes.map((lane) => { const row = rows.get(lane.id); return `| ${lane.id} | ${cell(row.primary)} | ${labels[row.state]}${row.detail ? `（${cell(row.detail)}）` : ''} | ${cell(row.served || (row.state === 'reused' ? '见该 Lane 评论' : '—'))} | ${coverageCell(row)} |`; }),
       '', ...(skipped ? ['本提交没有可审查的文本补丁（二进制、纯重命名或补丁不可用），未请求模型；这不是审核失败，也不代表已审核或已批准。']
-        : [`有效发布：${valid}/${lanes.length}${quorum ? `；至少需要 ${quorum} 路` : ''}。`,
+        : [`有效发布：${valid.length}/${lanes.length}${quorum ? `；至少需要 ${quorum} 路` : ''}。`,
+          ...coverageParagraph(valid),
           'quorum 表示本次审核证据已生成，不表示模型结论正确或人工批准。']),
       '尚未完成的 Lane 可能仍显示历史提交的评论；以本表的完整提交 SHA 和本轮运行链接为准。',
       '本表记录最后一次观测状态；若运行被取消，最终运行状态以链接为准。',
@@ -63,9 +86,9 @@ function createStatusPublisher({ github, owner, repo, pullNumber, head, workflow
     }).catch(() => logger.log('Current-head status summary could not be published; lane evidence remains independent.'));
     return queue;
   }
-  return { publish, update(lane, state, served = null, detail = null) {
+  return { publish, update(lane, state, served = null, detail = null, coverage = null) {
     if (!rows.has(lane) || !Object.hasOwn(labels, state)) throw new Error('Unknown lane/status transition.');
-    rows.set(lane, { ...rows.get(lane), state, served, detail });
+    rows.set(lane, { ...rows.get(lane), state, served, detail, coverage });
     return publish();
   }, skip() {
     skipped = true;
