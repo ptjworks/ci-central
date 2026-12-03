@@ -251,9 +251,13 @@ function matchEvidence(file, quote, reportedSide, line, { currentOnly = false } 
 
 function fixedRule(verdict, previous, supplied, removedFiles) {
   const { file, evidence } = verdict;
+  const original = normalize(previous.evidence ?? '');
+  const fragments = evidenceFragments(original);
   if (supplied.has(file) && typeof evidence === 'string' && evidence.trim()) {
     try {
-      if (matchEvidence(supplied.get(file), evidence, 'new', undefined, { currentOnly: true }).locations.length) return 'quote';
+      const match = matchEvidence(supplied.get(file), evidence, 'new', undefined, { currentOnly: true });
+      const quote = normalize(match.evidence);
+      if (match.locations.length && quote !== original && !fragments.some((fragment) => fragment.includes(quote))) return 'quote';
     } catch (error) {
       if (!String(error?.message).startsWith('Review contract:')) throw error;
     }
@@ -263,7 +267,6 @@ function fixedRule(verdict, previous, supplied, removedFiles) {
   const previousFile = supplied.get(previous.file);
   const complete = previousFile?.hunks.find((hunk) => hunk.full_text || previousFile.mode === 'head_source');
   if (!complete) return null;
-  const fragments = evidenceFragments(previous.evidence ?? '');
   const minimumLength = fragments.length > 1 ? MIN_FRAGMENT_LENGTH : 1;
   const currentText = normalize(complete.new_code.join('\n'));
   return fragments.some((fragment) => fragment.length >= minimumLength && !currentText.includes(fragment)) ? 'gone' : null;

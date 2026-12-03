@@ -663,7 +663,7 @@ test('an incremental prompt asks for verdicts on previous findings and keeps eve
 });
 test('previous-finding verdicts are read for known ids only, and a missing verdict keeps the finding open', () => {
   const incrementalReport = { ...report, findings: [], previous_findings: [
-    { id: 'A1', status: 'fixed', reason: '已加入租户检查', file: file.filename, evidence: '+ return user.tenant === tenant;' },
+    { id: 'A1', status: 'fixed', reason: '已加入租户检查', file: file.filename, evidence: '+ if (!user) throw new Error();' },
     { id: 'A1', status: 'still_present', reason: 'duplicate ignored' },
     { id: 'Z9', status: 'fixed', reason: 'unknown id' }, { id: 'A3', status: '仍存在', reason: '新代码绕过了守卫' }, 'not an object'] };
   const parsed = parseReview(JSON.stringify(incrementalReport), context, { previous });
@@ -717,6 +717,27 @@ test('fixed verdicts require a current quote, confirmed disappearance or a remov
     assert.ok(unverified.rendered.includes('模型认为已修复，但没有给出能核实的依据，继续保留'));
     assert.ok(unverified.rendered.includes('A1 · 待复核'));
   }
+});
+
+test('a quoted fix needs code beyond the previous finding evidence', () => {
+  const original = 'return user.tenant === tenant;';
+  const withEllipsis = `${original}\n…\npersist(user);`;
+  const inspect = (stored, evidence) => {
+    const prior = [{ ...previous[0], evidence: stored }];
+    const parsed = parseReview(JSON.stringify({ ...report, findings: [], previous_findings: [
+      { id: 'A1', status: 'fixed', reason: '复核当前代码', file: file.filename, evidence },
+    ] }), context, { previous: prior });
+    return { verdict: parsed.previous[0], saved: nextFindings({ previous: prior, statuses: parsed.previous }).findings };
+  };
+  for (const [stored, quote] of [[original, '+ return  user.tenant === tenant;'], [original, '`user.tenant === tenant`'],
+    [withEllipsis, original], [withEllipsis, withEllipsis]]) {
+    const checked = inspect(stored, quote);
+    assert.equal(checked.verdict.status, 'fix_unverified');
+    assert.equal(checked.saved[0].status, 'open');
+  }
+  const guarded = inspect(original, `if (!user) throw new Error();\n${original}`);
+  assert.equal(guarded.verdict.rule, 'quote');
+  assert.deepEqual(guarded.saved, []);
 });
 
 test('an empty fix quote only closes fragment evidence when a substantive fragment is gone', () => {
