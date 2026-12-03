@@ -256,8 +256,8 @@ function fixedRule(verdict, previous, supplied, removedFiles) {
   if (supplied.has(file) && typeof evidence === 'string' && evidence.trim()) {
     try {
       const match = matchEvidence(supplied.get(file), evidence, 'new', undefined, { currentOnly: true });
-      const quote = normalize(match.evidence);
-      if (match.locations.length && quote !== original && !fragments.some((fragment) => fragment.includes(quote))) return 'quote';
+      if (match.locations.length && evidenceFragments(match.evidence).some((quote) =>
+        quote.length >= MIN_FRAGMENT_LENGTH && !fragments.some((fragment) => fragment.includes(quote)))) return 'quote';
     } catch (error) {
       if (!String(error?.message).startsWith('Review contract:')) throw error;
     }

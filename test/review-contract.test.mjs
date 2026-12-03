@@ -740,6 +740,25 @@ test('a quoted fix needs code beyond the previous finding evidence', () => {
   assert.deepEqual(guarded.saved, []);
 });
 
+test('a located fix quote must add a fragment of at least 12 normalized characters', () => {
+  const first = 'return user.tenant === tenant;';
+  const second = 'persist(user);';
+  const guard = 'validate(x);';
+  const generic = 'return;';
+  const previousEvidence = `${first}...${second}`;
+  const prior = [{ ...previous[0], evidence: previousEvidence }];
+  const material = packIncremental([{ ...file, full_text: [guard, first, generic, second].join('\n') }], 20000);
+  const inspect = (evidence) => parseReview(JSON.stringify({ ...report, findings: [], previous_findings: [
+    { id: 'A1', status: 'fixed', reason: '复核当前代码', file: file.filename, evidence },
+  ] }), material, { previous: prior }).previous[0];
+  for (const quote of [`${second}...${first}`, `${first} ... ${second}`, `${first}…${second}`, `   ${generic}   `]) {
+    assert.equal(inspect(quote).status, 'fix_unverified', quote);
+  }
+  for (const quote of [`${first}...${guard}`, `${guard}\n${first}`]) {
+    assert.equal(inspect(quote).rule, 'quote', quote);
+  }
+});
+
 test('an empty fix quote only closes when at least 12 normalized characters of original evidence are gone', () => {
   const first = 'validate(x);';
   const second = 'return user.tenant === tenant;';
