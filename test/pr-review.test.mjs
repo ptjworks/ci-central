@@ -2406,6 +2406,7 @@ for (const useBundle of [false, true]) {
   check(`source/bundle ${useBundle} the incremental comment says what it covered and records the re-check for the next round`,
     incrementalA.includes('status=valid') && incrementalA.includes('## AI PR Review · Lane A · Muse Spark 1.3 Contributor · 增量')
     && incrementalA.includes(`增量审核：本轮提供自提交 \`${H1.slice(0, 7)}\` 以来 PR 自身改动的 1 个文件；其余 2 个文件此后没有改动，其中 1 个本路此前审过，1 个本路此前没有审过。`)
+    && incrementalA.includes(`> ♻️ 增量审核：只审查自上次有效审核（提交 \`${H1.slice(0, 7)}\`）以来 PR 自身的改动，共 1 个文件，每个文件附完整的 PR 改动和完整当前文本（不含从其他分支合入的改动，并标出此后改动的行），并复核上一轮的 1 条发现与 1 条作者或维护者回复。需要完整审核时评论 \`/review\`。`)
     && !incrementalA.includes('另补充了')
     && incrementalA.includes('`A1` P1 · 运行时缺少租户：模型复核认为已修复，修复处的代码引文已校验。已传入租户')
     && readState(incrementalA, 'A')?.head === H2 && readState(incrementalA, 'A')?.mode === 'incremental'

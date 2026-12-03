@@ -1400,6 +1400,12 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       banner.push(`> ℹ️ 这是本 PR 的首次审核，由 \`${servedBy.label}\` 完成；后续提交由 \`${laneModel.label}\` 审核，本条首审会折叠保留在评论底部。`);
     }
     const incremental = status === 'valid' ? incrementalContexts.get(lane.id) : undefined;
+    if (incremental) {
+      const { state, since, replies } = incremental;
+      banner.push(`> ♻️ 增量审核：只审查自上次有效审核（提交 \`${state.head.slice(0, 7)}\`）以来 PR 自身的改动，共 ${since.changes.length} 个文件，每个文件附完整的 PR 改动和完整当前文本`
+        + `${since.kind === 'pr' ? '（此后的提交无法单独比较，例如期间合并或变基过）' : '（不含从其他分支合入的改动，并标出此后改动的行）'}，`
+        + `并复核上一轮的 ${state.findings.length} 条发现${replies.items.length ? `与 ${replies.items.length} 条作者或维护者回复` : ''}。需要完整审核时评论 \`/review\`。`);
+    }
     if (banner.length) banner.push('');
     // The record the next round compares against: this review when it is valid; otherwise the
     // last valid review, carried unchanged so a failed round does not lose it.
