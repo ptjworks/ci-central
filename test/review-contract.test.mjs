@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { packDiff, packIncremental, packIncrementalExtras, excerpt, collectIssues, enrichWorkflows } = require('../review-action/src/review-context.js');
-const { buildSystemPrompt, reviewJsonSchema, parseReview, renderReview, renderPartialReview } = require('../review-action/src/review-report.js');
+const { buildSystemPrompt, reviewJsonSchema, parseReview, renderReview, renderPartialReview, reconcileFullReview } = require('../review-action/src/review-report.js');
 const { nextFindings } = require('../review-action/src/review-incremental.js');
 
 const file = { filename: 'src/auth.js', status: 'modified', additions: 2, deletions: 1,
@@ -549,6 +549,30 @@ const previous = [
   { id: 'A3', priority: 'P2', file: 'src/old.js', side: 'new', line: 3, title: '旧的已答复问题', confidence: 'low', trigger: 't',
     impact: 'i', evidence: 'e', suggestion: 's', status: 'answered', note: '作者给出了守卫位置', head: previousHead },
 ];
+test('full reconciliation reuses an id once, in priority order, and carries unmatched open and answered items', () => {
+  const base = parseReview(JSON.stringify(report), context);
+  const fresh = [
+    { ...base.findings[0], priority: 'P2', title: 'Second finding on this line' },
+    { ...base.findings[0], priority: 'P0', title: 'First finding on this line' },
+  ];
+  const prior = [{ ...previous[0], evidence: '  user.tenant ===\n tenant;' }, ...previous.slice(1)];
+  const reconciled = reconcileFullReview(fresh, prior);
+  const saved = nextFindings({ previous: reconciled.previous, fresh, head: 'a'.repeat(40), laneId: 'A', next: 4 });
+  assert.deepEqual(fresh.map(({ id, reusedHead }) => [id, reusedHead]), [['A4', undefined], ['A1', previousHead]]);
+  assert.equal(saved.next, 5);
+  assert.equal(saved.findings.find(({ id }) => id === 'A1').head, 'a'.repeat(40));
+  assert.deepEqual(saved.findings.find(({ id }) => id === 'A2'), { ...previous[1], note: '完整审核没有再次报告' });
+  assert.deepEqual(saved.findings.find(({ id }) => id === 'A3'), previous[2]);
+  const rendered = renderReview({ ...base, findings: fresh, carriedOpen: reconciled.carriedOpen }, context);
+  assert.match(rendered, /文件：[^\n]+\n此发现与提交 `bbbbbbb` 报告的 A1 相同，沿用原编号。/);
+  assert.ok(rendered.includes('### 此前未关闭、本轮没有再次报告的发现\n本轮是完整审核，模型没有看到此前的发现。以下发现此前没有关闭，本轮没有再次报告，不代表已经修复；下一轮增量审核会复核它们。'));
+  assert.ok(rendered.includes('- A2 P2 · 持久化缺少用户（`src/auth.js:41`，提交 `bbbbbbb` 报告）'));
+  const mismatches = [{ ...fresh[1], file: 'src/other.js' }, { ...fresh[1], side: 'old' }, { ...fresh[1], evidence: 'user.tenant' }];
+  for (const finding of mismatches) {
+    assert.deepEqual(reconcileFullReview([finding], [prior[0]]).carriedOpen.map(({ id }) => id), ['A1']);
+  }
+});
+
 test('an incremental prompt asks for verdicts on previous findings and keeps every core duty', () => {
   const system = buildSystemPrompt('Repository-specific boundaries.', 'A', { incremental: true });
   assert.ok(system.includes('Every lane must check correctness, security and regressions'));

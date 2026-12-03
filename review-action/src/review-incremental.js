@@ -290,10 +290,14 @@ function collectReplies({ pull, since, comments = [], reviews = [], reviewCommen
 // reviewing incrementally needs a record this version can read, made under the same report
 // contract, by a model the lane still runs.
 // A record the lane can build on: written under the same report contract by a model the lane still runs.
-function trustedState(lane, state, promptVersion) {
+function runsRecordedModel(lane, state) {
   const models = [lane.first_pass, lane.model, ...(lane.routes || []).flatMap((route) => [route.first_pass, route.model])]
     .filter(Boolean).map((model) => model.id);
-  return Boolean(state) && state.prompt === promptVersion && models.includes(state.model);
+  return Boolean(state) && models.includes(state.model);
+}
+
+function trustedState(lane, state, promptVersion) {
+  return state?.prompt === promptVersion && runsRecordedModel(lane, state);
 }
 
 function planLane({ lane, state, evidence, base, fingerprint, promptVersion, manual, firstPassDue }) {
@@ -345,7 +349,9 @@ function nextFindings({ previous = [], statuses = [], fresh = [], laneId, next =
     else carried.push(finding);
   }
   let id = next;
-  for (const finding of fresh.toSorted(compareFindingPriority)) finding.id = `${laneId}${id++}`;
+  for (const finding of fresh.toSorted(compareFindingPriority)) {
+    if (!finding.reusedHead) finding.id = `${laneId}${id++}`;
+  }
   for (const finding of fresh) {
     carried.push({ id: finding.id, ...Object.fromEntries(STORED_FIELDS.map((key) =>
       [key, Object.hasOwn(FINDING_LIMITS, key) ? clip(finding[key], FINDING_LIMITS[key]) : finding[key]])), status: 'open', head });
@@ -401,4 +407,4 @@ function sinceLines(patch) {
 }
 
 module.exports = { STATE_VERSION, diffIdentity, changedSince, sinceReviewScope, encodeState, readState, collectReplies,
-  trustedState, planLane, chooseIncremental, nextFindings, sinceLines, previousCoverage, reviewCoverage, INCREMENTAL_SHARE_LIMIT };
+  trustedState, runsRecordedModel, planLane, chooseIncremental, nextFindings, sinceLines, previousCoverage, reviewCoverage, INCREMENTAL_SHARE_LIMIT };

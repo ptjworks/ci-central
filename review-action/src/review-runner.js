@@ -3,9 +3,9 @@
 const { validateConfig, keySlotFor } = require('./index.js');
 const { readCredentials } = require('./review-credentials.js');
 const { packDiff, packIncremental, packIncrementalExtras, riskOrder, collectIssues, excerpt, enrichWorkflows } = require('./review-context.js');
-const { PROMPT_VERSION, buildSystemPrompt, reviewJsonSchema, parseReview, renderReview, renderPartialReview } = require('./review-report.js');
+const { PROMPT_VERSION, buildSystemPrompt, reviewJsonSchema, parseReview, renderReview, renderPartialReview, reconcileFullReview } = require('./review-report.js');
 const { createStatusPublisher } = require('./review-status.js');
-const { diffIdentity, changedSince, sinceReviewScope, encodeState, readState, collectReplies, trustedState, planLane,
+const { diffIdentity, changedSince, sinceReviewScope, encodeState, readState, collectReplies, runsRecordedModel, planLane,
   chooseIncremental, nextFindings, sinceLines, previousCoverage, reviewCoverage, INCREMENTAL_SHARE_LIMIT } = require('./review-incremental.js');
 
 // Verified with final model output from the self-hosted CN runner (MiniMax M3.1 Flash: 60+ direct
@@ -904,11 +904,13 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     if (!complete) return { text: renderPartialReview(text, { ...supplied, issues: issues.manifest, finishReason }) };
     const incremental = incrementalContexts.get(lane.id);
     const report = parseReview(text, supplied, incremental ? { previous: incremental.state.findings, replyIds: incremental.replyIds, removedFiles } : {});
-    // A full review re-checks nothing, but keeps the findings authors answered in a record the lane
-    // can trust, so the next incremental round still knows them.
     const state = laneRecords.get(lane.id)?.state;
-    const previous = incremental ? incremental.state.findings
-      : trustedState(lane, state, PROMPT_VERSION) ? state.findings.filter((finding) => finding.status === 'answered') : [];
+    let previous = incremental?.state.findings ?? [];
+    if (!incremental && runsRecordedModel(lane, state)) {
+      const reconciled = reconcileFullReview(report.findings, state.findings);
+      previous = reconciled.previous;
+      report.carriedOpen = reconciled.carriedOpen;
+    }
     const record = nextFindings({ previous, statuses: report.previous ?? [], fresh: report.findings,
       laneId: lane.id, next: state?.next ?? 1, head: reviewHeadSha });
     record.coverage = reviewCoverage(identity, supplied, report.reviewed_files, incremental?.coverage);

@@ -482,7 +482,9 @@ const VERDICT_TEXT = { still_present: '模型复核认为仍存在', answered: '
   answer_unverified: '模型认为已有答复，但没有指明是哪条回复，继续保留' };
 const OPEN_HEADINGS = { still_present: '仍存在', unclear: '待复核', fix_unverified: '待复核', answer_unverified: '待复核' };
 const findingBody = (finding) => [
-  `文件：${code(`${finding.file}:${finding.line}`)}（${finding.side === 'old' ? 'base/删除侧' : 'head/新增侧'}）`, '',
+  `文件：${code(`${finding.file}:${finding.line}`)}（${finding.side === 'old' ? 'base/删除侧' : 'head/新增侧'}）`,
+  ...(finding.reusedHead ? [`此发现与提交 ${shaTag(finding.reusedHead)} 报告的 ${finding.id} 相同，沿用原编号。`] : []),
+  '',
   ...(finding.reported_line ? [`模型原行号为 ${finding.reported_line}；已按唯一代码引用定位到上述行号。`] : []),
   `模型自报置信度：${finding.confidence}。`, `触发条件：${safeText(finding.trigger)}`, `影响：${safeText(finding.impact)}`,
   '代码证据：', fenced(finding.evidence), `修复方向：${safeText(finding.suggestion)}`];
@@ -557,6 +559,12 @@ function renderReview(report, context, { complete = true } = {}) {
       ...findingBody(finding));
   }
   if (incremental) lines.push(...renderRecheck(incremental.previous, report.previous, incremental.since));
+  if (report.carriedOpen?.length) {
+    lines.push('', '### 此前未关闭、本轮没有再次报告的发现',
+      '本轮是完整审核，模型没有看到此前的发现。以下发现此前没有关闭，本轮没有再次报告，不代表已经修复；下一轮增量审核会复核它们。',
+      ...report.carriedOpen.toSorted(compareFindingPriority).map((finding) =>
+        `- ${finding.id} ${finding.priority} · ${safeText(finding.title)}（${code(`${finding.file}:${finding.line}`, { compact: true })}，提交 ${shaTag(finding.head)} 报告）`));
+  }
   if (report.unverified_count) lines.push(...renderWithheld(report.unverified_findings));
   lines.push('', '### 审查范围与限制');
   if (incremental) {
@@ -589,4 +597,32 @@ function renderPartialReview(text, context) {
   }
 }
 
-module.exports = { PROMPT_VERSION, buildSystemPrompt, reviewJsonSchema, parseReview, renderReview, renderPartialReview, compareFindingPriority, formatFileList };
+function reconcileFullReview(fresh, previous) {
+  const unmatched = new Map(previous.filter((finding) => finding.status === 'open').map((finding) => [finding, normalize(finding.evidence)]));
+  for (const finding of fresh.toSorted(compareFindingPriority)) {
+    const quote = normalize(finding.evidence);
+    if (quote.length < 12) continue;
+    for (const [earlier, evidence] of unmatched) {
+      if (earlier.file !== finding.file || earlier.side !== finding.side || evidence.length < 12
+        || !(evidence.includes(quote) || quote.includes(evidence))) continue;
+      finding.id = earlier.id;
+      finding.reusedHead = earlier.head;
+      unmatched.delete(earlier);
+      break;
+    }
+  }
+  const carriedOpen = [];
+  const carried = [];
+  for (const finding of previous) {
+    if (finding.status === 'answered') carried.push(finding);
+    else if (unmatched.has(finding)) {
+      const open = { ...finding, note: '完整审核没有再次报告' };
+      carriedOpen.push(open);
+      carried.push(open);
+    }
+  }
+  return { previous: carried, carriedOpen };
+}
+
+module.exports = { PROMPT_VERSION, buildSystemPrompt, reviewJsonSchema, parseReview, renderReview, renderPartialReview,
+  compareFindingPriority, formatFileList, reconcileFullReview };

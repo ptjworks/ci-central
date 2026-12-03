@@ -2600,6 +2600,21 @@ r = await scenario(answerA, {}, linearRound());
 const answeredA = laneComment(r, 'A');
 const manualRound = (laneA) => ({ files: [srcFile('run(user, tenant)'), testFile(), otherFile()], commits: linearTo(H2),
   comments: [laneA, roundOne[1], roundOne[2]], ...manualAt(H2) });
+const otherContract = withRecord(roundOne[0].body, 'A', (record) => {
+  record.prompt = 'review-contract-other';
+  record.base = 'previous-base';
+});
+r = await scenario(healthy, {}, manualRound(otherContract));
+const reconciledA = laneComment(r, 'A');
+check('a full review carries open items from another prompt version and base without showing them to the model', !r.error
+  && !r.captured.some(isIncremental) && !userText(r.captured.find(({ lane }) => lane === 'A')?.body).includes('Previous findings of this lane')
+  && readState(reconciledA, 'A')?.findings[0]?.id === 'A1' && readState(reconciledA, 'A')?.findings[0]?.status === 'open'
+  && readState(reconciledA, 'A')?.findings[0]?.note === '完整审核没有再次报告'
+  && reconciledA.includes('- A1 P1 · 运行时缺少租户（`src/a.ts:3`，提交 `a1a1a1a` 报告）'));
+r = await scenario(healthy, {}, manualRound(withRecord(otherContract.body, 'A', (record) => { record.model = 'hy3'; })));
+check('full review does not carry open items from a model the lane no longer runs', !r.error
+  && readState(laneComment(r, 'A'), 'A')?.findings.length === 0
+  && !laneComment(r, 'A').includes('### 此前未关闭、本轮没有再次报告的发现'));
 r = await scenario(healthy, {}, manualRound({ body: answeredA }));
 check('an answered finding is kept through a full review for the next incremental round', !r.error && !r.captured.some(isIncremental)
   && readState(answeredA, 'A')?.findings.map(({ id, status }) => `${id}:${status}`).join() === 'A1:answered'
