@@ -526,7 +526,11 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       if (since.changes?.length && sincePatchChars <= INCREMENTAL_SHARE_LIMIT * fullPatchChars) await (since.texts ??= fetchTexts(since));
       // Every model the lane may ask must take the whole material: the change since the review and
       // the complete text of each changed file. Nothing is cut down; otherwise the lane reviews in full.
-      const sincePack = since.changes ? packIncremental(since.changes, budgetOf(lane.model)) : null;
+      // A route with its own model (Gemini 4 Hydrogen, 2026-12-05) is asked too, so the tightest budget
+      // decides (ci-central #104 review).
+      const askable = [lane.model, ...lane.routes.filter((route) => route.model).map((route) => route.model)];
+      const planBudget = Math.min(...askable.map(budgetOf));
+      const sincePack = since.changes ? packIncremental(since.changes, planBudget) : null;
       const missingText = since.changes ? since.changes.filter((change) => change.status !== 'removed'
         && typeof change.patch === 'string' && change.patch && typeof change.full_text !== 'string').length : 0;
       const decision = !since.changes ? { incremental: false, reason: since.reason }
@@ -1107,6 +1111,18 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       } : note;
       if (!routeNotes.some((existing) => existing.key === reason.key)) routeNotes.push(reason);
     }
+    // A configured route whose slot holds no credentials is a setup failure, not a spent quota. The
+    // comment still names the spent quotas, but the lane is not quota-only in the status table, so the
+    // degraded pass cannot admit it (ci-central #104 review).
+    let unprovisioned = false;
+    function noteUnprovisioned(route) {
+      unprovisioned = true;
+      const key = `${route.provider}:slot`;
+      if (!routeNotes.some((existing) => existing.key === key)) {
+        routeNotes.push({ key, text: `${route.provider} 所用的 Lane ${slotOf(lane, route.provider) ?? lane.id} 槽位未配置` });
+      }
+    }
+    if (!own) noteUnprovisioned(first);
     // One model on one stage: the stage provider's first key this lane has not seen fail, each later
     // key of that slot after an account failure, then, for the lane's model on its first route, the
     // later routes.
@@ -1128,7 +1144,10 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       const keysTried = new Set();
       for (const { cross, key, from, resend } of steps) {
         const via = cross ? laterRoute(lane, model, cross) : null;
-        if (cross && !via) continue;
+        if (cross && !via) {
+          noteUnprovisioned(cross);
+          continue;
+        }
         if (via) {
           console.log(`[Lane ${lane.id}/${model.id}] no usable review from ${first.provider}; sending the same request once to ${via.modelId} on ${via.provider} through the Lane ${via.credentialLane} secret slot.`);
           await statusPublisher.update(lane.id, via.label ? 'cross_model' : 'cross', `${via.modelId} @ ${via.provider}`, ownQuota?.status);
@@ -1386,7 +1405,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     ].join('\n');
 
     return { lane, servedBy: null, review, reasoningLength: 0, status: 'diagnostic',
-      routeDetail: routeNotes.map((note) => note.text).join('；'), onlyQuota: allQuota };
+      routeDetail: routeNotes.map((note) => note.text).join('；'), onlyQuota: allQuota && !unprovisioned };
   }
 
   // Context collection can take long enough for another push to land. Re-read the

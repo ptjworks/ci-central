@@ -3210,5 +3210,28 @@ const haikuAgain = r.captured.find((call) => call.model === 'claude-haiku-5-5');
 check('incremental review trusts a gemini-served record', !r.error && readState(geminiRound[1].body, 'B')?.served_model === 'gemini-4-hydrogen'
   && haikuAgain && isIncremental(haikuAgain) && !r.captured.some(isHydrogen)
   && readState(laneBBody(r), 'B')?.mode === 'incremental' && readState(laneBBody(r), 'B')?.served_model === 'claude-haiku-5-5');
+// A route whose slot holds no credentials is a setup failure, not a spent quota (ci-central #104 review):
+// Lane B's Go route borrows slot A, so without it only Gemini answers, and its 402 must not make the lane
+// quota-only, which would let the degraded pass admit a missing credential.
+r = await scenario((call) => isHydrogen(call)
+  ? reply(402, '{"error":{"code":402,"status":"FAILED_PRECONDITION","message":"prepay balance is empty"}}') : healthy(call),
+{ ...geminiEnv, LANE_A_KEY: '' }, onTools());
+const unprovisionedRow = r.statusUpdates.at(-1)?.split('\n').find((line) => line.startsWith('| B |')) || '';
+check('an unprovisioned route keeps the lane out of quota-only', r.captured.filter(isHydrogen).length === 1
+  && !r.captured.some((call) => call.model === 'claude-haiku-5-5') && unprovisionedRow.includes('审核未生成')
+  && !unprovisionedRow.includes('供应商额度用尽') && unprovisionedRow.includes('opencode-go 所用的 Lane A 槽位未配置'));
+// Every model a lane may ask must take the whole change since the review, the Gemini route included: a change
+// that fits Haiku's 1,200,000 characters but not Hydrogen's 260,000 is reviewed in full (ci-central #104 review).
+// The file stays under the 200,000-byte full-text cap, so only the budget decides.
+const bigSince = { filename: 'src/a.ts', status: 'modified', additions: 25000, deletions: 1,
+  patch: ['@@ -1,1 +1,25000 @@', '-old();', ...Array.from({ length: 25000 }, (_, i) => `+w${i};`)].join('\n') };
+const bigSinceText = Array.from({ length: 25000 }, (_, i) => `w${i};`).join('\n');
+r = await scenario(healthy, geminiEnv, onTools(atHead(H1, { files: [srcFile(), testFile(), hydrogenBigFile] })));
+const bigRound = ['A', 'B', 'C'].map((lane) => ({ body: laneComment(r, lane) }));
+r = await scenario(healthy, geminiEnv, onTools(atHead(H2, { files: [bigSince, testFile(), hydrogenBigFile], commits: linearTo(H2),
+  compare: { [`${H1}...${H2}`]: linearCompare(H1, H2, [bigSince]) }, contents: { 'src/a.ts': bigSinceText }, comments: bigRound })));
+check('a change past the gemini route budget makes lane B review in full', readState(bigRound[1].body, 'B')?.head === H1
+  && r.logs.some((line) => line.startsWith('[Lane B] plan=full reason=over-budget'))
+  && !r.logs.some((line) => line.startsWith('[Lane B] plan=incremental')));
 
 if (checks.some((value) => !value)) process.exitCode = 1;

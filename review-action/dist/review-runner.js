@@ -2368,7 +2368,9 @@ ${reportingCalibration}` : text;
       const fullPack = fullPackFor(lane.model);
       const sincePatchChars = since.changes ? since.sinceChars : 0;
       if (since.changes?.length && sincePatchChars <= INCREMENTAL_SHARE_LIMIT * fullPatchChars) await (since.texts ??= fetchTexts(since));
-      const sincePack = since.changes ? packIncremental(since.changes, budgetOf(lane.model)) : null;
+      const askable = [lane.model, ...lane.routes.filter((route) => route.model).map((route) => route.model)];
+      const planBudget = Math.min(...askable.map(budgetOf));
+      const sincePack = since.changes ? packIncremental(since.changes, planBudget) : null;
       const missingText = since.changes ? since.changes.filter((change) => change.status !== "removed" && typeof change.patch === "string" && change.patch && typeof change.full_text !== "string").length : 0;
       const decision = !since.changes ? { incremental: false, reason: since.reason } : chooseIncremental({
         changedFiles: since.changes.length,
@@ -2869,6 +2871,15 @@ ${requestError || ""}`;
       } : note;
       if (!routeNotes.some((existing) => existing.key === reason.key)) routeNotes.push(reason);
     }
+    let unprovisioned = false;
+    function noteUnprovisioned(route) {
+      unprovisioned = true;
+      const key = `${route.provider}:slot`;
+      if (!routeNotes.some((existing) => existing.key === key)) {
+        routeNotes.push({ key, text: `${route.provider} \u6240\u7528\u7684 Lane ${slotOf(lane, route.provider) ?? lane.id} \u69FD\u4F4D\u672A\u914D\u7F6E` });
+      }
+    }
+    if (!own) noteUnprovisioned(first);
     async function attemptModel(model2, stage) {
       const supplied = contextFor(model2, lane.id).pack;
       if (!supplied.coverage.some((file) => file.patch_available && file.supplied_hunks)) {
@@ -2894,7 +2905,10 @@ ${requestError || ""}`;
       const keysTried = /* @__PURE__ */ new Set();
       for (const { cross, key, from, resend } of steps) {
         const via = cross ? laterRoute(lane, model2, cross) : null;
-        if (cross && !via) continue;
+        if (cross && !via) {
+          noteUnprovisioned(cross);
+          continue;
+        }
         if (via) {
           console.log(`[Lane ${lane.id}/${model2.id}] no usable review from ${first.provider}; sending the same request once to ${via.modelId} on ${via.provider} through the Lane ${via.credentialLane} secret slot.`);
           await statusPublisher.update(lane.id, via.label ? "cross_model" : "cross", `${via.modelId} @ ${via.provider}`, ownQuota?.status);
@@ -3126,7 +3140,7 @@ ${fence}
       reasoningLength: 0,
       status: "diagnostic",
       routeDetail: routeNotes.map((note) => note.text).join("\uFF1B"),
-      onlyQuota: allQuota
+      onlyQuota: allQuota && !unprovisioned
     };
   }
   await statusPublisher.publish();
