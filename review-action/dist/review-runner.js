@@ -2495,7 +2495,7 @@ ${googleDeepReviewContract}`), model.review_lane_id, laneMode(model));
     };
   }
   const protocolOf = (lane, model) => model.protocol ?? lane.protocol;
-  const legacyGoogle = (lane, model) => protocolOf(lane, model) === "google-generate-content" && ownProvider(lane) !== "opencode-go";
+  const legacyGoogle = (lane, model) => lane.protocol === "google-generate-content" && protocolOf(lane, model) === "google-generate-content" && ownProvider(lane) !== "opencode-go";
   function goGoogleBase(baseUrl) {
     const url = new URL(baseUrl);
     if (url.hostname === "opencode.ai" && /^\/zen\/go\/v1\/?$/.test(url.pathname)) url.pathname = "/inference/go/v1";
@@ -2563,6 +2563,7 @@ ${requestError || ""}`;
     let localDeadline = false;
     let slowChars = null;
     let quota = null;
+    let legacy = false;
     try {
       const credentials = credentialsFor(route.credentialLane, route.provider);
       const apiKey = credentials.keys[route.keyIndex ?? 0];
@@ -2600,8 +2601,24 @@ ${requestError || ""}`;
         proxyUrl = process2.env.NEBULA_REVIEW_PROXY_URL;
         console.log(`[Lane ${lane.id}/${route.modelId}] egress=tw-proxy`);
       }
+      if (route.provider === "google" && process2.env.RUNNER_ENVIRONMENT === "github-hosted") {
+        proxyUrl = void 0;
+        console.log(`[Lane ${lane.id}/${route.modelId}] egress=github-hosted-direct`);
+      } else if (route.provider === "google") {
+        let proxy;
+        try {
+          proxy = new URL(process2.env.NEBULA_REVIEW_PROXY_URL);
+        } catch {
+        }
+        if (process2.env.RUNNER_ENVIRONMENT !== "self-hosted" || !proxy || proxy.protocol !== "http:" || proxy.hostname !== "192.168.122.1" || proxy.port !== "17890" || proxy.username || proxy.password || proxy.search || proxy.hash || !["", "/"].includes(proxy.pathname)) {
+          throw new Error(`Lane ${lane.id} sends Google requests from a self-hosted runner only through the szlab egress; refusing any other route.`);
+        }
+        proxyUrl = process2.env.NEBULA_REVIEW_PROXY_URL;
+        console.log(`[Lane ${lane.id}/${route.modelId}] egress=approved-proxy`);
+      }
       const protocol = protocolOf(lane, model);
-      response = legacyGoogle(lane, model) ? await fetch(`${credentials.baseUrl}/models/${encodeURIComponent(model.id)}:generateContent`, {
+      legacy = legacyGoogle(lane, model) && !proxyUrl;
+      response = legacy ? await fetch(`${credentials.baseUrl}/models/${encodeURIComponent(model.id)}:generateContent`, {
         method: "POST",
         redirect: "error",
         signal: controller.signal,
@@ -2671,15 +2688,17 @@ ${requestError || ""}`;
       errorCode,
       quota: usable ? null : quota,
       windowMs,
-      slowChars: usable ? null : slowChars
+      slowChars: usable ? null : slowChars,
+      legacy
     };
   }
   function laterRoute(lane, model, route) {
-    const via = routeTo(lane, model, route);
+    const via = routeTo(lane, route.model ?? model, route);
     if (!via) {
       console.log(`[Lane ${lane.id}/${model.id}] the ${route.provider} route is configured, but the Lane ${slotOf(lane, route.provider)} secret slot is not provisioned.`);
       return null;
     }
+    if (route.model) return { ...via, label: route.model.label, model: route.model };
     const sameModel = via.modelId === model.id || via.modelId.endsWith(`/${model.id}`);
     return { ...via, label: route.label ?? (sameModel ? void 0 : via.modelId) };
   }
@@ -2713,9 +2732,9 @@ ${requestError || ""}`;
       reviewedBefore: incremental.unchangedReview?.reviewed.length
     } } : {} }) };
   }
-  function extractReview(lane, model, responseText) {
+  function extractReview(lane, model, responseText, legacy) {
     const payload = JSON.parse(responseText);
-    if (legacyGoogle(lane, model)) {
+    if (legacy) {
       const candidate = payload?.candidates?.[0];
       const parts = Array.isArray(candidate?.content?.parts) ? candidate.content.parts : [];
       const content2 = stripThinking(parts.filter((part) => part?.thought !== true).map((part) => part?.text || "").join("\n"));
@@ -2881,7 +2900,8 @@ ${requestError || ""}`;
         finalStage = stage;
         const checkSlow = !via && !stage.lastResort && !resend && slowResendsLeft > 0;
         const resendWindowMs = resend ? Math.max(1, resend.endsAt - Date.now()) : void 0;
-        const outcome2 = await callModel(lane, model2, {
+        const served = via?.model ?? model2;
+        const outcome2 = await callModel(lane, served, {
           route,
           ...resend ? { windowMs: resendWindowMs, spentMs: resend.totalMs - resendWindowMs, sessionSuffix: "-resend" } : {},
           ...checkSlow ? { slowStream: { afterMs: first.slow_resend.after_ms, minCharsPerSecond: first.slow_resend.min_chars_per_second } } : {}
@@ -2902,7 +2922,7 @@ ${requestError || ""}`;
         if (quotaNote && !quotaNotes.some((note) => note.key === quotaKey)) quotaNotes.push({ key: quotaKey, provider: route.provider, ...quotaNote });
         if (response2?.ok && !requestError2 && failureKind2 !== "gateway-blocked") {
           try {
-            const { review: review2, record, reasoningLength, reasoningUnit, complete, finishReason } = extractReview(lane, model2, responseText2);
+            const { review: review2, record, reasoningLength, reasoningUnit, complete, finishReason } = extractReview(lane, served, responseText2, outcome2.legacy);
             if (review2 && complete) {
               return {
                 lane,

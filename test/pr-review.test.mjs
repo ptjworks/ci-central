@@ -3113,4 +3113,67 @@ r = await scenario(healthy, lastResortEnv);
 check('slow stream: lanes without slow_resend never send a slow-stream check', unchecked > 0 && !r.error
   && r.captured.every((call) => call.slowStream === undefined));
 
+// Gemini 4 Hydrogen is Lane B's last route from 2026-12-05 (the owner's decision): a labelled model change on
+// the Gemini API, served with its own model, context budget and window, streamed through the SDK client.
+const HYDROGEN = { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', protocol: 'google-generate-content', thinking_level: 'high',
+  context_profile: 'full', max_output_tokens: 65536, reporting_calibration: true, diff_char_budget: 260000, request_timeout_ms: 900000 };
+const geminiTools = JSON.parse(fs.readFileSync(path.join(here, '..', 'review-action', 'config', 'repositories', 'ptjworks__tools.json'), 'utf8'));
+geminiTools.key_slots.B = ['google'];
+geminiTools.lanes[1].routes = [{ provider: 'opencode-go' }, { provider: 'google', model: structuredClone(HYDROGEN) }];
+const GOOGLE_BASE = 'https://generativelanguage.googleapis.com/v1beta';
+const geminiEnv = { PR_REVIEW_CONFIG: JSON.stringify(geminiTools), LANE_B_KEY: 'gemini-test-key', LANE_B_API_BASE: GOOGLE_BASE };
+const toolsContext = { ...context, repo: { owner: 'ptjworks', repo: 'tools' } };
+const onTools = (extra = {}) => ({ ...extra, context: { ...(extra.context || context), repo: toolsContext.repo } });
+const isHydrogen = (call) => call.model === 'gemini-4-hydrogen';
+const haikuSpent = (route) => (call) => call.model === 'claude-haiku-5-5' ? goQuotaReply() : route(call);
+r = await scenario(haikuSpent(healthy), geminiEnv, onTools());
+const hydrogenCall = r.captured.find(isHydrogen);
+const hydrogenState = readState(laneBBody(r), 'B');
+check('google route serves lane B after go quota', !r.error
+  && r.captured.filter((call) => call.model === 'claude-haiku-5-5').length === 1 && r.captured.filter(isHydrogen).length === 1
+  && hydrogenCall.url === `${GOOGLE_BASE}/models/gemini-4-hydrogen:streamGenerateContent`
+  && hydrogenCall.headers['x-goog-api-key'] === 'gemini-test-key' && hydrogenCall.headers['x-opencode-session'] === undefined
+  && hydrogenCall.body.generationConfig.maxOutputTokens === 65536 && hydrogenCall.body.generationConfig.thinkingConfig.thinkingLevel === 'HIGH'
+  && systemText(hydrogenCall.body).includes(calibrationClause)
+  && laneBBody(r).includes('status=valid') && laneBBody(r).includes('兜底模型 `Gemini 4 Hydrogen`')
+  && laneBBody(r).includes('Lane B: gemini-4-hydrogen via google (claude-haiku-5-5 on opencode-go unavailable)')
+  && hydrogenState?.model === 'claude-haiku-5-5' && hydrogenState.served_model === 'gemini-4-hydrogen' && hydrogenState.served_provider === 'google'
+  && r.statusUpdates.at(-1).includes('gemini-4-hydrogen via google') && r.statusUpdates.some((body) => body.includes('gemini-4-hydrogen @ google'))
+  && !JSON.stringify([r.posted, r.statusUpdates, r.logs]).includes('gemini-test-key'));
+// The route's own context budget applies: Haiku takes up to 1,200,000 patch characters, Hydrogen 260,000.
+const hydrogenBigFile = { filename: 'src/big.ts', status: 'added', additions: 100000, deletions: 0,
+  patch: ['@@ -0,0 +1,100000 @@', ...Array.from({ length: 100000 }, (_, i) => `+v${i};`)].join('\n') };
+r = await scenario(haikuSpent(healthy), geminiEnv, onTools({ files: [...files, hydrogenBigFile] }));
+const haikuPrompt = userText(r.captured.find((call) => call.model === 'claude-haiku-5-5')?.body) || '';
+const hydrogenPrompt = userText(r.captured.find(isHydrogen)?.body) || '';
+check('a google route packs the diff with its own model budget', !r.error && haikuPrompt.includes('+v99999;')
+  && hydrogenPrompt.length > 0 && !hydrogenPrompt.includes('+v99999;') && hydrogenPrompt.length < 260000 + 40000);
+for (const [finish, content, status, row] of [['SAFETY', '', 'diagnostic', 'google 的输出不完整'], ['MAX_TOKENS', '# cut short', 'partial', '输出不完整，不计入 quorum']]) {
+  r = await scenario(haikuSpent((call) => isHydrogen(call) ? reply(200, geminiResult(content, { finish })) : healthy(call)), geminiEnv, onTools());
+  check(`gemini ${finish} is not valid and not quota`, !r.error && r.captured.filter(isHydrogen).length === 1
+    && laneBBody(r).includes(`status=${status}`) && !laneBBody(r).includes('status=valid')
+    && r.statusUpdates.at(-1).includes(row) && !r.statusUpdates.at(-1).includes('google API 余额已用完'));
+}
+for (const proxy of [undefined, 'http://177.201.224.95:13128']) {
+  r = await scenario(haikuSpent(healthy), { ...geminiEnv, RUNNER_ENVIRONMENT: 'self-hosted', ...(proxy ? { NEBULA_REVIEW_PROXY_URL: proxy } : {}) }, onTools());
+  check(`self-hosted refuses google without the szlab proxy (${proxy ?? 'no proxy'})`, !r.error && !r.captured.some(isHydrogen)
+    && laneBBody(r).includes('status=diagnostic')
+    && r.logs.some((line) => line.includes('Lane B sends Google requests from a self-hosted runner only through the szlab egress; refusing any other route.')));
+}
+r = await scenario(haikuSpent(healthy), { ...geminiEnv, RUNNER_ENVIRONMENT: 'self-hosted', NEBULA_REVIEW_PROXY_URL: 'http://192.168.122.1:17890' }, onTools());
+check('self-hosted sends google through the szlab proxy', !r.error && r.captured.find(isHydrogen)?.proxy === 'http://192.168.122.1:17890'
+  && laneBBody(r).includes('status=valid') && r.logs.some((line) => line.includes('[Lane B/gemini-4-hydrogen] egress=approved-proxy')));
+r = await scenario(haikuSpent(healthy), { ...geminiEnv, HTTPS_PROXY: 'http://177.201.224.95:13128' }, onTools());
+check('github-hosted sends google direct', !r.error && r.captured.some(isHydrogen) && r.captured.find(isHydrogen).proxy === undefined
+  && r.logs.some((line) => line.includes('[Lane B/gemini-4-hydrogen] egress=github-hosted-direct')));
+// A round Hydrogen served stays the lane's record: once Go is back, the next commit gets an incremental review.
+r = await scenario(haikuSpent(healthy), geminiEnv, onTools(atHead(H1, { files: [srcFile(), testFile(), otherFile()] })));
+const geminiRound = ['A', 'B', 'C'].map((lane) => ({ body: laneComment(r, lane) }));
+r = await scenario(healthy, geminiEnv, onTools(atHead(H2, { files: [srcFile('run(user, tenant)'), testFile(), otherFile()], commits: linearTo(H2),
+  compare: { [`${H1}...${H2}`]: sinceH1 }, contents: { 'src/a.ts': srcText }, comments: geminiRound })));
+const haikuAgain = r.captured.find((call) => call.model === 'claude-haiku-5-5');
+check('incremental review trusts a gemini-served record', !r.error && readState(geminiRound[1].body, 'B')?.served_model === 'gemini-4-hydrogen'
+  && haikuAgain && isIncremental(haikuAgain) && !r.captured.some(isHydrogen)
+  && readState(laneBBody(r), 'B')?.mode === 'incremental' && readState(laneBBody(r), 'B')?.served_model === 'claude-haiku-5-5');
+
 if (checks.some((value) => !value)) process.exitCode = 1;

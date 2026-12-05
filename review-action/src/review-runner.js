@@ -669,9 +669,12 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
 
   // A fallback may name its own protocol; it still uses the lane's credentials.
   const protocolOf = (lane, model) => model.protocol ?? lane.protocol;
-  // Direct Google API lanes keep the original single generateContent request. Gemini
-  // through Go streams via the SDK client, which also applies the lane's egress.
-  const legacyGoogle = (lane, model) => protocolOf(lane, model) === 'google-generate-content' && ownProvider(lane) !== 'opencode-go';
+  // A lane on the Gemini protocol whose first route is the Google API keeps the original single
+  // generateContent request when it connects directly. Gemini through Go, a route that brings its own
+  // Gemini model (Lane B's last route from 2026-12-05) and any proxied Google request stream through
+  // the SDK client, which also applies the route's egress.
+  const legacyGoogle = (lane, model) => lane.protocol === 'google-generate-content'
+    && protocolOf(lane, model) === 'google-generate-content' && ownProvider(lane) !== 'opencode-go';
   // Go serves Gemini only under /inference/go/v1; the Lane secret names the /zen/go/v1 root.
   function goGoogleBase(baseUrl) {
     const url = new URL(baseUrl);
@@ -779,6 +782,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     let localDeadline = false;
     let slowChars = null;
     let quota = null;
+    let legacy = false;
     try {
       const credentials = credentialsFor(route.credentialLane, route.provider);
       const apiKey = credentials.keys[route.keyIndex ?? 0];
@@ -825,8 +829,27 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
         proxyUrl = process.env.NEBULA_REVIEW_PROXY_URL;
         console.log(`[Lane ${lane.id}/${route.modelId}] egress=tw-proxy`);
       }
+      if (route.provider === 'google' && process.env.RUNNER_ENVIRONMENT === 'github-hosted') {
+        // GitHub's own network reaches Google directly, whatever runner-wide proxy is set.
+        proxyUrl = undefined;
+        console.log(`[Lane ${lane.id}/${route.modelId}] egress=github-hosted-direct`);
+      } else if (route.provider === 'google') {
+        // From our own machines Gemini leaves only through the szlab mihomo (its Gemini rule goes out
+        // through the Taiwan exit first); the VPS proxy or a direct connection is refused.
+        let proxy;
+        try { proxy = new URL(process.env.NEBULA_REVIEW_PROXY_URL); } catch { /* Refused below. */ }
+        if (process.env.RUNNER_ENVIRONMENT !== 'self-hosted' || !proxy || proxy.protocol !== 'http:'
+            || proxy.hostname !== '192.168.122.1' || proxy.port !== '17890' || proxy.username || proxy.password
+            || proxy.search || proxy.hash || !['', '/'].includes(proxy.pathname)) {
+          throw new Error(`Lane ${lane.id} sends Google requests from a self-hosted runner only through the szlab egress; refusing any other route.`);
+        }
+        proxyUrl = process.env.NEBULA_REVIEW_PROXY_URL;
+        console.log(`[Lane ${lane.id}/${route.modelId}] egress=approved-proxy`);
+      }
       const protocol = protocolOf(lane, model);
-      response = legacyGoogle(lane, model) ? await fetch(`${credentials.baseUrl}/models/${encodeURIComponent(model.id)}:generateContent`, {
+      // The direct generateContent request cannot use a proxy, so a proxied Google request streams instead.
+      legacy = legacyGoogle(lane, model) && !proxyUrl;
+      response = legacy ? await fetch(`${credentials.baseUrl}/models/${encodeURIComponent(model.id)}:generateContent`, {
         method: 'POST',
         redirect: 'error',
         signal: controller.signal,
@@ -888,18 +911,21 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     }
     return { response, responseText, requestError, attempts: attempt, failureKind: usable ? '' : failure.kind,
       unserved: !usable && unserved, httpStatus: response?.status ?? httpStatus, retryAfterMs, localDeadline, elapsedMs, errorCode,
-      quota: usable ? null : quota, windowMs, slowChars: usable ? null : slowChars };
+      quota: usable ? null : quota, windowMs, slowChars: usable ? null : slowChars, legacy };
   }
 
   // A later route of the lane: the same model on another provider, through the slot that holds
   // that provider's keys, on its first key. Another lane's spent keys are never read: lanes run in
   // parallel, so they would make the account depend on timing.
   function laterRoute(lane, model, route) {
-    const via = routeTo(lane, model, route);
+    const via = routeTo(lane, route.model ?? model, route);
     if (!via) {
       console.log(`[Lane ${lane.id}/${model.id}] the ${route.provider} route is configured, but the Lane ${slotOf(lane, route.provider)} secret slot is not provisioned.`);
       return null;
     }
+    // A route that brings its own model (Gemini 4 Hydrogen on Google, 2026-12-05) serves that model, with
+    // its own options, context budget and window, under the model's label.
+    if (route.model) return { ...via, label: route.model.label, model: route.model };
     // A label marks an explicitly different model, not a provider alias.
     const sameModel = via.modelId === model.id || via.modelId.endsWith(`/${model.id}`);
     return { ...via, label: route.label ?? (sameModel ? undefined : via.modelId) };
@@ -927,9 +953,9 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       since: incremental.state.head, previous: incremental.state.findings, changedFiles: incremental.since.changes.length,
       unchangedFiles: incremental.since.unchanged.length, reviewedBefore: incremental.unchangedReview?.reviewed.length } } : {}) }) };
   }
-  function extractReview(lane, model, responseText) {
+  function extractReview(lane, model, responseText, legacy) {
     const payload = JSON.parse(responseText);
-    if (legacyGoogle(lane, model)) {
+    if (legacy) {
       const candidate = payload?.candidates?.[0];
       const parts = Array.isArray(candidate?.content?.parts) ? candidate.content.parts : [];
       const content = stripThinking(parts
@@ -1118,7 +1144,9 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
         // A resend gets what is left of the first request's window, counted to the same end time,
         // under a fresh session so a gateway that keeps a session on one backend draws again.
         const resendWindowMs = resend ? Math.max(1, resend.endsAt - Date.now()) : undefined;
-        const outcome = await callModel(lane, model, { route,
+        // The model this request serves: the lane's, or the one a later route brings.
+        const served = via?.model ?? model;
+        const outcome = await callModel(lane, served, { route,
           ...(resend ? { windowMs: resendWindowMs, spentMs: resend.totalMs - resendWindowMs, sessionSuffix: '-resend' } : {}),
           ...(checkSlow ? { slowStream: { afterMs: first.slow_resend.after_ms, minCharsPerSecond: first.slow_resend.min_chars_per_second } } : {}) });
         const attemptLabel = via ? `${model.id} via ${via.provider} ${via.modelId}`
@@ -1144,7 +1172,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
         if (quotaNote && !quotaNotes.some((note) => note.key === quotaKey)) quotaNotes.push({ key: quotaKey, provider: route.provider, ...quotaNote });
         if (response?.ok && !requestError && failureKind !== 'gateway-blocked') {
           try {
-            const { review, record, reasoningLength, reasoningUnit, complete, finishReason } = extractReview(lane, model, responseText);
+            const { review, record, reasoningLength, reasoningUnit, complete, finishReason } = extractReview(lane, served, responseText, outcome.legacy);
             if (review && complete) {
               return {
                 lane,
