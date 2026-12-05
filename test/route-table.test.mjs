@@ -12,21 +12,24 @@ const { runReview } = require('../review-action/src/review-runner.js');
 const configDir = path.join(here, '..', 'review-action', 'config', 'repositories');
 const fixture = path.join(here, 'fixtures', 'route-table.json');
 
-// Production slot layouts (2026-12-02). Every provider has its own base host, so a request names its provider.
+// Production slot layouts (2026-12-05). Every provider has its own base host, so a request names its provider.
 // Command Code stays in the table of hosts so a stray request to it would show up as its own provider.
 const base = { 'opencode-go': 'https://go.example.test/v1', 'command-code': 'https://cc.example.test/v1',
-  anthropic: 'https://anthropic.example.test/v1', openai: 'https://openai.example.test/v1' };
+  anthropic: 'https://anthropic.example.test/v1', openai: 'https://openai.example.test/v1', google: 'https://google.example.test/v1beta' };
 const providerOf = (url) => Object.keys(base).find((provider) => url.startsWith(base[provider])) ?? '?';
+const bundle = (providers) => JSON.stringify({ schema_version: 1, providers });
 function slotsFor(repository) {
   if (repository === 'TshyGO/NebulaLab') {
     return {
       LANE_A_KEY: 'go-key', LANE_A_API_BASE: base['opencode-go'],
-      LANE_B_KEY: 'anth-key', LANE_B_API_BASE: base.anthropic,
+      LANE_B_KEY: bundle({ anthropic: 'anth-key', google: 'gemini-key' }),
+      LANE_B_API_BASE: bundle({ anthropic: base.anthropic, google: base.google }),
       LANE_C_KEY: ['oai-key-1', 'oai-key-2'].join('\n'), LANE_C_API_BASE: base.openai,
     };
   }
-  // The open-source tier holds Go's key in all three slots.
-  return Object.fromEntries(['A', 'B', 'C'].flatMap((lane) => [[`LANE_${lane}_KEY`, 'go-key'], [`LANE_${lane}_API_BASE`, base['opencode-go']]]));
+  // The open-source tier holds Go's key in Lanes A and C and Google's in Lane B.
+  return { LANE_A_KEY: 'go-key', LANE_A_API_BASE: base['opencode-go'], LANE_B_KEY: 'gemini-key', LANE_B_API_BASE: base.google,
+    LANE_C_KEY: 'go-key', LANE_C_API_BASE: base['opencode-go'] };
 }
 
 const reply = (status, body) => ({ ok: status < 400, status, text: async () => JSON.stringify(body) });
@@ -38,6 +41,7 @@ const outcomes = {
     'command-code': reply(400, { error: { type: 'invalid_request_error', message: 'You have insufficient credits to make this request.' } }),
     anthropic: reply(402, { error: { type: 'billing_error', message: 'credit balance is too low' } }),
     openai: reply(429, { error: { code: 'insufficient_quota', message: 'You exceeded your current quota' } }),
+    google: reply(402, { error: { code: 402, status: 'FAILED_PRECONDITION', message: 'prepay balance is empty' } }),
   })[provider],
   down: () => reply(503, { error: { message: 'upstream overloaded' } }),
   auth: () => reply(401, { error: { type: 'authentication_error', message: 'invalid api key' } }),
@@ -52,13 +56,16 @@ const scenarios = {
   'openai-key1-quota': { keys: { 'oai-key-1': 'quota' } },
   'openai-quota': { openai: 'quota' },
   'go-quota+openai-key1-quota': { 'opencode-go': 'quota', keys: { 'oai-key-1': 'quota' } },
-  'all-down': { 'opencode-go': 'down', anthropic: 'down', openai: 'down' },
-  'all-spent': { 'opencode-go': 'quota', anthropic: 'quota', openai: 'quota' },
+  'all-down': { 'opencode-go': 'down', anthropic: 'down', openai: 'down', google: 'down' },
+  'all-spent': { 'opencode-go': 'quota', anthropic: 'quota', openai: 'quota', google: 'quota' },
+  // Lane B's last route, Gemini 4 Hydrogen on Google (2026-12-05).
+  'go-quota+google-down': { 'opencode-go': 'quota', google: 'down' },
+  'go-anthropic-quota+google-quota': { 'opencode-go': 'quota', anthropic: 'quota', google: 'quota' },
   'first-pass-down': { models: { 'claude-sonnet-5-5': 'down', 'gpt-6.2-sol': 'down' } },
 };
 const focus = { A: 'Additional focus: state changes', B: 'Additional focus: authorization', C: 'Additional focus: cross-file contracts' };
 function systemOf(payload) {
-  const content = payload.system ?? payload.input?.[0]?.content ?? payload.messages?.[0]?.content;
+  const content = payload.system ?? payload.systemInstruction?.parts ?? payload.input?.[0]?.content ?? payload.messages?.[0]?.content;
   return Array.isArray(content) ? content.map((block) => block.text).join('\n') : content ?? '';
 }
 
@@ -150,17 +157,22 @@ if (process.argv.includes('--write')) {
   // Lane C outside NebulaLab on a self-hosted runner (License-Service): Step 5 goes to Go
   // directly (it is in the direct Go list, verified from szlab: 26 requests on 2026-12-02), as Chat Completions with
   // its 65,536-token ceiling, `reasoning_effort: "xhigh"` and the lane's Go session, with no slow-stream
-  // check. Since 2026-12-02 Go is the only route: when it is down, no request goes to any other provider.
+  // check. Since 2026-12-02 Go is Lane C's only route: when it is down, Lane C asks no other provider. From
+  // 2026-12-05 only Lane B goes on, to Gemini 4 Hydrogen on Google through the szlab egress, without a Go session.
   const license = JSON.parse(fs.readFileSync(path.join(configDir, 'TshyGO__NebulaGraph-License-Service.json'), 'utf8'));
   const { requests } = await run(license, 'go-down', { RUNNER_ENVIRONMENT: 'self-hosted', NEBULA_REVIEW_PROXY_URL: 'http://192.168.122.1:17890' });
   const laneC = requests.filter((request) => request.lane === 'C');
+  const laneBGoogle = requests.filter((request) => request.provider === 'google');
   const ok = laneC.length === 1
     && laneC[0].provider === 'opencode-go' && laneC[0].protocol === 'openai-chat-completions' && laneC[0].proxyUrl === undefined
     && laneC[0].payload.model === 'step-5' && laneC[0].payload.max_tokens === 65536
     && laneC[0].payload.reasoning_effort === 'xhigh' && !('reasoning' in laneC[0].payload) && laneC[0].slowStream === undefined
     && laneC[0].sessionId === 'TshyGO-NebulaGraph-License-Service-pr-42-lane-C'
-    && requests.every((request) => request.provider === 'opencode-go');
-  console.log(`${ok ? 'ok  ' : 'FAIL'} self-hosted Lane C sends Step 5 at xhigh effort to Go directly and to no other provider`);
+    && requests.filter((request) => request.lane !== 'B').every((request) => request.provider === 'opencode-go')
+    && laneBGoogle.length === 1 && laneBGoogle[0].lane === 'B' && laneBGoogle[0].protocol === 'google-generate-content'
+    && laneBGoogle[0].payload.model === 'gemini-4-hydrogen' && laneBGoogle[0].proxyUrl === 'http://192.168.122.1:17890'
+    && laneBGoogle[0].sessionId === undefined;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} self-hosted Lane C sends Step 5 at xhigh effort to Go directly and to no other provider; only Lane B reaches Google, through szlab`);
   if (!ok) { console.log(JSON.stringify(laneC.map(({ payload, ...rest }) => ({ ...rest, model: payload.model, max_tokens: payload.max_tokens })))); process.exitCode = 1; }
 
   // Lane A on the same runner (since 2026-12-02): Hy4 Flash is in the direct Go list (12 requests from szlab,

@@ -38,7 +38,7 @@
   }
  },
  "TshyGO__NebulaGraph-License-Service :: go-quota": {
-  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "error": null,
   "lanes": {
    "A": {
     "attempts": [
@@ -55,16 +55,17 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
-    "status": "diagnostic",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Gemini 4 Hydrogen",
     "banners": [
-     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `opencode-go` 上未产生可用审核（套餐用量上限已用完），本条 review 由兜底模型 `Gemini 4 Hydrogen` 经 `google`（Lane B 的固定 Secret 槽位）生成。"
     ],
-    "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
-    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+    "footer": "Lane B: gemini-4-hydrogen via google (claude-haiku-5-5 on opencode-go unavailable)",
+    "tried": null,
+    "action": null
    },
    "C": {
     "attempts": [
@@ -82,7 +83,7 @@
   }
  },
  "TshyGO__NebulaGraph-License-Service :: go-down": {
-  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "error": "Only 1 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane C.",
   "lanes": {
    "A": {
     "attempts": [
@@ -97,14 +98,17 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
-    "status": "diagnostic",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
-    "banners": [],
-    "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 503 (1 attempt(s))",
-    "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Gemini 4 Hydrogen",
+    "banners": [
+     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `opencode-go` 上未产生可用审核，本条 review 由兜底模型 `Gemini 4 Hydrogen` 经 `google`（Lane B 的固定 Secret 槽位）生成。"
+    ],
+    "footer": "Lane B: gemini-4-hydrogen via google (claude-haiku-5-5 on opencode-go unavailable)",
+    "tried": null,
+    "action": null
    },
    "C": {
     "attempts": [
@@ -120,7 +124,7 @@
   }
  },
  "TshyGO__NebulaGraph-License-Service :: go-auth": {
-  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "error": "Only 1 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane C.",
   "lanes": {
    "A": {
     "attempts": [
@@ -135,14 +139,17 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
-    "status": "diagnostic",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
-    "banners": [],
-    "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 401 (1 attempt(s))",
-    "action": "Action needed: repair Lane B credentials or authentication configuration."
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Gemini 4 Hydrogen",
+    "banners": [
+     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `opencode-go` 上未产生可用审核，本条 review 由兜底模型 `Gemini 4 Hydrogen` 经 `google`（Lane B 的固定 Secret 槽位）生成。"
+    ],
+    "footer": "Lane B: gemini-4-hydrogen via google (claude-haiku-5-5 on opencode-go unavailable)",
+    "tried": null,
+    "action": null
    },
    "C": {
     "attempts": [
@@ -272,7 +279,7 @@
   }
  },
  "TshyGO__NebulaGraph-License-Service :: go-quota+openai-key1-quota": {
-  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "error": null,
   "lanes": {
    "A": {
     "attempts": [
@@ -289,16 +296,17 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
-    "status": "diagnostic",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Gemini 4 Hydrogen",
     "banners": [
-     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `opencode-go` 上未产生可用审核（套餐用量上限已用完），本条 review 由兜底模型 `Gemini 4 Hydrogen` 经 `google`（Lane B 的固定 Secret 槽位）生成。"
     ],
-    "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
-    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+    "footer": "Lane B: gemini-4-hydrogen via google (claude-haiku-5-5 on opencode-go unavailable)",
+    "tried": null,
+    "action": null
    },
    "C": {
     "attempts": [
@@ -331,13 +339,14 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
     "banners": [],
     "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 503 (1 attempt(s))",
+    "tried": "claude-haiku-5-5 -> HTTP 503 (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "C": {
@@ -371,7 +380,53 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
+    ],
+    "footer": "Lane B: claude-haiku-5-5",
+    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 402, google credit balance exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
+   },
+   "C": {
+    "attempts": [
+     "opencode-go step-5 go-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane C · Step 5",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane C: step-5",
+    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+   }
+  }
+ },
+ "TshyGO__NebulaGraph-License-Service :: go-quota+google-down": {
+  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go hy4-flash go-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+   },
+   "B": {
+    "attempts": [
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
@@ -379,8 +434,53 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 503 (1 attempt(s))",
+    "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
+   },
+   "C": {
+    "attempts": [
+     "opencode-go step-5 go-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane C · Step 5",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane C: step-5",
+    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+   }
+  }
+ },
+ "TshyGO__NebulaGraph-License-Service :: go-anthropic-quota+google-quota": {
+  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go hy4-flash go-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+   },
+   "B": {
+    "attempts": [
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
+    ],
+    "footer": "Lane B: claude-haiku-5-5",
+    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 402, google credit balance exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
    },
    "C": {
     "attempts": [
@@ -802,13 +902,14 @@
     "attempts": [
      "anthropic claude-sonnet-5-5 anth-key",
      "anthropic claude-haiku-5-5 anth-key",
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
     "banners": [],
     "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-sonnet-5-5 -> HTTP 503 (1 attempt(s)); claude-haiku-5-5 -> HTTP 503 (1 attempt(s)); claude-haiku-5-5 via opencode-go claude-haiku-5-5 -> HTTP 503 (1 attempt(s))",
+    "tried": "claude-sonnet-5-5 -> HTTP 503 (1 attempt(s)); claude-haiku-5-5 -> HTTP 503 (1 attempt(s)); claude-haiku-5-5 via opencode-go claude-haiku-5-5 -> HTTP 503 (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "C": {
@@ -846,16 +947,17 @@
     "attempts": [
      "anthropic claude-sonnet-5-5 anth-key",
      "anthropic claude-haiku-5-5 anth-key",
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
     "banners": [
-     "> ⛔ 额度用尽，不是限流：`anthropic` 的 API 余额已用完（等待下一次赠送额度或充值）；`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+     "> ⛔ 额度用尽，不是限流：`anthropic` 的 API 余额已用完（等待下一次赠送额度或充值）；`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
     ],
     "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-sonnet-5-5 -> HTTP 402, anthropic credit balance exhausted (1 attempt(s)); claude-haiku-5-5 -> HTTP 402, anthropic credit balance exhausted (1 attempt(s)); claude-haiku-5-5 via opencode-go claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
-    "action": "Action needed: the Anthropic API credit balance is exhausted; the opencode-go plan quota is exhausted (plan usage limit). Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
+    "tried": "claude-sonnet-5-5 -> HTTP 402, anthropic credit balance exhausted (1 attempt(s)); claude-haiku-5-5 -> HTTP 402, anthropic credit balance exhausted (1 attempt(s)); claude-haiku-5-5 via opencode-go claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 402, google credit balance exhausted (1 attempt(s))",
+    "action": "Action needed: the Anthropic API credit balance is exhausted; the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
    },
    "C": {
     "attempts": [
@@ -872,6 +974,97 @@
     "footer": "Lane C: gpt-6.1-terra",
     "tried": "gpt-6.2-sol (key 1/2) -> HTTP 429, openai plan usage limit exhausted (1 attempt(s)); gpt-6.2-sol (key 2/2) -> HTTP 429, openai plan usage limit exhausted (1 attempt(s)); gpt-6.1-terra (key 1/2) -> HTTP 429, openai plan usage limit exhausted (1 attempt(s)); gpt-6.1-terra via opencode-go gpt-6-luna -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the openai plan quota is exhausted (plan usage limit); the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+   }
+  }
+ },
+ "TshyGO__NebulaLab :: go-quota+google-down": {
+  "error": null,
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go hy4-flash go-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+   },
+   "B": {
+    "attempts": [
+     "anthropic claude-sonnet-5-5 anth-key"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Claude Sonnet 5.5 · 首审",
+    "banners": [
+     "> ℹ️ 这是本 PR 的首次审核，由 `Claude Sonnet 5.5` 完成；后续提交由 `Claude Haiku 5.5` 审核，本条首审会折叠保留在评论底部。"
+    ],
+    "footer": "Lane B: claude-sonnet-5-5 (first pass)",
+    "tried": null,
+    "action": null
+   },
+   "C": {
+    "attempts": [
+     "openai gpt-6.2-sol oai-key-1"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane C · GPT-6.2 Sol · 首审",
+    "banners": [
+     "> ℹ️ 这是本 PR 的首次审核，由 `GPT-6.2 Sol` 完成；后续提交由 `GPT-6.1 Terra` 审核，本条首审会折叠保留在评论底部。"
+    ],
+    "footer": "Lane C: gpt-6.2-sol (first pass) · key 1/2",
+    "tried": null,
+    "action": null
+   }
+  }
+ },
+ "TshyGO__NebulaLab :: go-anthropic-quota+google-quota": {
+  "error": null,
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go hy4-flash go-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+   },
+   "B": {
+    "attempts": [
+     "anthropic claude-sonnet-5-5 anth-key",
+     "anthropic claude-haiku-5-5 anth-key",
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`anthropic` 的 API 余额已用完（等待下一次赠送额度或充值）；`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
+    ],
+    "footer": "Lane B: claude-haiku-5-5",
+    "tried": "claude-sonnet-5-5 -> HTTP 402, anthropic credit balance exhausted (1 attempt(s)); claude-haiku-5-5 -> HTTP 402, anthropic credit balance exhausted (1 attempt(s)); claude-haiku-5-5 via opencode-go claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 402, google credit balance exhausted (1 attempt(s))",
+    "action": "Action needed: the Anthropic API credit balance is exhausted; the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
+   },
+   "C": {
+    "attempts": [
+     "openai gpt-6.2-sol oai-key-1"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane C · GPT-6.2 Sol · 首审",
+    "banners": [
+     "> ℹ️ 这是本 PR 的首次审核，由 `GPT-6.2 Sol` 完成；后续提交由 `GPT-6.1 Terra` 审核，本条首审会折叠保留在评论底部。"
+    ],
+    "footer": "Lane C: gpt-6.2-sol (first pass) · key 1/2",
+    "tried": null,
+    "action": null
    }
   }
  },
@@ -954,7 +1147,7 @@
   }
  },
  "ptjworks__AI-Thesis-Polisher :: go-quota": {
-  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "error": null,
   "lanes": {
    "A": {
     "attempts": [
@@ -971,16 +1164,17 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
-    "status": "diagnostic",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Gemini 4 Hydrogen",
     "banners": [
-     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `opencode-go` 上未产生可用审核（套餐用量上限已用完），本条 review 由兜底模型 `Gemini 4 Hydrogen` 经 `google`（Lane B 的固定 Secret 槽位）生成。"
     ],
-    "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
-    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+    "footer": "Lane B: gemini-4-hydrogen via google (claude-haiku-5-5 on opencode-go unavailable)",
+    "tried": null,
+    "action": null
    },
    "C": {
     "attempts": [
@@ -998,7 +1192,7 @@
   }
  },
  "ptjworks__AI-Thesis-Polisher :: go-down": {
-  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "error": "Only 1 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane C.",
   "lanes": {
    "A": {
     "attempts": [
@@ -1013,14 +1207,17 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
-    "status": "diagnostic",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
-    "banners": [],
-    "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 503 (1 attempt(s))",
-    "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Gemini 4 Hydrogen",
+    "banners": [
+     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `opencode-go` 上未产生可用审核，本条 review 由兜底模型 `Gemini 4 Hydrogen` 经 `google`（Lane B 的固定 Secret 槽位）生成。"
+    ],
+    "footer": "Lane B: gemini-4-hydrogen via google (claude-haiku-5-5 on opencode-go unavailable)",
+    "tried": null,
+    "action": null
    },
    "C": {
     "attempts": [
@@ -1036,7 +1233,7 @@
   }
  },
  "ptjworks__AI-Thesis-Polisher :: go-auth": {
-  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "error": "Only 1 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane C.",
   "lanes": {
    "A": {
     "attempts": [
@@ -1051,14 +1248,17 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
-    "status": "diagnostic",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
-    "banners": [],
-    "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 401 (1 attempt(s))",
-    "action": "Action needed: repair Lane B credentials or authentication configuration."
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Gemini 4 Hydrogen",
+    "banners": [
+     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `opencode-go` 上未产生可用审核，本条 review 由兜底模型 `Gemini 4 Hydrogen` 经 `google`（Lane B 的固定 Secret 槽位）生成。"
+    ],
+    "footer": "Lane B: gemini-4-hydrogen via google (claude-haiku-5-5 on opencode-go unavailable)",
+    "tried": null,
+    "action": null
    },
    "C": {
     "attempts": [
@@ -1188,7 +1388,7 @@
   }
  },
  "ptjworks__AI-Thesis-Polisher :: go-quota+openai-key1-quota": {
-  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "error": null,
   "lanes": {
    "A": {
     "attempts": [
@@ -1205,16 +1405,17 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
-    "status": "diagnostic",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Gemini 4 Hydrogen",
     "banners": [
-     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `opencode-go` 上未产生可用审核（套餐用量上限已用完），本条 review 由兜底模型 `Gemini 4 Hydrogen` 经 `google`（Lane B 的固定 Secret 槽位）生成。"
     ],
-    "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
-    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+    "footer": "Lane B: gemini-4-hydrogen via google (claude-haiku-5-5 on opencode-go unavailable)",
+    "tried": null,
+    "action": null
    },
    "C": {
     "attempts": [
@@ -1247,13 +1448,14 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
     "banners": [],
     "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 503 (1 attempt(s))",
+    "tried": "claude-haiku-5-5 -> HTTP 503 (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "C": {
@@ -1287,7 +1489,53 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
+    ],
+    "footer": "Lane B: claude-haiku-5-5",
+    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 402, google credit balance exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
+   },
+   "C": {
+    "attempts": [
+     "opencode-go step-5 go-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane C · Step 5",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane C: step-5",
+    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+   }
+  }
+ },
+ "ptjworks__AI-Thesis-Polisher :: go-quota+google-down": {
+  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go hy4-flash go-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+   },
+   "B": {
+    "attempts": [
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
@@ -1295,8 +1543,53 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 503 (1 attempt(s))",
+    "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
+   },
+   "C": {
+    "attempts": [
+     "opencode-go step-5 go-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane C · Step 5",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane C: step-5",
+    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+   }
+  }
+ },
+ "ptjworks__AI-Thesis-Polisher :: go-anthropic-quota+google-quota": {
+  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go hy4-flash go-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+   },
+   "B": {
+    "attempts": [
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
+    ],
+    "footer": "Lane B: claude-haiku-5-5",
+    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 402, google credit balance exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
    },
    "C": {
     "attempts": [
@@ -1390,7 +1683,7 @@
   }
  },
  "ptjworks__NebulaLab-Docs :: go-quota": {
-  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "error": null,
   "lanes": {
    "A": {
     "attempts": [
@@ -1407,16 +1700,17 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
-    "status": "diagnostic",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Gemini 4 Hydrogen",
     "banners": [
-     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `opencode-go` 上未产生可用审核（套餐用量上限已用完），本条 review 由兜底模型 `Gemini 4 Hydrogen` 经 `google`（Lane B 的固定 Secret 槽位）生成。"
     ],
-    "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
-    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+    "footer": "Lane B: gemini-4-hydrogen via google (claude-haiku-5-5 on opencode-go unavailable)",
+    "tried": null,
+    "action": null
    },
    "C": {
     "attempts": [
@@ -1434,7 +1728,7 @@
   }
  },
  "ptjworks__NebulaLab-Docs :: go-down": {
-  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "error": "Only 1 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane C.",
   "lanes": {
    "A": {
     "attempts": [
@@ -1449,14 +1743,17 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
-    "status": "diagnostic",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
-    "banners": [],
-    "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 503 (1 attempt(s))",
-    "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Gemini 4 Hydrogen",
+    "banners": [
+     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `opencode-go` 上未产生可用审核，本条 review 由兜底模型 `Gemini 4 Hydrogen` 经 `google`（Lane B 的固定 Secret 槽位）生成。"
+    ],
+    "footer": "Lane B: gemini-4-hydrogen via google (claude-haiku-5-5 on opencode-go unavailable)",
+    "tried": null,
+    "action": null
    },
    "C": {
     "attempts": [
@@ -1472,7 +1769,7 @@
   }
  },
  "ptjworks__NebulaLab-Docs :: go-auth": {
-  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "error": "Only 1 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane C.",
   "lanes": {
    "A": {
     "attempts": [
@@ -1487,14 +1784,17 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
-    "status": "diagnostic",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
-    "banners": [],
-    "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 401 (1 attempt(s))",
-    "action": "Action needed: repair Lane B credentials or authentication configuration."
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Gemini 4 Hydrogen",
+    "banners": [
+     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `opencode-go` 上未产生可用审核，本条 review 由兜底模型 `Gemini 4 Hydrogen` 经 `google`（Lane B 的固定 Secret 槽位）生成。"
+    ],
+    "footer": "Lane B: gemini-4-hydrogen via google (claude-haiku-5-5 on opencode-go unavailable)",
+    "tried": null,
+    "action": null
    },
    "C": {
     "attempts": [
@@ -1624,7 +1924,7 @@
   }
  },
  "ptjworks__NebulaLab-Docs :: go-quota+openai-key1-quota": {
-  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "error": null,
   "lanes": {
    "A": {
     "attempts": [
@@ -1641,16 +1941,17 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
-    "status": "diagnostic",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Gemini 4 Hydrogen",
     "banners": [
-     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `opencode-go` 上未产生可用审核（套餐用量上限已用完），本条 review 由兜底模型 `Gemini 4 Hydrogen` 经 `google`（Lane B 的固定 Secret 槽位）生成。"
     ],
-    "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
-    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+    "footer": "Lane B: gemini-4-hydrogen via google (claude-haiku-5-5 on opencode-go unavailable)",
+    "tried": null,
+    "action": null
    },
    "C": {
     "attempts": [
@@ -1683,13 +1984,14 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
     "banners": [],
     "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 503 (1 attempt(s))",
+    "tried": "claude-haiku-5-5 -> HTTP 503 (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "C": {
@@ -1723,7 +2025,53 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
+    ],
+    "footer": "Lane B: claude-haiku-5-5",
+    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 402, google credit balance exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
+   },
+   "C": {
+    "attempts": [
+     "opencode-go step-5 go-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane C · Step 5",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane C: step-5",
+    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+   }
+  }
+ },
+ "ptjworks__NebulaLab-Docs :: go-quota+google-down": {
+  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go hy4-flash go-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+   },
+   "B": {
+    "attempts": [
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
@@ -1731,8 +2079,53 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 503 (1 attempt(s))",
+    "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
+   },
+   "C": {
+    "attempts": [
+     "opencode-go step-5 go-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane C · Step 5",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane C: step-5",
+    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+   }
+  }
+ },
+ "ptjworks__NebulaLab-Docs :: go-anthropic-quota+google-quota": {
+  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go hy4-flash go-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+   },
+   "B": {
+    "attempts": [
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
+    ],
+    "footer": "Lane B: claude-haiku-5-5",
+    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 402, google credit balance exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
    },
    "C": {
     "attempts": [
@@ -1826,7 +2219,7 @@
   }
  },
  "ptjworks__NebulaLab-Plugins :: go-quota": {
-  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "error": null,
   "lanes": {
    "A": {
     "attempts": [
@@ -1843,16 +2236,17 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
-    "status": "diagnostic",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Gemini 4 Hydrogen",
     "banners": [
-     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `opencode-go` 上未产生可用审核（套餐用量上限已用完），本条 review 由兜底模型 `Gemini 4 Hydrogen` 经 `google`（Lane B 的固定 Secret 槽位）生成。"
     ],
-    "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
-    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+    "footer": "Lane B: gemini-4-hydrogen via google (claude-haiku-5-5 on opencode-go unavailable)",
+    "tried": null,
+    "action": null
    },
    "C": {
     "attempts": [
@@ -1870,7 +2264,7 @@
   }
  },
  "ptjworks__NebulaLab-Plugins :: go-down": {
-  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "error": "Only 1 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane C.",
   "lanes": {
    "A": {
     "attempts": [
@@ -1885,14 +2279,17 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
-    "status": "diagnostic",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
-    "banners": [],
-    "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 503 (1 attempt(s))",
-    "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Gemini 4 Hydrogen",
+    "banners": [
+     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `opencode-go` 上未产生可用审核，本条 review 由兜底模型 `Gemini 4 Hydrogen` 经 `google`（Lane B 的固定 Secret 槽位）生成。"
+    ],
+    "footer": "Lane B: gemini-4-hydrogen via google (claude-haiku-5-5 on opencode-go unavailable)",
+    "tried": null,
+    "action": null
    },
    "C": {
     "attempts": [
@@ -1908,7 +2305,7 @@
   }
  },
  "ptjworks__NebulaLab-Plugins :: go-auth": {
-  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "error": "Only 1 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane C.",
   "lanes": {
    "A": {
     "attempts": [
@@ -1923,14 +2320,17 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
-    "status": "diagnostic",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
-    "banners": [],
-    "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 401 (1 attempt(s))",
-    "action": "Action needed: repair Lane B credentials or authentication configuration."
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Gemini 4 Hydrogen",
+    "banners": [
+     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `opencode-go` 上未产生可用审核，本条 review 由兜底模型 `Gemini 4 Hydrogen` 经 `google`（Lane B 的固定 Secret 槽位）生成。"
+    ],
+    "footer": "Lane B: gemini-4-hydrogen via google (claude-haiku-5-5 on opencode-go unavailable)",
+    "tried": null,
+    "action": null
    },
    "C": {
     "attempts": [
@@ -2060,7 +2460,7 @@
   }
  },
  "ptjworks__NebulaLab-Plugins :: go-quota+openai-key1-quota": {
-  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "error": null,
   "lanes": {
    "A": {
     "attempts": [
@@ -2077,16 +2477,17 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
-    "status": "diagnostic",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Gemini 4 Hydrogen",
     "banners": [
-     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `opencode-go` 上未产生可用审核（套餐用量上限已用完），本条 review 由兜底模型 `Gemini 4 Hydrogen` 经 `google`（Lane B 的固定 Secret 槽位）生成。"
     ],
-    "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
-    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+    "footer": "Lane B: gemini-4-hydrogen via google (claude-haiku-5-5 on opencode-go unavailable)",
+    "tried": null,
+    "action": null
    },
    "C": {
     "attempts": [
@@ -2119,13 +2520,14 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
     "banners": [],
     "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 503 (1 attempt(s))",
+    "tried": "claude-haiku-5-5 -> HTTP 503 (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "C": {
@@ -2159,7 +2561,53 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
+    ],
+    "footer": "Lane B: claude-haiku-5-5",
+    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 402, google credit balance exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
+   },
+   "C": {
+    "attempts": [
+     "opencode-go step-5 go-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane C · Step 5",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane C: step-5",
+    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+   }
+  }
+ },
+ "ptjworks__NebulaLab-Plugins :: go-quota+google-down": {
+  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go hy4-flash go-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+   },
+   "B": {
+    "attempts": [
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
@@ -2167,8 +2615,53 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 503 (1 attempt(s))",
+    "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
+   },
+   "C": {
+    "attempts": [
+     "opencode-go step-5 go-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane C · Step 5",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane C: step-5",
+    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+   }
+  }
+ },
+ "ptjworks__NebulaLab-Plugins :: go-anthropic-quota+google-quota": {
+  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go hy4-flash go-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+   },
+   "B": {
+    "attempts": [
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
+    ],
+    "footer": "Lane B: claude-haiku-5-5",
+    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 402, google credit balance exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
    },
    "C": {
     "attempts": [
@@ -2262,7 +2755,7 @@
   }
  },
  "ptjworks__ci-central :: go-quota": {
-  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "error": null,
   "lanes": {
    "A": {
     "attempts": [
@@ -2279,16 +2772,17 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
-    "status": "diagnostic",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Gemini 4 Hydrogen",
     "banners": [
-     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `opencode-go` 上未产生可用审核（套餐用量上限已用完），本条 review 由兜底模型 `Gemini 4 Hydrogen` 经 `google`（Lane B 的固定 Secret 槽位）生成。"
     ],
-    "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
-    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+    "footer": "Lane B: gemini-4-hydrogen via google (claude-haiku-5-5 on opencode-go unavailable)",
+    "tried": null,
+    "action": null
    },
    "C": {
     "attempts": [
@@ -2306,7 +2800,7 @@
   }
  },
  "ptjworks__ci-central :: go-down": {
-  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "error": "Only 1 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane C.",
   "lanes": {
    "A": {
     "attempts": [
@@ -2321,14 +2815,17 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
-    "status": "diagnostic",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
-    "banners": [],
-    "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 503 (1 attempt(s))",
-    "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Gemini 4 Hydrogen",
+    "banners": [
+     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `opencode-go` 上未产生可用审核，本条 review 由兜底模型 `Gemini 4 Hydrogen` 经 `google`（Lane B 的固定 Secret 槽位）生成。"
+    ],
+    "footer": "Lane B: gemini-4-hydrogen via google (claude-haiku-5-5 on opencode-go unavailable)",
+    "tried": null,
+    "action": null
    },
    "C": {
     "attempts": [
@@ -2344,7 +2841,7 @@
   }
  },
  "ptjworks__ci-central :: go-auth": {
-  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "error": "Only 1 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane C.",
   "lanes": {
    "A": {
     "attempts": [
@@ -2359,14 +2856,17 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
-    "status": "diagnostic",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
-    "banners": [],
-    "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 401 (1 attempt(s))",
-    "action": "Action needed: repair Lane B credentials or authentication configuration."
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Gemini 4 Hydrogen",
+    "banners": [
+     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `opencode-go` 上未产生可用审核，本条 review 由兜底模型 `Gemini 4 Hydrogen` 经 `google`（Lane B 的固定 Secret 槽位）生成。"
+    ],
+    "footer": "Lane B: gemini-4-hydrogen via google (claude-haiku-5-5 on opencode-go unavailable)",
+    "tried": null,
+    "action": null
    },
    "C": {
     "attempts": [
@@ -2496,7 +2996,7 @@
   }
  },
  "ptjworks__ci-central :: go-quota+openai-key1-quota": {
-  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "error": null,
   "lanes": {
    "A": {
     "attempts": [
@@ -2513,16 +3013,17 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
-    "status": "diagnostic",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Gemini 4 Hydrogen",
     "banners": [
-     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `opencode-go` 上未产生可用审核（套餐用量上限已用完），本条 review 由兜底模型 `Gemini 4 Hydrogen` 经 `google`（Lane B 的固定 Secret 槽位）生成。"
     ],
-    "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
-    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+    "footer": "Lane B: gemini-4-hydrogen via google (claude-haiku-5-5 on opencode-go unavailable)",
+    "tried": null,
+    "action": null
    },
    "C": {
     "attempts": [
@@ -2555,13 +3056,14 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
     "banners": [],
     "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 503 (1 attempt(s))",
+    "tried": "claude-haiku-5-5 -> HTTP 503 (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "C": {
@@ -2595,7 +3097,53 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
+    ],
+    "footer": "Lane B: claude-haiku-5-5",
+    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 402, google credit balance exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
+   },
+   "C": {
+    "attempts": [
+     "opencode-go step-5 go-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane C · Step 5",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane C: step-5",
+    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+   }
+  }
+ },
+ "ptjworks__ci-central :: go-quota+google-down": {
+  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go hy4-flash go-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+   },
+   "B": {
+    "attempts": [
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
@@ -2603,8 +3151,53 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 503 (1 attempt(s))",
+    "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
+   },
+   "C": {
+    "attempts": [
+     "opencode-go step-5 go-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane C · Step 5",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane C: step-5",
+    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+   }
+  }
+ },
+ "ptjworks__ci-central :: go-anthropic-quota+google-quota": {
+  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go hy4-flash go-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+   },
+   "B": {
+    "attempts": [
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
+    ],
+    "footer": "Lane B: claude-haiku-5-5",
+    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 402, google credit balance exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
    },
    "C": {
     "attempts": [
@@ -2698,7 +3291,7 @@
   }
  },
  "ptjworks__resume-form-assistant-plugin :: go-quota": {
-  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "error": null,
   "lanes": {
    "A": {
     "attempts": [
@@ -2715,16 +3308,17 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
-    "status": "diagnostic",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Gemini 4 Hydrogen",
     "banners": [
-     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `opencode-go` 上未产生可用审核（套餐用量上限已用完），本条 review 由兜底模型 `Gemini 4 Hydrogen` 经 `google`（Lane B 的固定 Secret 槽位）生成。"
     ],
-    "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
-    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+    "footer": "Lane B: gemini-4-hydrogen via google (claude-haiku-5-5 on opencode-go unavailable)",
+    "tried": null,
+    "action": null
    },
    "C": {
     "attempts": [
@@ -2742,7 +3336,7 @@
   }
  },
  "ptjworks__resume-form-assistant-plugin :: go-down": {
-  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "error": "Only 1 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane C.",
   "lanes": {
    "A": {
     "attempts": [
@@ -2757,14 +3351,17 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
-    "status": "diagnostic",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
-    "banners": [],
-    "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 503 (1 attempt(s))",
-    "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Gemini 4 Hydrogen",
+    "banners": [
+     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `opencode-go` 上未产生可用审核，本条 review 由兜底模型 `Gemini 4 Hydrogen` 经 `google`（Lane B 的固定 Secret 槽位）生成。"
+    ],
+    "footer": "Lane B: gemini-4-hydrogen via google (claude-haiku-5-5 on opencode-go unavailable)",
+    "tried": null,
+    "action": null
    },
    "C": {
     "attempts": [
@@ -2780,7 +3377,7 @@
   }
  },
  "ptjworks__resume-form-assistant-plugin :: go-auth": {
-  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "error": "Only 1 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane C.",
   "lanes": {
    "A": {
     "attempts": [
@@ -2795,14 +3392,17 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
-    "status": "diagnostic",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
-    "banners": [],
-    "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 401 (1 attempt(s))",
-    "action": "Action needed: repair Lane B credentials or authentication configuration."
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Gemini 4 Hydrogen",
+    "banners": [
+     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `opencode-go` 上未产生可用审核，本条 review 由兜底模型 `Gemini 4 Hydrogen` 经 `google`（Lane B 的固定 Secret 槽位）生成。"
+    ],
+    "footer": "Lane B: gemini-4-hydrogen via google (claude-haiku-5-5 on opencode-go unavailable)",
+    "tried": null,
+    "action": null
    },
    "C": {
     "attempts": [
@@ -2932,7 +3532,7 @@
   }
  },
  "ptjworks__resume-form-assistant-plugin :: go-quota+openai-key1-quota": {
-  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "error": null,
   "lanes": {
    "A": {
     "attempts": [
@@ -2949,16 +3549,17 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
-    "status": "diagnostic",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Gemini 4 Hydrogen",
     "banners": [
-     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `opencode-go` 上未产生可用审核（套餐用量上限已用完），本条 review 由兜底模型 `Gemini 4 Hydrogen` 经 `google`（Lane B 的固定 Secret 槽位）生成。"
     ],
-    "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
-    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+    "footer": "Lane B: gemini-4-hydrogen via google (claude-haiku-5-5 on opencode-go unavailable)",
+    "tried": null,
+    "action": null
    },
    "C": {
     "attempts": [
@@ -2991,13 +3592,14 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
     "banners": [],
     "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 503 (1 attempt(s))",
+    "tried": "claude-haiku-5-5 -> HTTP 503 (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "C": {
@@ -3031,7 +3633,53 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
+    ],
+    "footer": "Lane B: claude-haiku-5-5",
+    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 402, google credit balance exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
+   },
+   "C": {
+    "attempts": [
+     "opencode-go step-5 go-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane C · Step 5",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane C: step-5",
+    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+   }
+  }
+ },
+ "ptjworks__resume-form-assistant-plugin :: go-quota+google-down": {
+  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go hy4-flash go-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+   },
+   "B": {
+    "attempts": [
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
@@ -3039,8 +3687,53 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 503 (1 attempt(s))",
+    "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
+   },
+   "C": {
+    "attempts": [
+     "opencode-go step-5 go-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane C · Step 5",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane C: step-5",
+    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+   }
+  }
+ },
+ "ptjworks__resume-form-assistant-plugin :: go-anthropic-quota+google-quota": {
+  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go hy4-flash go-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+   },
+   "B": {
+    "attempts": [
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
+    ],
+    "footer": "Lane B: claude-haiku-5-5",
+    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 402, google credit balance exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
    },
    "C": {
     "attempts": [
@@ -3134,7 +3827,7 @@
   }
  },
  "ptjworks__tools :: go-quota": {
-  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "error": null,
   "lanes": {
    "A": {
     "attempts": [
@@ -3151,16 +3844,17 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
-    "status": "diagnostic",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Gemini 4 Hydrogen",
     "banners": [
-     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `opencode-go` 上未产生可用审核（套餐用量上限已用完），本条 review 由兜底模型 `Gemini 4 Hydrogen` 经 `google`（Lane B 的固定 Secret 槽位）生成。"
     ],
-    "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
-    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+    "footer": "Lane B: gemini-4-hydrogen via google (claude-haiku-5-5 on opencode-go unavailable)",
+    "tried": null,
+    "action": null
    },
    "C": {
     "attempts": [
@@ -3178,7 +3872,7 @@
   }
  },
  "ptjworks__tools :: go-down": {
-  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "error": "Only 1 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane C.",
   "lanes": {
    "A": {
     "attempts": [
@@ -3193,14 +3887,17 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
-    "status": "diagnostic",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
-    "banners": [],
-    "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 503 (1 attempt(s))",
-    "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Gemini 4 Hydrogen",
+    "banners": [
+     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `opencode-go` 上未产生可用审核，本条 review 由兜底模型 `Gemini 4 Hydrogen` 经 `google`（Lane B 的固定 Secret 槽位）生成。"
+    ],
+    "footer": "Lane B: gemini-4-hydrogen via google (claude-haiku-5-5 on opencode-go unavailable)",
+    "tried": null,
+    "action": null
    },
    "C": {
     "attempts": [
@@ -3216,7 +3913,7 @@
   }
  },
  "ptjworks__tools :: go-auth": {
-  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "error": "Only 1 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane C.",
   "lanes": {
    "A": {
     "attempts": [
@@ -3231,14 +3928,17 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
-    "status": "diagnostic",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
-    "banners": [],
-    "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 401 (1 attempt(s))",
-    "action": "Action needed: repair Lane B credentials or authentication configuration."
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Gemini 4 Hydrogen",
+    "banners": [
+     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `opencode-go` 上未产生可用审核，本条 review 由兜底模型 `Gemini 4 Hydrogen` 经 `google`（Lane B 的固定 Secret 槽位）生成。"
+    ],
+    "footer": "Lane B: gemini-4-hydrogen via google (claude-haiku-5-5 on opencode-go unavailable)",
+    "tried": null,
+    "action": null
    },
    "C": {
     "attempts": [
@@ -3368,7 +4068,7 @@
   }
  },
  "ptjworks__tools :: go-quota+openai-key1-quota": {
-  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "error": null,
   "lanes": {
    "A": {
     "attempts": [
@@ -3385,16 +4085,17 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
-    "status": "diagnostic",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Gemini 4 Hydrogen",
     "banners": [
-     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `opencode-go` 上未产生可用审核（套餐用量上限已用完），本条 review 由兜底模型 `Gemini 4 Hydrogen` 经 `google`（Lane B 的固定 Secret 槽位）生成。"
     ],
-    "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
-    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+    "footer": "Lane B: gemini-4-hydrogen via google (claude-haiku-5-5 on opencode-go unavailable)",
+    "tried": null,
+    "action": null
    },
    "C": {
     "attempts": [
@@ -3427,13 +4128,14 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
     "banners": [],
     "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 503 (1 attempt(s))",
+    "tried": "claude-haiku-5-5 -> HTTP 503 (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "C": {
@@ -3467,7 +4169,53 @@
    },
    "B": {
     "attempts": [
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
+    ],
+    "footer": "Lane B: claude-haiku-5-5",
+    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 402, google credit balance exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
+   },
+   "C": {
+    "attempts": [
+     "opencode-go step-5 go-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane C · Step 5",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane C: step-5",
+    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+   }
+  }
+ },
+ "ptjworks__tools :: go-quota+google-down": {
+  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go hy4-flash go-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+   },
+   "B": {
+    "attempts": [
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
@@ -3475,8 +4223,53 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 503 (1 attempt(s))",
+    "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
+   },
+   "C": {
+    "attempts": [
+     "opencode-go step-5 go-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane C · Step 5",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane C: step-5",
+    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+   }
+  }
+ },
+ "ptjworks__tools :: go-anthropic-quota+google-quota": {
+  "error": "Only 0 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B, Lane C.",
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go hy4-flash go-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
+    ],
+    "footer": "Lane A: hy4-flash",
+    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
+   },
+   "B": {
+    "attempts": [
+     "opencode-go claude-haiku-5-5 go-key",
+     "google gemini-4-hydrogen gemini-key"
+    ],
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "banners": [
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
+    ],
+    "footer": "Lane B: claude-haiku-5-5",
+    "tried": "claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 402, google credit balance exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
    },
    "C": {
     "attempts": [

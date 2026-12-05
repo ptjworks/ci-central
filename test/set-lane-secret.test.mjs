@@ -10,9 +10,9 @@ const script = fileURLToPath(new URL('../scripts/set-lane-secret.ps1', import.me
 // Outside CI a machine without pwsh skips these tests; in CI a missing pwsh fails them.
 const skip = spawnSync('pwsh', ['-NoProfile', '-Command', 'exit 0']).status === 0 || process.env.CI
   ? false : 'pwsh is not installed';
-// Since 2026-12-02 no live config holds a two-provider bundle: the open-source tier keeps Go's key in
-// every slot, and NebulaLab's Lane B and C slots hold one paid API's accounts, one key per line. The
-// script's bundle check still runs on a copy of the script beside a fixture config that has bundles.
+// Since 2026-12-05 the open-source tier keeps Go's key in Lanes A and C and Google's in Lane B, all plain;
+// NebulaLab's Lane B slot is a version-1 bundle of its Anthropic account and Google, and its Lane C slot
+// holds its OpenAI accounts, one key per line. The bundle check also runs on a fixture config.
 const openSourceCallers = ['ptjworks/ci-central', 'ptjworks/NebulaLab-Docs', 'ptjworks/NebulaLab-Plugins',
   'ptjworks/resume-form-assistant-plugin', 'ptjworks/AI-Thesis-Polisher', 'ptjworks/tools', 'TshyGO/NebulaGraph-License-Service'];
 const bundleFixture = readFileSync(fileURLToPath(new URL('./fixtures/command-code-bundle-config.json', import.meta.url)), 'utf8');
@@ -50,18 +50,17 @@ function withFixtureTree(configs, body) {
   }
 }
 
-test('Lane B and C rotations refuse the default list because NebulaLab holds one key per account', { skip }, () => {
-  for (const lane of ['B', 'C']) {
+test('Lane B and C rotations refuse the default list because of the NebulaLab bundle and its OpenAI accounts', { skip }, () => {
+  for (const [lane, reason] of [['B', /provider credential bundle in TshyGO\/NebulaLab\./], ['C', /one key per account in TshyGO\/NebulaLab/]]) {
     const result = run(`-Lane ${lane} -ApiBase https://lane.invalid/v1`);
     assert.notEqual(result.status, 0, lane);
-    assert.match(result.output, /one key per account in TshyGO\/NebulaLab/, lane);
-    assert.doesNotMatch(result.output, /provider credential bundle/, lane);
+    assert.match(result.output, reason, lane);
     assert.doesNotMatch(result.output, /^Read-Host\|/m, lane);
     assert.equal(result.ghCalled, false, lane);
   }
 });
 
-test('the open-source tier holds plain Go keys, so every lane rotation reaches the key prompt', { skip }, () => {
+test('the open-source tier holds plain keys, so every lane rotation reaches the key prompt', { skip }, () => {
   const names = openSourceCallers.map((name) => `'${name}'`).join(',');
   for (const lane of ['A', 'B', 'C']) {
     const result = run(`-Lane ${lane} -ApiBase https://go.invalid/v1 -Repositories ${names}`);
@@ -71,14 +70,22 @@ test('the open-source tier holds plain Go keys, so every lane rotation reaches t
   }
 });
 
-test('the NebulaLab two-account Lane B is refused alone and next to a plain Go repository', { skip }, () => {
+test('writes a plain google slot for lane B', { skip }, () => {
+  const names = openSourceCallers.map((name) => `'${name}'`).join(',');
+  const result = run(`-Lane B -ApiBase https://generativelanguage.googleapis.com/v1beta -Repositories ${names}`);
+  assert.doesNotMatch(result.output, /provider credential bundle|one key per account|No central config/);
+  assert.match(result.output, /^Read-Host\|/m);
+  assert.equal(result.ghCalled, false);
+});
+
+test('refuses NebulaLab lane B bundle, alone and next to a plain repository', { skip }, () => {
   for (const args of [
-    `-Lane B -ApiBase https://anthropic.invalid/v1 -Repositories 'TshyGO/NebulaLab'`,
-    `-Lane B -ApiBase https://anthropic.invalid/v1 -Repositories 'TshyGO/NebulaLab','ptjworks/NebulaLab-Docs'`,
+    `-Lane B -ApiBase https://generativelanguage.googleapis.com/v1beta -Repositories 'TshyGO/NebulaLab'`,
+    `-Lane B -ApiBase https://generativelanguage.googleapis.com/v1beta -Repositories 'TshyGO/NebulaLab','ptjworks/NebulaLab-Docs'`,
   ]) {
     const result = run(args);
     assert.notEqual(result.status, 0, args);
-    assert.match(result.output, /one key per account in TshyGO\/NebulaLab/, args);
+    assert.match(result.output, /provider credential bundle in TshyGO\/NebulaLab\./, args);
     assert.doesNotMatch(result.output, /^Read-Host\|/m, args);
     assert.equal(result.ghCalled, false, args);
   }
