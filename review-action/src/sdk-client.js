@@ -183,16 +183,22 @@ async function geminiRejection(response) {
   // Keep string codes such as insufficient_quota: quota classification depends on them.
   error.error = { code: safeCode(inner?.status) || safeCode(inner?.code)
     || (Number.isSafeInteger(inner?.code) ? String(inner.code) : undefined), type: inner?.type };
-  // Which Google limit a 429 names, read here so its text never leaves this module (2026-12-05): the
-  // project spend cap is the month's, a per-day quota the day's; any other 429 is a rate limit.
+  // Which Google limit a 429 names, read here so its text never leaves this module (2026-12-05).
+  // Gemini's usual 429 text ("please check your plan and billing details") is the same for every
+  // limit, so the violated quotaId decides first: per-minute or per-second is a rate limit, per-day
+  // the day's quota. Only then does an explicit spend-cap message mean the month's cap. Anything
+  // else is a rate limit, which never opens the quota-degraded pass.
   if (response.status === 429) {
+    const text = (value) => (typeof value === 'string' ? value.slice(0, 2000) : '');
     const violations = (Array.isArray(inner?.details) ? inner.details : [])
-      .flatMap((detail) => (Array.isArray(detail?.violations) ? detail.violations : []))
-      .flatMap((violation) => [violation?.quotaId, violation?.quotaMetric, violation?.description]);
-    const words = [inner?.message, ...violations].filter((value) => typeof value === 'string')
-      .map((value) => value.slice(0, 2000)).join('\n');
-    if (/spend(ing)?\s*(cap|limit)|billing/i.test(words)) error.geminiQuota = 'monthly';
-    else if (/per\s*day|daily/i.test(words)) error.geminiQuota = 'daily';
+      .flatMap((detail) => (Array.isArray(detail?.violations) ? detail.violations : []));
+    const ids = violations.map((violation) => `${text(violation?.quotaId)} ${text(violation?.quotaMetric)}`).join('\n');
+    const words = [inner?.message, ...violations.map((violation) => violation?.description)].map(text).join('\n');
+    if (!/per\s*(minute|second)/i.test(ids)) {
+      if (/per\s*day/i.test(ids)) error.geminiQuota = 'daily';
+      else if (/spend(ing)?\s*cap/i.test(words)) error.geminiQuota = 'monthly';
+      else if (/per\s*day|daily/i.test(words)) error.geminiQuota = 'daily';
+    }
   }
   return error;
 }
