@@ -6,7 +6,7 @@ const path = require('node:path');
 const ALLOWED_PROTOCOLS = new Set(['openai-chat-completions', 'openai-responses', 'anthropic-messages', 'google-generate-content']);
 const ANTHROPIC_EFFORTS = new Set(['low', 'medium', 'high', 'xhigh', 'max']);
 const ALLOWED_LANES = new Set(['A', 'B', 'C']);
-const BUNDLE_PROVIDERS = new Set(['openai', 'command-code', 'opencode-go', 'anthropic']);
+const BUNDLE_PROVIDERS = new Set(['openai', 'command-code', 'opencode-go', 'anthropic', 'google']);
 
 function configFileName(repository) {
   const parts = (repository || '').split('/');
@@ -64,9 +64,13 @@ const RETIRED_LANE_FIELDS = {
   resend_unserved: null,
 };
 const LANE_FIELDS = new Set(['id', 'advisory', 'protocol', 'request_timeout_ms', 'model_budget_ms', 'first_pass', 'model', 'routes']);
-// The plans a paid API sits behind, and the protocols each paid API serves.
+// The plans a paid API sits behind, the paid APIs that may sit there, and the protocols each API serves.
+// Google serves only its own models (Gemini 4 Hydrogen, Lane B's last route from 2026-12-05), so a google
+// route always brings its model.
 const PLAN_PROVIDERS = ['command-code', 'opencode-go'];
-const NATIVE_PROTOCOLS = { anthropic: ['anthropic-messages'], openai: ['openai-responses', 'openai-chat-completions'] };
+const PAID_LAST_RESORT = new Set(['anthropic', 'openai']);
+const NATIVE_PROTOCOLS = { anthropic: ['anthropic-messages'], openai: ['openai-responses', 'openai-chat-completions'],
+  google: ['google-generate-content'] };
 
 // The fixed secret slot a lane's request to `provider` uses: the lane's own slot when it holds that
 // provider, otherwise the first slot, in A-B-C order, that does.
@@ -123,7 +127,7 @@ function validateKeySlots(config) {
     if (!Array.isArray(providers) || providers.length < 1 || providers.length > 2 || new Set(providers).size !== providers.length
       || providers.some((provider) => typeof provider !== 'string' || !provider.trim())
       || (providers.length === 2 && providers.some((provider) => !BUNDLE_PROVIDERS.has(provider)))) {
-      throw new Error(`key_slots.${id} must list one provider, or two of openai, command-code, opencode-go and anthropic for a bundle.`);
+      throw new Error(`key_slots.${id} must list one provider, or two of openai, command-code, opencode-go, anthropic and google for a bundle.`);
     }
   }
 }
@@ -147,8 +151,20 @@ function validateSlowResend(route, at) {
   }
 }
 
+// A model a route brings: checked like any model, and it must speak a protocol the route's provider serves.
+function validateRouteModel(config, lane, route, model, location) {
+  validateModel(model, location);
+  // A model inherits the lane's protocol, which belongs to the lane's first provider; another API must speak its own.
+  const served = NATIVE_PROTOCOLS[route.provider];
+  if (!served?.includes(model.protocol ?? lane.protocol)) {
+    throw new Error(`${location} must use a protocol ${route.provider} serves${served ? ` (${served.join(' or ')})` : ''}; set protocol when the lane's differs.`);
+  }
+  validateModelOptions(config, lane, model, location);
+}
+
 // A lane's routes are the providers it asks, in order, each once with the lane's model. A later
-// route may name the model's id on its provider; a label marks an explicitly different model. The
+// route may name the model's id on its provider; a label marks an explicitly different model. A later
+// route may instead bring its own model, in a protocol its provider serves (a google route must). The
 // last route may be a paid API asked only when the two plans before it both report a spent quota;
 // it may bring its own model and a first pass for a PR that has none.
 function validateRoutes(config, lane, location) {
@@ -159,7 +175,7 @@ function validateRoutes(config, lane, location) {
     const at = `${location}.routes[${index}]`;
     if (!route || typeof route !== 'object' || Array.isArray(route)) throw new Error(`${at} must be an object.`);
     const gated = route.when !== undefined;
-    const allowed = gated ? ['provider', 'when', 'model', 'first_pass'] : index === 0 ? ['provider', 'slow_resend'] : ['provider', 'id', 'label'];
+    const allowed = gated ? ['provider', 'when', 'model', 'first_pass'] : index === 0 ? ['provider', 'slow_resend'] : ['provider', 'id', 'label', 'model'];
     if (Object.keys(route).some((key) => !allowed.includes(key))) {
       throw new Error(`${at} may only set ${allowed.join(', ')}.`);
     }
@@ -174,9 +190,18 @@ function validateRoutes(config, lane, location) {
     if (index > 0 && !gated && protocol === 'google-generate-content') {
       throw new Error(`${at} is not supported by google-generate-content.`);
     }
-    if (!gated) return;
+    if (!gated) {
+      if (route.model !== undefined && (route.id !== undefined || route.label !== undefined)) {
+        throw new Error(`${at} sets model, so it may not set id or label.`);
+      }
+      if (index > 0 && route.provider === 'google' && route.model === undefined) {
+        throw new Error(`${at} needs a model: google serves only its own models.`);
+      }
+      if (route.model !== undefined) validateRouteModel(config, lane, route, route.model, `${at}.model`);
+      return;
+    }
     if (route.when !== 'plans_spent') throw new Error(`${at}.when must be "plans_spent".`);
-    if (index !== routes.length - 1 || !NATIVE_PROTOCOLS[route.provider]) {
+    if (index !== routes.length - 1 || !PAID_LAST_RESORT.has(route.provider)) {
       throw new Error(`${at} must be the last route and a paid API (anthropic or openai).`);
     }
     // The gate reads the routes before it, and only Go and Command Code are the plans it sits behind.
@@ -189,14 +214,7 @@ function validateRoutes(config, lane, location) {
     const served = route.model ?? lane.model;
     const entries = [[served, route.model ? `${at}.model` : `${location}.model`],
       ...(route.first_pass === undefined ? [] : [[route.first_pass, `${at}.first_pass`]])];
-    for (const [model, modelLocation] of entries) {
-      validateModel(model, modelLocation);
-      // A model inherits the lane's protocol, which belongs to the plan provider; the paid API must speak its own.
-      if (!NATIVE_PROTOCOLS[route.provider].includes(model.protocol ?? lane.protocol)) {
-        throw new Error(`${modelLocation} must use a protocol ${route.provider} serves (${NATIVE_PROTOCOLS[route.provider].join(' or ')}); set protocol when the lane's differs.`);
-      }
-      validateModelOptions(config, lane, model, modelLocation);
-    }
+    for (const [model, modelLocation] of entries) validateRouteModel(config, lane, route, model, modelLocation);
     if (route.first_pass !== undefined && route.first_pass.id === served.id) {
       throw new Error(`${at}.first_pass must name a model other than the model it leads.`);
     }

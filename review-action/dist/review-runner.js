@@ -17,7 +17,7 @@ var require_index = __commonJS({
     var ALLOWED_PROTOCOLS = /* @__PURE__ */ new Set(["openai-chat-completions", "openai-responses", "anthropic-messages", "google-generate-content"]);
     var ANTHROPIC_EFFORTS = /* @__PURE__ */ new Set(["low", "medium", "high", "xhigh", "max"]);
     var ALLOWED_LANES = /* @__PURE__ */ new Set(["A", "B", "C"]);
-    var BUNDLE_PROVIDERS = /* @__PURE__ */ new Set(["openai", "command-code", "opencode-go", "anthropic"]);
+    var BUNDLE_PROVIDERS = /* @__PURE__ */ new Set(["openai", "command-code", "opencode-go", "anthropic", "google"]);
     function configFileName(repository) {
       const parts = (repository || "").split("/");
       if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository || "") || parts.some((part) => part === "." || part === ".." || part.includes(".."))) {
@@ -72,7 +72,12 @@ var require_index = __commonJS({
     };
     var LANE_FIELDS = /* @__PURE__ */ new Set(["id", "advisory", "protocol", "request_timeout_ms", "model_budget_ms", "first_pass", "model", "routes"]);
     var PLAN_PROVIDERS = ["command-code", "opencode-go"];
-    var NATIVE_PROTOCOLS = { anthropic: ["anthropic-messages"], openai: ["openai-responses", "openai-chat-completions"] };
+    var PAID_LAST_RESORT = /* @__PURE__ */ new Set(["anthropic", "openai"]);
+    var NATIVE_PROTOCOLS = {
+      anthropic: ["anthropic-messages"],
+      openai: ["openai-responses", "openai-chat-completions"],
+      google: ["google-generate-content"]
+    };
     function keySlotFor2(config, laneId, provider) {
       const slots = config.key_slots || {};
       if (slots[laneId]?.includes(provider)) return laneId;
@@ -116,7 +121,7 @@ var require_index = __commonJS({
       }
       for (const [id, providers] of Object.entries(slots)) {
         if (!Array.isArray(providers) || providers.length < 1 || providers.length > 2 || new Set(providers).size !== providers.length || providers.some((provider) => typeof provider !== "string" || !provider.trim()) || providers.length === 2 && providers.some((provider) => !BUNDLE_PROVIDERS.has(provider))) {
-          throw new Error(`key_slots.${id} must list one provider, or two of openai, command-code, opencode-go and anthropic for a bundle.`);
+          throw new Error(`key_slots.${id} must list one provider, or two of openai, command-code, opencode-go, anthropic and google for a bundle.`);
         }
       }
     }
@@ -133,6 +138,14 @@ var require_index = __commonJS({
         throw new Error(`${at}.slow_resend.min_chars_per_second must be an integer from 1 to 100000.`);
       }
     }
+    function validateRouteModel(config, lane, route, model, location) {
+      validateModel(model, location);
+      const served = NATIVE_PROTOCOLS[route.provider];
+      if (!served?.includes(model.protocol ?? lane.protocol)) {
+        throw new Error(`${location} must use a protocol ${route.provider} serves${served ? ` (${served.join(" or ")})` : ""}; set protocol when the lane's differs.`);
+      }
+      validateModelOptions(config, lane, model, location);
+    }
     function validateRoutes(config, lane, location) {
       const routes = lane.routes;
       if (!Array.isArray(routes) || routes.length < 1 || routes.length > 3) throw new Error(`${location}.routes must list one to three providers.`);
@@ -141,7 +154,7 @@ var require_index = __commonJS({
         const at = `${location}.routes[${index}]`;
         if (!route || typeof route !== "object" || Array.isArray(route)) throw new Error(`${at} must be an object.`);
         const gated = route.when !== void 0;
-        const allowed = gated ? ["provider", "when", "model", "first_pass"] : index === 0 ? ["provider", "slow_resend"] : ["provider", "id", "label"];
+        const allowed = gated ? ["provider", "when", "model", "first_pass"] : index === 0 ? ["provider", "slow_resend"] : ["provider", "id", "label", "model"];
         if (Object.keys(route).some((key) => !allowed.includes(key))) {
           throw new Error(`${at} may only set ${allowed.join(", ")}.`);
         }
@@ -156,9 +169,18 @@ var require_index = __commonJS({
         if (index > 0 && !gated && protocol === "google-generate-content") {
           throw new Error(`${at} is not supported by google-generate-content.`);
         }
-        if (!gated) return;
+        if (!gated) {
+          if (route.model !== void 0 && (route.id !== void 0 || route.label !== void 0)) {
+            throw new Error(`${at} sets model, so it may not set id or label.`);
+          }
+          if (index > 0 && route.provider === "google" && route.model === void 0) {
+            throw new Error(`${at} needs a model: google serves only its own models.`);
+          }
+          if (route.model !== void 0) validateRouteModel(config, lane, route, route.model, `${at}.model`);
+          return;
+        }
         if (route.when !== "plans_spent") throw new Error(`${at}.when must be "plans_spent".`);
-        if (index !== routes.length - 1 || !NATIVE_PROTOCOLS[route.provider]) {
+        if (index !== routes.length - 1 || !PAID_LAST_RESORT.has(route.provider)) {
           throw new Error(`${at} must be the last route and a paid API (anthropic or openai).`);
         }
         if (routes.slice(0, index).map((earlier) => earlier.provider).sort().join(",") !== PLAN_PROVIDERS.join(",")) {
@@ -172,13 +194,7 @@ var require_index = __commonJS({
           [served, route.model ? `${at}.model` : `${location}.model`],
           ...route.first_pass === void 0 ? [] : [[route.first_pass, `${at}.first_pass`]]
         ];
-        for (const [model, modelLocation] of entries) {
-          validateModel(model, modelLocation);
-          if (!NATIVE_PROTOCOLS[route.provider].includes(model.protocol ?? lane.protocol)) {
-            throw new Error(`${modelLocation} must use a protocol ${route.provider} serves (${NATIVE_PROTOCOLS[route.provider].join(" or ")}); set protocol when the lane's differs.`);
-          }
-          validateModelOptions(config, lane, model, modelLocation);
-        }
+        for (const [model, modelLocation] of entries) validateRouteModel(config, lane, route, model, modelLocation);
         if (route.first_pass !== void 0 && route.first_pass.id === served.id) {
           throw new Error(`${at}.first_pass must name a model other than the model it leads.`);
         }

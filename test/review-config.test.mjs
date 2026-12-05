@@ -371,6 +371,57 @@ const googleLaterRoute = geminiLane(structuredClone(nebula));
 googleLaterRoute.lanes[2].routes.push({ provider: 'opencode-go' });
 assert.throws(() => source.validateConfig(googleLaterRoute, 'TshyGO/NebulaLab'), /routes\[1\] is not supported by google-generate-content/);
 
+// Gemini 4 Hydrogen is Lane B's last route (the owner's decision, 2026-12-05): a labelled model change on the
+// Gemini API, so the route brings its own model, and Google's key may share a two-provider bundle slot.
+const HYDROGEN = { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', protocol: 'google-generate-content', thinking_level: 'high',
+  context_profile: 'full', max_output_tokens: 65536, reporting_calibration: true, diff_char_budget: 260000, request_timeout_ms: 900000 };
+const openSourceGemini = (config) => {
+  config.key_slots.B = ['google'];
+  config.lanes[1].routes = [{ provider: 'opencode-go' }, { provider: 'google', model: structuredClone(HYDROGEN) }];
+  return config;
+};
+const nebulaGemini = (config) => {
+  config.key_slots.B = ['anthropic', 'google'];
+  config.lanes[1].routes = [{ provider: 'anthropic' }, { provider: 'opencode-go' }, { provider: 'google', model: structuredClone(HYDROGEN) }];
+  return config;
+};
+for (const loader of [source, bundled]) {
+  const tools = () => structuredClone(loader.loadConfig('ptjworks/tools', actionPath));
+  // accepts a google route with its own model after opencode-go
+  assert.doesNotThrow(() => loader.validateConfig(openSourceGemini(tools()), 'ptjworks/tools'));
+  assert.equal(loader.keySlotFor(openSourceGemini(tools()), 'B', 'opencode-go'), 'A', 'lane B borrows slot A for Go when slot B holds Google');
+  // accepts NebulaLab lane B anthropic → opencode-go → google with a two-provider bundle slot
+  assert.doesNotThrow(() => loader.validateConfig(nebulaGemini(structuredClone(nebula)), 'TshyGO/NebulaLab'));
+  // a lane on the Gemini protocol keeps google as its first route with the lane's own model
+  const googleFirst = geminiLane(structuredClone(nebula));
+  googleFirst.key_slots.C = ['google'];
+  googleFirst.lanes[2].routes = [{ provider: 'google' }];
+  assert.doesNotThrow(() => loader.validateConfig(googleFirst, 'TshyGO/NebulaLab'));
+  for (const [mutate, message] of [
+    // rejects a google route without model
+    [(config) => { delete config.lanes[1].routes[1].model; }, /routes\[1\] needs a model: google serves only its own models/],
+    // rejects a route model whose protocol the provider does not serve
+    [(config) => { config.lanes[1].routes[1].model.protocol = 'anthropic-messages'; delete config.lanes[1].routes[1].model.thinking_level; }, /routes\[1\]\.model must use a protocol google serves/],
+    [(config) => { delete config.lanes[1].routes[1].model.protocol; delete config.lanes[1].routes[1].model.thinking_level; }, /routes\[1\]\.model must use a protocol google serves/],
+    // rejects model together with id or label on one route
+    [(config) => { config.lanes[1].routes[1].id = 'gemini-4-hydrogen'; }, /routes\[1\] sets model, so it may not set id or label/],
+    [(config) => { config.lanes[1].routes[1].label = 'Gemini 4 Hydrogen'; }, /routes\[1\] sets model, so it may not set id or label/],
+    // the route's model is checked like any other model
+    [(config) => { config.lanes[1].routes[1].model.max_output_tokens = 0; }, /routes\[1\]\.model\.max_output_tokens must be a positive integer/],
+    [(config) => { config.lanes[1].routes[1].model.thinking_level = 'maximum'; }, /routes\[1\]\.model\.thinking_level is not supported/],
+    // Google is not a plan-gated paid last resort.
+    [(config) => { config.lanes[1].routes[1].when = 'plans_spent'; }, /must be the last route and a paid API \(anthropic or openai\)/],
+  ]) {
+    const config = openSourceGemini(tools());
+    mutate(config);
+    assert.throws(() => loader.validateConfig(config, 'ptjworks/tools'), message);
+  }
+  // A google key in a bundle must pair with one of the bundle providers; a third provider is still refused.
+  const threeInBundle = nebulaGemini(structuredClone(nebula));
+  threeInBundle.key_slots.B = ['anthropic', 'google', 'openai'];
+  assert.throws(() => loader.validateConfig(threeInBundle, 'TshyGO/NebulaLab'), /key_slots\.B must list one provider, or two of openai, command-code, opencode-go, anthropic and google/);
+}
+
 const invalidOmitMaxTokens = structuredClone(nebula);
 invalidOmitMaxTokens.lanes[2].model.omit_max_tokens = 'yes';
 assert.throws(() => source.validateConfig(invalidOmitMaxTokens, 'TshyGO/NebulaLab'), /omit_max_tokens must be a boolean/);
