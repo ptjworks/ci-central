@@ -721,7 +721,9 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       // Command Code's spent credits: a 400 "You have insufficient credits to make this request",
       // the same for every model and protocol (seen 2026-11-03).
       || (provider === 'command-code' && status === 400
-        && (text.includes('"credit":"exhausted"') || /\binsufficient credits\b/.test(text)));
+        && (text.includes('"credit":"exhausted"') || /\binsufficient credits\b/.test(text)))
+      // A spent Gemini Prepay balance: 402, or the SDK client's boolean for it (2026-12-05).
+      || (provider === 'google' && (status === 402 || text.includes('"credit":"exhausted"')));
     const authenticationFailed = status === 401 || (
       status === 403
       && /(invalid[_ -]?api[_ -]?key|authentication|unauthori[sz]ed)/i.test(text)
@@ -901,8 +903,9 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     const usable = response?.ok && !requestError && failure.kind !== 'gateway-blocked';
     // A quota read from a raw body (no SDK verdict) still names the plan, without a window or reset.
     if (!usable && failure.kind === 'quota-exhausted') {
-      // Command Code's 429 is its plan window; its 400 is the spent credits.
-      quota ??= route.provider === 'anthropic' || (route.provider === 'command-code' && response?.status === 400) ? { credit: true } : {};
+      // Command Code's 429 is its plan window; its 400 is the spent credits. A Google quota the SDK client
+      // named no window for is its spent Prepay balance.
+      quota ??= ['anthropic', 'google'].includes(route.provider) || (route.provider === 'command-code' && response?.status === 400) ? { credit: true } : {};
     }
     const elapsedMs = Date.now() - startedAt;
     console.log(`[Lane ${lane.id}/${route.modelId}] attempt ${attempt} elapsed_ms=${elapsedMs} status=${response?.status ?? httpStatus ?? 'request failed'} error_code=${errorCode || 'none'}${usable ? '' : ` unserved=${unserved}`}`);

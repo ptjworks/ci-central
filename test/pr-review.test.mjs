@@ -3166,6 +3166,12 @@ check('self-hosted sends google through the szlab proxy', !r.error && r.captured
 r = await scenario(haikuSpent(healthy), { ...geminiEnv, HTTPS_PROXY: 'http://177.201.224.95:13128' }, onTools());
 check('github-hosted sends google direct', !r.error && r.captured.some(isHydrogen) && r.captured.find(isHydrogen).proxy === undefined
   && r.logs.some((line) => line.includes('[Lane B/gemini-4-hydrogen] egress=github-hosted-direct')));
+// A spent Gemini Prepay balance (402) is the account running out, named like any other API balance.
+r = await scenario(haikuSpent((call) => isHydrogen(call)
+  ? reply(402, '{"error":{"code":402,"status":"FAILED_PRECONDITION","message":"prepay balance is empty"}}') : healthy(call)), geminiEnv, onTools());
+check('google 402 shows the API balance banner', !r.error && r.captured.filter(isHydrogen).length === 1
+  && laneBBody(r).includes('status=diagnostic') && laneBBody(r).includes('`google` 的 API 余额已用完')
+  && r.statusUpdates.at(-1).includes('google API 余额已用完'));
 // A round Hydrogen served stays the lane's record: once Go is back, the next commit gets an incremental review.
 r = await scenario(haikuSpent(healthy), geminiEnv, onTools(atHead(H1, { files: [srcFile(), testFile(), otherFile()] })));
 const geminiRound = ['A', 'B', 'C'].map((lane) => ({ body: laneComment(r, lane) }));

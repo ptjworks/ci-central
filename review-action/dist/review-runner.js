@@ -2525,7 +2525,7 @@ ${googleDeepReviewContract}`), model.review_lane_id, laneMode(model));
     const rawText = `${responseText || ""}
 ${requestError || ""}`;
     const text = rawText.toLowerCase();
-    const quotaExhausted = Boolean(quota) || status === 429 && (text.includes("insufficient_quota") || text.includes("usagelimiterror") || /token[- ]?plan[^\n]*quota[^\n]*(exhausted|reached)/i.test(text) || /weekly[^\n]*quota[^\n]*(exhausted|reached)/i.test(text) || /quota[^\n]*reset at/i.test(text)) || provider === "anthropic" && (status === 402 || text.includes("billing_error") || text.includes('"credit":"exhausted"')) || provider === "command-code" && status === 400 && (text.includes('"credit":"exhausted"') || /\binsufficient credits\b/.test(text));
+    const quotaExhausted = Boolean(quota) || status === 429 && (text.includes("insufficient_quota") || text.includes("usagelimiterror") || /token[- ]?plan[^\n]*quota[^\n]*(exhausted|reached)/i.test(text) || /weekly[^\n]*quota[^\n]*(exhausted|reached)/i.test(text) || /quota[^\n]*reset at/i.test(text)) || provider === "anthropic" && (status === 402 || text.includes("billing_error") || text.includes('"credit":"exhausted"')) || provider === "command-code" && status === 400 && (text.includes('"credit":"exhausted"') || /\binsufficient credits\b/.test(text)) || provider === "google" && (status === 402 || text.includes('"credit":"exhausted"'));
     const authenticationFailed = status === 401 || status === 403 && /(invalid[_ -]?api[_ -]?key|authentication|unauthori[sz]ed)/i.test(text);
     const gatewayBlocked = /^\s*(<!doctype html|<html\b)/i.test(responseText || "") || !response?.ok && text.includes("\u9A8C\u8BC1\u5931\u8D25");
     const endpointUnavailable = !response && /fetch failed|enotfound|eai_again|getaddrinfo|econnrefused|certificate|\btls\b/i.test(text);
@@ -2667,7 +2667,7 @@ ${requestError || ""}`;
     const failure = classifyFailure(response, responseText, requestError, route.provider, quota);
     const usable = response?.ok && !requestError && failure.kind !== "gateway-blocked";
     if (!usable && failure.kind === "quota-exhausted") {
-      quota ??= route.provider === "anthropic" || route.provider === "command-code" && response?.status === 400 ? { credit: true } : {};
+      quota ??= ["anthropic", "google"].includes(route.provider) || route.provider === "command-code" && response?.status === 400 ? { credit: true } : {};
     }
     const elapsedMs = Date.now() - startedAt;
     console.log(`[Lane ${lane.id}/${route.modelId}] attempt ${attempt} elapsed_ms=${elapsedMs} status=${response?.status ?? httpStatus ?? "request failed"} error_code=${errorCode || "none"}${usable ? "" : ` unserved=${unserved}`}`);

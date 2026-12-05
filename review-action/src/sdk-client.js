@@ -183,6 +183,17 @@ async function geminiRejection(response) {
   // Keep string codes such as insufficient_quota: quota classification depends on them.
   error.error = { code: safeCode(inner?.status) || safeCode(inner?.code)
     || (Number.isSafeInteger(inner?.code) ? String(inner.code) : undefined), type: inner?.type };
+  // Which Google limit a 429 names, read here so its text never leaves this module (2026-12-05): the
+  // project spend cap is the month's, a per-day quota the day's; any other 429 is a rate limit.
+  if (response.status === 429) {
+    const violations = (Array.isArray(inner?.details) ? inner.details : [])
+      .flatMap((detail) => (Array.isArray(detail?.violations) ? detail.violations : []))
+      .flatMap((violation) => [violation?.quotaId, violation?.quotaMetric, violation?.description]);
+    const words = [inner?.message, ...violations].filter((value) => typeof value === 'string')
+      .map((value) => value.slice(0, 2000)).join('\n');
+    if (/spend(ing)?\s*(cap|limit)|billing/i.test(words)) error.geminiQuota = 'monthly';
+    else if (/per\s*day|daily/i.test(words)) error.geminiQuota = 'daily';
+  }
   return error;
 }
 
@@ -593,7 +604,7 @@ return async function requestChatCompletion({ apiKey, baseURL, payload, signal, 
       || (sanitized.status === 400 && /\binsufficient credits\b/i.test(providerMessage))
       || (inStream && (providerError?.type === 'insufficient_quota' || providerError?.code === 'credit_balance_exhausted'));
     // The Anthropic SDK keeps the whole error body, where Go adds the plan metadata.
-    const quota = planQuota(error, providerError, error.error, peekedLimitName);
+    const quota = error.geminiQuota ? { exhausted: true, window: error.geminiQuota } : planQuota(error, providerError, error.error, peekedLimitName);
     sanitized.quotaExhausted = quota.exhausted;
     sanitized.quotaWindow = quota.window;
     sanitized.quotaResetAt = quota.resetAt;

@@ -896,6 +896,35 @@ for (const [name, implementation] of [
         (error) => error.status === 429 && error.providerCode === expected && !error.message.includes('PRIVATE'));
     });
   }
+  // Gemini 4 Hydrogen on the Gemini API (Lane B's last route, 2026-12-05): a spent Prepay balance is 402,
+  // the project spend cap and a daily quota are 429s that name them; any other 429 is a rate limit.
+  const googleError = (status, error) => async (_req, res) => {
+    res.writeHead(status, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ error: { code: status, ...error } }));
+  };
+  const leaks = (error, text) => JSON.stringify({ ...error, message: error.message }).toLowerCase().includes(text);
+  test(`${name}: gemini 402 is a spent credit`, async (t) => {
+    const f = await fixture(t, implementation, googleError(402, { status: 'FAILED_PRECONDITION', message: 'PRIVATE prepay balance is empty' }));
+    await assert.rejects(f.invoke({ protocol: 'google-generate-content', payload: geminiPayload }),
+      (error) => error.status === 402 && error.creditExhausted === true && !leaks(error, 'private'));
+  });
+  test(`${name}: gemini 429 spend cap is a monthly quota`, async (t) => {
+    const f = await fixture(t, implementation, googleError(429, { status: 'RESOURCE_EXHAUSTED', message: 'Your project has exceeded its monthly spending cap.' }));
+    await assert.rejects(f.invoke({ protocol: 'google-generate-content', payload: geminiPayload }),
+      (error) => error.status === 429 && error.quotaExhausted === true && error.quotaWindow === 'monthly' && !leaks(error, 'spending cap'));
+  });
+  test(`${name}: gemini 429 daily quota is a daily quota`, async (t) => {
+    const f = await fixture(t, implementation, googleError(429, { status: 'RESOURCE_EXHAUSTED', message: 'PRIVATE You exceeded your current quota.',
+      details: [{ '@type': 'type.googleapis.com/google.rpc.QuotaFailure', violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel' }] }] }));
+    await assert.rejects(f.invoke({ protocol: 'google-generate-content', payload: geminiPayload }),
+      (error) => error.status === 429 && error.quotaExhausted === true && error.quotaWindow === 'daily' && !leaks(error, 'private'));
+  });
+  test(`${name}: gemini 429 rate limit is not quota`, async (t) => {
+    const f = await fixture(t, implementation, googleError(429, { status: 'RESOURCE_EXHAUSTED', message: 'Resource has been exhausted (e.g. check quota).',
+      details: [{ '@type': 'type.googleapis.com/google.rpc.QuotaFailure', violations: [{ quotaId: 'GenerateRequestsPerMinutePerProjectPerModel' }] }] }));
+    await assert.rejects(f.invoke({ protocol: 'google-generate-content', payload: geminiPayload }),
+      (error) => error.status === 429 && error.quotaExhausted !== true && error.creditExhausted !== true);
+  });
   test(`${name}: Gemini requires a model id`, async (t) => {
     const f = await fixture(t, implementation, async (_req, res) => { res.writeHead(500); res.end(); });
     const { model, ...withoutModel } = geminiPayload;
