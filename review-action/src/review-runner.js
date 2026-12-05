@@ -4,7 +4,7 @@ const { validateConfig, keySlotFor } = require('./index.js');
 const { readCredentials } = require('./review-credentials.js');
 const { packDiff, packIncremental, packIncrementalExtras, riskOrder, collectIssues, excerpt, enrichWorkflows } = require('./review-context.js');
 const { PROMPT_VERSION, buildSystemPrompt, reviewJsonSchema, parseReview, renderReview, renderPartialReview, reconcileFullReview } = require('./review-report.js');
-const { createStatusPublisher } = require('./review-status.js');
+const { createStatusPublisher, quorumOutcome } = require('./review-status.js');
 const { diffIdentity, changedSince, sinceReviewScope, encodeState, readState, collectReplies, runsRecordedModel, planLane,
   chooseIncremental, nextFindings, sinceLines, previousCoverage, reviewCoverage, INCREMENTAL_SHARE_LIMIT } = require('./review-incremental.js');
 
@@ -1408,6 +1408,8 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
   let staleReview = false;
   // Reused and skipped lanes keep the valid evidence their comments already show.
   const validLaneIds = new Set(lanes.filter((lane) => ['reuse', 'skip'].includes(plans.get(lane.id).mode)).map((lane) => lane.id));
+  // Lanes that published a comment and failed only because every route's quota or balance ran out.
+  const quotaLaneIds = new Set();
   async function reviewAndPublish(lane) {
     const laneModel = lane.model;
     const result = await requestReview(lane);
@@ -1521,6 +1523,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       }
       posted++;
       if (status === 'valid') validLaneIds.add(lane.id);
+      else if (status === 'diagnostic' && result.onlyQuota) quotaLaneIds.add(lane.id);
       await statusPublisher.update(lane.id, status === 'valid' ? 'complete' : status === 'partial' ? 'partial' : result.onlyQuota ? 'quota' : 'failed',
         servedLabel, status === 'diagnostic' ? result.routeDetail || null
           : incremental ? `增量审核，自 ${incremental.state.head.slice(0, 7)}` : null, statusCoverage(result.record?.coverage));
@@ -1570,11 +1573,18 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
   //
   // Without the field, the original rule stands: every non-advisory lane must
   // have valid evidence. Repositories that have not opted in are unaffected.
+  //
+  // When fewer lanes are valid than required but at least one is, and every other lane failed only
+  // because its quotas or balances ran out, the round passes, labelled as degraded (the owner's
+  // decision, 2026-12-05): a spent plan lasts until it resets, and one real review beats none.
   const minValidLanes = reviewPolicy.min_valid_lanes;
   if (minValidLanes !== undefined) {
     const validLanes = lanes.filter((lane) => validLaneIds.has(lane.id));
+    const quotaOnly = lanes.filter((lane) => !validLaneIds.has(lane.id) && quotaLaneIds.has(lane.id)).length;
+    const gate = quorumOutcome({ valid: validLanes.length, quotaOnly, total: lanes.length, min: minValidLanes });
     console.log(`Quorum gate: ${validLanes.length}/${lanes.length} lane(s) published valid evidence, ${minValidLanes} required.`);
-    if (validLanes.length < minValidLanes) {
+    if (gate.degraded) console.log(`Quorum gate: degraded, ${validLanes.length}/${lanes.length} valid, the other lanes ran out of quota or balance.`);
+    if (!gate.met) {
       const missing = lanes
         .map((lane) => lane.id)
         .filter((laneId) => !validLaneIds.has(laneId));

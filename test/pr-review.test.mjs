@@ -3172,6 +3172,35 @@ r = await scenario(haikuSpent((call) => isHydrogen(call)
 check('google 402 shows the API balance banner', !r.error && r.captured.filter(isHydrogen).length === 1
   && laneBBody(r).includes('status=diagnostic') && laneBBody(r).includes('`google` 的 API 余额已用完')
   && r.statusUpdates.at(-1).includes('google API 余额已用完'));
+// The quota-degrade gate: when every other lane failed only because a quota or balance ran out, one valid
+// lane passes the round, labelled as degraded (the owner's decision, 2026-12-05).
+const onGoPlan = (call) => call.url.startsWith('https://lane-a.') || call.url.startsWith('https://lane-b.example.') || call.url.startsWith('https://lane-c.example.');
+r = await scenario((call) => onGoPlan(call) ? goQuotaReply() : healthy(call), geminiEnv, onTools());
+check('go quota on A and C, gemini valid on B passes degraded', !r.error && laneBBody(r).includes('status=valid')
+  && r.logs.some((line) => line.includes('Quorum gate: degraded, 1/3 valid, the other lanes ran out of quota or balance.'))
+  && r.statusUpdates.at(-1).includes('额度降级放行：其余 Lane 均因额度或余额用完未生成，本轮 1 路有效即可（门槛 2）。'));
+r = await scenario((call) => call.model === 'step-5' ? reply(503, 'unavailable') : onGoPlan(call) ? goQuotaReply() : healthy(call), geminiEnv, onTools());
+check('C times out instead of quota: run fails', /Only 1 of 3 lanes/.test(r.error?.message || '')
+  && !r.logs.some((line) => line.includes('Quorum gate: degraded')) && !r.statusUpdates.at(-1).includes('额度降级放行'));
+r = await scenario((call) => isHydrogen(call)
+  ? reply(429, '{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"Resource has been exhausted (e.g. check quota)."}}')
+  : onGoPlan(call) ? goQuotaReply() : healthy(call), geminiEnv, onTools());
+check('gemini rate-limited (not quota) with A/C quota: run fails', /Only 0 of 3 lanes/.test(r.error?.message || '')
+  && r.captured.some(isHydrogen) && !r.logs.some((line) => line.includes('Quorum gate: degraded')));
+const nebulaGeminiConfig = structuredClone(liveNebulaConfig);
+nebulaGeminiConfig.key_slots.B = ['anthropic', 'google'];
+nebulaGeminiConfig.lanes[1].routes = [{ provider: 'anthropic' }, { provider: 'opencode-go' }, { provider: 'google', model: structuredClone(HYDROGEN) }];
+const nebulaGeminiEnv = { PR_REVIEW_CONFIG: JSON.stringify(nebulaGeminiConfig),
+  LANE_B_KEY: providerBundle({ anthropic: 'anthropic-key-1', google: 'gemini-test-key' }),
+  LANE_B_API_BASE: providerBundle({ anthropic: 'https://lane-b.anthropic.example.test/v1', google: GOOGLE_BASE }),
+  LANE_C_KEY: 'openai-test-key', LANE_C_API_BASE: 'https://lane-c.openai.example.test/v1' };
+const anthropicSpent = () => reply(400, '{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."}}');
+r = await scenario((call) => call.url.startsWith('https://lane-a.') ? goQuotaReply()
+  : call.url.startsWith('https://lane-b.anthropic.') ? anthropicSpent() : healthy(call), nebulaGeminiEnv);
+check('NebulaLab: go and anthropic quota, gemini B and openai C valid passes without degrade', !r.error
+  && r.captured.filter(isHydrogen).length === 1 && laneBBody(r).includes('status=valid') && laneComment(r, 'C').includes('status=valid')
+  && r.logs.some((line) => line.includes('Quorum gate: 2/3')) && !r.logs.some((line) => line.includes('Quorum gate: degraded'))
+  && !r.statusUpdates.at(-1).includes('额度降级放行'));
 // A round Hydrogen served stays the lane's record: once Go is back, the next commit gets an incremental review.
 r = await scenario(haikuSpent(healthy), geminiEnv, onTools(atHead(H1, { files: [srcFile(), testFile(), otherFile()] })));
 const geminiRound = ['A', 'B', 'C'].map((lane) => ({ body: laneComment(r, lane) }));

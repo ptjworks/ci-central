@@ -1336,6 +1336,10 @@ var require_review_status = __commonJS({
     };
     var VALID_STATES = /* @__PURE__ */ new Set(["complete", "reused", "unchanged"]);
     var cell = (text) => String(text ?? "").replace(/[|`<>\r\n]/g, " ");
+    function quorumOutcome2({ valid, quotaOnly, total, min }) {
+      const degraded = valid < min && valid >= 1 && valid + quotaOnly === total;
+      return { met: valid >= min || degraded, degraded };
+    }
     function createStatusPublisher2({
       github,
       owner,
@@ -1390,6 +1394,8 @@ var require_review_status = __commonJS({
       }
       function body() {
         const valid = [...rows].filter(([, row]) => VALID_STATES.has(row.state));
+        const quotaOnly = [...rows].filter(([, row]) => row.state === "quota").length;
+        const degraded = Boolean(quorum) && quorumOutcome2({ valid: valid.length, quotaOnly, total: lanes.length, min: quorum }).degraded;
         return [
           MARKER,
           `<!-- ai-pr-review-status-head:${head} workflow:${workflow} run:${runId} -->`,
@@ -1407,6 +1413,7 @@ var require_review_status = __commonJS({
           "",
           ...skipped ? ["\u672C\u63D0\u4EA4\u6CA1\u6709\u53EF\u5BA1\u67E5\u7684\u6587\u672C\u8865\u4E01\uFF08\u4E8C\u8FDB\u5236\u3001\u7EAF\u91CD\u547D\u540D\u6216\u8865\u4E01\u4E0D\u53EF\u7528\uFF09\uFF0C\u672A\u8BF7\u6C42\u6A21\u578B\uFF1B\u8FD9\u4E0D\u662F\u5BA1\u6838\u5931\u8D25\uFF0C\u4E5F\u4E0D\u4EE3\u8868\u5DF2\u5BA1\u6838\u6216\u5DF2\u6279\u51C6\u3002"] : [
             `\u6709\u6548\u53D1\u5E03\uFF1A${valid.length}/${lanes.length}${quorum ? `\uFF1B\u81F3\u5C11\u9700\u8981 ${quorum} \u8DEF` : ""}\u3002`,
+            ...degraded ? [`\u989D\u5EA6\u964D\u7EA7\u653E\u884C\uFF1A\u5176\u4F59 Lane \u5747\u56E0\u989D\u5EA6\u6216\u4F59\u989D\u7528\u5B8C\u672A\u751F\u6210\uFF0C\u672C\u8F6E ${valid.length} \u8DEF\u6709\u6548\u5373\u53EF\uFF08\u95E8\u69DB ${quorum}\uFF09\u3002`] : [],
             ...coverageParagraph(valid),
             "quorum \u8868\u793A\u672C\u6B21\u5BA1\u6838\u8BC1\u636E\u5DF2\u751F\u6210\uFF0C\u4E0D\u8868\u793A\u6A21\u578B\u7ED3\u8BBA\u6B63\u786E\u6216\u4EBA\u5DE5\u6279\u51C6\u3002"
           ],
@@ -1446,7 +1453,7 @@ var require_review_status = __commonJS({
         return publish();
       } };
     }
-    module2.exports = { createStatusPublisher: createStatusPublisher2, MARKER };
+    module2.exports = { createStatusPublisher: createStatusPublisher2, quorumOutcome: quorumOutcome2, MARKER };
   }
 });
 
@@ -1815,7 +1822,7 @@ var { validateConfig, keySlotFor } = require_index();
 var { readCredentials } = require_review_credentials();
 var { packDiff, packIncremental, packIncrementalExtras, riskOrder, collectIssues, excerpt, enrichWorkflows } = require_review_context();
 var { PROMPT_VERSION, buildSystemPrompt, reviewJsonSchema, parseReview, renderReview, renderPartialReview, reconcileFullReview } = require_review_report();
-var { createStatusPublisher } = require_review_status();
+var { createStatusPublisher, quorumOutcome } = require_review_status();
 var {
   diffIdentity,
   changedSince,
@@ -3136,6 +3143,7 @@ ${fence}
   let posted = 0;
   let staleReview = false;
   const validLaneIds = new Set(lanes.filter((lane) => ["reuse", "skip"].includes(plans.get(lane.id).mode)).map((lane) => lane.id));
+  const quotaLaneIds = /* @__PURE__ */ new Set();
   async function reviewAndPublish(lane) {
     const laneModel = lane.model;
     const result = await requestReview(lane);
@@ -3253,6 +3261,7 @@ ${fence}
       }
       posted++;
       if (status === "valid") validLaneIds.add(lane.id);
+      else if (status === "diagnostic" && result.onlyQuota) quotaLaneIds.add(lane.id);
       await statusPublisher.update(
         lane.id,
         status === "valid" ? "complete" : status === "partial" ? "partial" : result.onlyQuota ? "quota" : "failed",
@@ -3284,8 +3293,11 @@ ${fence}
   const minValidLanes = reviewPolicy.min_valid_lanes;
   if (minValidLanes !== void 0) {
     const validLanes = lanes.filter((lane) => validLaneIds.has(lane.id));
+    const quotaOnly = lanes.filter((lane) => !validLaneIds.has(lane.id) && quotaLaneIds.has(lane.id)).length;
+    const gate = quorumOutcome({ valid: validLanes.length, quotaOnly, total: lanes.length, min: minValidLanes });
     console.log(`Quorum gate: ${validLanes.length}/${lanes.length} lane(s) published valid evidence, ${minValidLanes} required.`);
-    if (validLanes.length < minValidLanes) {
+    if (gate.degraded) console.log(`Quorum gate: degraded, ${validLanes.length}/${lanes.length} valid, the other lanes ran out of quota or balance.`);
+    if (!gate.met) {
       const missing = lanes.map((lane) => lane.id).filter((laneId) => !validLaneIds.has(laneId));
       throw new Error(`Only ${validLanes.length} of ${lanes.length} lanes produced valid review evidence at head ${reviewHeadSha}; ${minValidLanes} required. Without evidence: ${missing.map((laneId) => `Lane ${laneId}`).join(", ")}.`);
     }
