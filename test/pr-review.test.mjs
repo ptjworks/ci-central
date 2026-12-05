@@ -3220,18 +3220,42 @@ const unprovisionedRow = r.statusUpdates.at(-1)?.split('\n').find((line) => line
 check('an unprovisioned route keeps the lane out of quota-only', r.captured.filter(isHydrogen).length === 1
   && !r.captured.some((call) => call.model === 'claude-haiku-5-5') && unprovisionedRow.includes('审核未生成')
   && !unprovisionedRow.includes('供应商额度用尽') && unprovisionedRow.includes('opencode-go 所用的 Lane A 槽位未配置'));
-// Every model a lane may ask must take the whole change since the review, the Gemini route included: a change
-// that fits Haiku's 1,200,000 characters but not Hydrogen's 260,000 is reviewed in full (ci-central #104 review).
-// The file stays under the 200,000-byte full-text cap, so only the budget decides.
+// The lane's own model plans the incremental round (ci-central #104 final review, option a): a change that fits
+// Haiku's 1,200,000 characters but not Hydrogen's 260,000 stays incremental on Go, so the Go quota is not spent
+// on a full review Gemini never takes part in. The file stays under the 200,000-byte full-text cap.
 const bigSince = { filename: 'src/a.ts', status: 'modified', additions: 25000, deletions: 1,
   patch: ['@@ -1,1 +1,25000 @@', '-old();', ...Array.from({ length: 25000 }, (_, i) => `+w${i};`)].join('\n') };
 const bigSinceText = Array.from({ length: 25000 }, (_, i) => `w${i};`).join('\n');
 r = await scenario(healthy, geminiEnv, onTools(atHead(H1, { files: [srcFile(), testFile(), hydrogenBigFile] })));
 const bigRound = ['A', 'B', 'C'].map((lane) => ({ body: laneComment(r, lane) }));
-r = await scenario(healthy, geminiEnv, onTools(atHead(H2, { files: [bigSince, testFile(), hydrogenBigFile], commits: linearTo(H2),
-  compare: { [`${H1}...${H2}`]: linearCompare(H1, H2, [bigSince]) }, contents: { 'src/a.ts': bigSinceText }, comments: bigRound })));
-check('a change past the gemini route budget makes lane B review in full', readState(bigRound[1].body, 'B')?.head === H1
-  && r.logs.some((line) => line.startsWith('[Lane B] plan=full reason=over-budget'))
-  && !r.logs.some((line) => line.startsWith('[Lane B] plan=incremental')));
+const bigH2 = (comments) => onTools(atHead(H2, { files: [bigSince, testFile(), hydrogenBigFile], commits: linearTo(H2),
+  compare: { [`${H1}...${H2}`]: linearCompare(H1, H2, [bigSince]) }, contents: { 'src/a.ts': bigSinceText }, comments }));
+r = await scenario(healthy, geminiEnv, bigH2(bigRound));
+const bigHaiku = r.captured.find((call) => call.model === 'claude-haiku-5-5');
+check('a change past the gemini route budget stays incremental for the lane model', readState(bigRound[1].body, 'B')?.head === H1
+  && r.logs.some((line) => line.startsWith('[Lane B] plan=incremental'))
+  && bigHaiku && isIncremental(bigHaiku) && userText(bigHaiku.body).includes('w24999;') && !r.captured.some(isHydrogen)
+  && readState(laneBBody(r), 'B')?.mode === 'incremental');
+// When Go cannot serve that round, Hydrogen takes it in full within its own budget instead of a cut-down
+// incremental pack; the record and the comment say full, so the next round compares against what it saw.
+r = await scenario(haikuSpent(healthy), geminiEnv, bigH2(bigRound));
+const bigHydrogen = r.captured.find(isHydrogen);
+const bigHydrogenRow = r.statusUpdates.at(-1)?.split('\n').find((line) => line.startsWith('| B |')) || '';
+check('gemini reviews in full when the incremental change exceeds its budget', !r.error
+  && r.logs.some((line) => line.startsWith('[Lane B] plan=incremental'))
+  && bigHydrogen && !isIncremental(bigHydrogen) && userText(bigHydrogen.body).includes('Changed files and patches:')
+  && userText(bigHydrogen.body).length < 260000 + 40000
+  && laneBBody(r).includes('status=valid') && !laneBBody(r).includes('♻️ 增量审核') && !laneBBody(r).includes('· 增量')
+  && laneBBody(r).includes('增量材料超出 `Gemini 4 Hydrogen` 的上下文预算，本轮由它完整审核')
+  && readState(laneBBody(r), 'B')?.mode === 'full' && readState(laneBBody(r), 'B')?.served_model === 'gemini-4-hydrogen'
+  && bigHydrogenRow.includes('增量材料超出兜底模型预算，完整审核') && !bigHydrogenRow.includes('增量审核，自')
+  && r.logs.some((line) => line.includes('[Lane B] the change since') && line.includes('does not fit 260000 characters')));
+// A change that fits Hydrogen's budget stays incremental when Hydrogen serves it.
+r = await scenario(haikuSpent(healthy), geminiEnv, onTools(atHead(H2, { files: [srcFile('run(user, tenant)'), testFile(), otherFile()], commits: linearTo(H2),
+  compare: { [`${H1}...${H2}`]: sinceH1 }, contents: { 'src/a.ts': srcText }, comments: geminiRound })));
+const smallHydrogen = r.captured.find(isHydrogen);
+check('gemini reviews incrementally when the change fits its budget', !r.error && smallHydrogen && isIncremental(smallHydrogen)
+  && laneBBody(r).includes('status=valid') && laneBBody(r).includes('♻️ 增量审核')
+  && readState(laneBBody(r), 'B')?.mode === 'incremental' && readState(laneBBody(r), 'B')?.served_model === 'gemini-4-hydrogen');
 
 if (checks.some((value) => !value)) process.exitCode = 1;

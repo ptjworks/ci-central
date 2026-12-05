@@ -2311,16 +2311,25 @@ ${reportingCalibration}` : text;
     "",
     `End of supplied material. Reply with only the single JSON object defined by ${PROMPT_VERSION} in the system message, including previous_findings; a Markdown review cannot be accepted.`
   ].join("\n");
-  function contextFor(model, laneId = model.review_lane_id) {
-    const incremental = laneId === void 0 ? void 0 : incrementalContexts.get(laneId);
-    if (!incremental) return fullContextFor(model);
+  function incrementalPackFor(incremental, model, laneId) {
     const budget = budgetOf(model);
     if (!incremental.packs.has(budget)) {
       const core = packIncremental(incremental.since.changes, budget);
       const pack = incremental.extras.length ? packIncrementalExtras(core, incremental.extras, budget, fullPackFor(model).packedChars) : core;
-      incremental.packs.set(budget, { pack, user: buildIncrementalUser(incremental, pack) });
+      if (core.omittedHunks) {
+        console.log(`[Lane ${laneId}] the change since ${incremental.state.head.slice(0, 7)} does not fit ${budget} characters (${core.omittedHunks} complete hunk(s) over); a model with this budget reviews this round in full.`);
+      }
+      incremental.packs.set(budget, { pack, fits: !core.omittedHunks, user: buildIncrementalUser(incremental, pack) });
     }
     return incremental.packs.get(budget);
+  }
+  function incrementalFor(model, laneId = model.review_lane_id) {
+    const incremental = laneId === void 0 ? void 0 : incrementalContexts.get(laneId);
+    return incremental && incrementalPackFor(incremental, model, laneId).fits ? incremental : void 0;
+  }
+  function contextFor(model, laneId = model.review_lane_id) {
+    const incremental = incrementalFor(model, laneId);
+    return incremental ? incrementalPackFor(incremental, model, laneId) : fullContextFor(model);
   }
   let replySources;
   function loadReviewReplies() {
@@ -2368,9 +2377,7 @@ ${reportingCalibration}` : text;
       const fullPack = fullPackFor(lane.model);
       const sincePatchChars = since.changes ? since.sinceChars : 0;
       if (since.changes?.length && sincePatchChars <= INCREMENTAL_SHARE_LIMIT * fullPatchChars) await (since.texts ??= fetchTexts(since));
-      const askable = [lane.model, ...lane.routes.filter((route) => route.model).map((route) => route.model)];
-      const planBudget = Math.min(...askable.map(budgetOf));
-      const sincePack = since.changes ? packIncremental(since.changes, planBudget) : null;
+      const sincePack = since.changes ? packIncremental(since.changes, budgetOf(lane.model)) : null;
       const missingText = since.changes ? since.changes.filter((change) => change.status !== "removed" && typeof change.patch === "string" && change.patch && typeof change.full_text !== "string").length : 0;
       const decision = !since.changes ? { incremental: false, reason: since.reason } : chooseIncremental({
         changedFiles: since.changes.length,
@@ -2403,7 +2410,7 @@ ${reportingCalibration}` : text;
       if (fullReasons[plan.reason]) initialStatus.set(lane.id, { state: "running", detail: fullReasons[plan.reason] });
     }
   }
-  if ([...plans.values()].some((plan) => plan.mode === "full")) {
+  if ([...plans.values()].some((plan) => plan.mode === "full") || lanes.some((lane) => incrementalContexts.has(lane.id) && lane.routes.some((route) => route.model))) {
     const [reviews, reviewComments] = await loadReviewReplies();
     if (!reviews || !reviewComments) {
       fullReplyLines = ["Replies from the PR author or maintainers: unavailable in this run; do not assume there are none.", ""];
@@ -2436,7 +2443,7 @@ ${reportingCalibration}` : text;
     if (!text) return "";
     return text.replace(/<think>[\s\S]*?<\/think>/gi, "").replace(/<\/?think>/gi, "").trim();
   }
-  const laneMode = (model) => ({ incremental: incrementalContexts.has(model.review_lane_id) });
+  const laneMode = (model) => ({ incremental: Boolean(incrementalFor(model)) });
   function basePayload(model) {
     const throttled = model.context_profile === "kimi-k3-throttled";
     const messages = [
@@ -2714,7 +2721,7 @@ ${requestError || ""}`;
   function validateAndRender(lane, text, model, complete, finishReason) {
     const supplied = contextFor(model, lane.id).pack;
     if (!complete) return { text: renderPartialReview(text, { ...supplied, textPatchFiles, issues: issues.manifest, finishReason }) };
-    const incremental = incrementalContexts.get(lane.id);
+    const incremental = incrementalFor(model, lane.id);
     const report = parseReview(text, supplied, incremental ? { previous: incremental.state.findings, replyIds: incremental.replyIds, removedFiles } : {});
     const state = laneRecords.get(lane.id)?.state;
     let previous = incremental?.state.findings ?? [];
@@ -2950,6 +2957,8 @@ ${requestError || ""}`;
                 servedBy: model2,
                 servedVia,
                 servedKey,
+                // The model that wrote it: the lane's, or the one a later route brings.
+                servedModel: served,
                 // The slow first stream this review replaced on the same provider.
                 slowResend: resend ? resend.slow : null,
                 // Why the lane's first route could not serve, when it was a spent plan.
@@ -3184,7 +3193,11 @@ ${fence}
     if (isFirstPass) {
       banner.push(`> \u2139\uFE0F \u8FD9\u662F\u672C PR \u7684\u9996\u6B21\u5BA1\u6838\uFF0C\u7531 \`${servedBy.label}\` \u5B8C\u6210\uFF1B\u540E\u7EED\u63D0\u4EA4\u7531 \`${laneModel.label}\` \u5BA1\u6838\uFF0C\u672C\u6761\u9996\u5BA1\u4F1A\u6298\u53E0\u4FDD\u7559\u5728\u8BC4\u8BBA\u5E95\u90E8\u3002`);
     }
-    const incremental = status === "valid" ? incrementalContexts.get(lane.id) : void 0;
+    const incremental = status === "valid" ? incrementalFor(result.servedModel ?? servedBy, lane.id) : void 0;
+    const fullInstead = status === "valid" && !incremental && incrementalContexts.has(lane.id);
+    if (fullInstead) {
+      banner.push(`> \u2139\uFE0F \u589E\u91CF\u6750\u6599\u8D85\u51FA \`${crossLabel ?? servedBy.label}\` \u7684\u4E0A\u4E0B\u6587\u9884\u7B97\uFF0C\u672C\u8F6E\u7531\u5B83\u5B8C\u6574\u5BA1\u6838\u3002`);
+    }
     if (incremental) {
       const { state, since, replies } = incremental;
       banner.push(`> \u267B\uFE0F \u589E\u91CF\u5BA1\u6838\uFF1A\u53EA\u5BA1\u67E5\u81EA\u4E0A\u6B21\u6709\u6548\u5BA1\u6838\uFF08\u63D0\u4EA4 \`${state.head.slice(0, 7)}\`\uFF09\u4EE5\u6765 PR \u81EA\u8EAB\u7684\u6539\u52A8\uFF0C\u5171 ${since.changes.length} \u4E2A\u6587\u4EF6\uFF0C\u6BCF\u4E2A\u6587\u4EF6\u9644\u5B8C\u6574\u7684 PR \u6539\u52A8\u548C\u5B8C\u6574\u5F53\u524D\u6587\u672C${since.kind === "pr" ? "\uFF08\u6B64\u540E\u7684\u63D0\u4EA4\u65E0\u6CD5\u5355\u72EC\u6BD4\u8F83\uFF0C\u4F8B\u5982\u671F\u95F4\u5408\u5E76\u6216\u53D8\u57FA\u8FC7\uFF09" : "\uFF08\u4E0D\u542B\u4ECE\u5176\u4ED6\u5206\u652F\u5408\u5165\u7684\u6539\u52A8\uFF0C\u5E76\u6807\u51FA\u6B64\u540E\u6539\u52A8\u7684\u884C\uFF09"}\uFF0C\u5E76\u590D\u6838\u4E0A\u4E00\u8F6E\u7684 ${state.findings.length} \u6761\u53D1\u73B0${replies.items.length ? `\u4E0E ${replies.items.length} \u6761\u4F5C\u8005\u6216\u7EF4\u62A4\u8005\u56DE\u590D` : ""}\u3002\u9700\u8981\u5B8C\u6574\u5BA1\u6838\u65F6\u8BC4\u8BBA \`/review\`\u3002`);
@@ -3198,7 +3211,7 @@ ${fence}
       base: pull.base.ref,
       prompt: PROMPT_VERSION,
       model: servedBy.id,
-      mode: incrementalContexts.has(lane.id) ? "incremental" : "full",
+      mode: incremental ? "incremental" : "full",
       at: contextAt,
       served_model: servedModelId,
       served_provider: servedVia?.provider ?? ownProvider(lane),
@@ -3280,7 +3293,7 @@ ${fence}
         lane.id,
         status === "valid" ? "complete" : status === "partial" ? "partial" : result.onlyQuota ? "quota" : "failed",
         servedLabel,
-        status === "diagnostic" ? result.routeDetail || null : incremental ? `\u589E\u91CF\u5BA1\u6838\uFF0C\u81EA ${incremental.state.head.slice(0, 7)}` : null,
+        status === "diagnostic" ? result.routeDetail || null : incremental ? `\u589E\u91CF\u5BA1\u6838\uFF0C\u81EA ${incremental.state.head.slice(0, 7)}` : fullInstead ? "\u589E\u91CF\u6750\u6599\u8D85\u51FA\u515C\u5E95\u6A21\u578B\u9884\u7B97\uFF0C\u5B8C\u6574\u5BA1\u6838" : null,
         statusCoverage(result.record?.coverage)
       );
       console.log(`${currentComment ? "Updated" : "Created"} AI PR Review comment ${publishedComment.id} for Lane ${lane.id} with status=${status}.`);
