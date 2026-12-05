@@ -4,7 +4,7 @@ const { validateConfig, keySlotFor } = require('./index.js');
 const { readCredentials } = require('./review-credentials.js');
 const { packDiff, packIncremental, packIncrementalExtras, riskOrder, collectIssues, excerpt, enrichWorkflows } = require('./review-context.js');
 const { PROMPT_VERSION, buildSystemPrompt, reviewJsonSchema, parseReview, renderReview, renderPartialReview, reconcileFullReview } = require('./review-report.js');
-const { createStatusPublisher } = require('./review-status.js');
+const { createStatusPublisher, quorumOutcome } = require('./review-status.js');
 const { diffIdentity, changedSince, sinceReviewScope, encodeState, readState, collectReplies, runsRecordedModel, planLane,
   chooseIncremental, nextFindings, sinceLines, previousCoverage, reviewCoverage, INCREMENTAL_SHARE_LIMIT } = require('./review-incremental.js');
 
@@ -526,7 +526,11 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       if (since.changes?.length && sincePatchChars <= INCREMENTAL_SHARE_LIMIT * fullPatchChars) await (since.texts ??= fetchTexts(since));
       // Every model the lane may ask must take the whole material: the change since the review and
       // the complete text of each changed file. Nothing is cut down; otherwise the lane reviews in full.
-      const sincePack = since.changes ? packIncremental(since.changes, budgetOf(lane.model)) : null;
+      // A route with its own model (Gemini 4 Hydrogen, 2026-12-05) is asked too, so the tightest budget
+      // decides (ci-central #104 review).
+      const askable = [lane.model, ...lane.routes.filter((route) => route.model).map((route) => route.model)];
+      const planBudget = Math.min(...askable.map(budgetOf));
+      const sincePack = since.changes ? packIncremental(since.changes, planBudget) : null;
       const missingText = since.changes ? since.changes.filter((change) => change.status !== 'removed'
         && typeof change.patch === 'string' && change.patch && typeof change.full_text !== 'string').length : 0;
       const decision = !since.changes ? { incremental: false, reason: since.reason }
@@ -669,9 +673,12 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
 
   // A fallback may name its own protocol; it still uses the lane's credentials.
   const protocolOf = (lane, model) => model.protocol ?? lane.protocol;
-  // Direct Google API lanes keep the original single generateContent request. Gemini
-  // through Go streams via the SDK client, which also applies the lane's egress.
-  const legacyGoogle = (lane, model) => protocolOf(lane, model) === 'google-generate-content' && ownProvider(lane) !== 'opencode-go';
+  // A lane on the Gemini protocol whose first route is the Google API keeps the original single
+  // generateContent request when it connects directly. Gemini through Go, a route that brings its own
+  // Gemini model (Lane B's last route from 2026-12-05) and any proxied Google request stream through
+  // the SDK client, which also applies the route's egress.
+  const legacyGoogle = (lane, model) => lane.protocol === 'google-generate-content'
+    && protocolOf(lane, model) === 'google-generate-content' && ownProvider(lane) !== 'opencode-go';
   // Go serves Gemini only under /inference/go/v1; the Lane secret names the /zen/go/v1 root.
   function goGoogleBase(baseUrl) {
     const url = new URL(baseUrl);
@@ -718,7 +725,9 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       // Command Code's spent credits: a 400 "You have insufficient credits to make this request",
       // the same for every model and protocol (seen 2026-11-03).
       || (provider === 'command-code' && status === 400
-        && (text.includes('"credit":"exhausted"') || /\binsufficient credits\b/.test(text)));
+        && (text.includes('"credit":"exhausted"') || /\binsufficient credits\b/.test(text)))
+      // A spent Gemini Prepay balance: 402, or the SDK client's boolean for it (2026-12-05).
+      || (provider === 'google' && (status === 402 || text.includes('"credit":"exhausted"')));
     const authenticationFailed = status === 401 || (
       status === 403
       && /(invalid[_ -]?api[_ -]?key|authentication|unauthori[sz]ed)/i.test(text)
@@ -779,6 +788,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     let localDeadline = false;
     let slowChars = null;
     let quota = null;
+    let legacy = false;
     try {
       const credentials = credentialsFor(route.credentialLane, route.provider);
       const apiKey = credentials.keys[route.keyIndex ?? 0];
@@ -825,8 +835,27 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
         proxyUrl = process.env.NEBULA_REVIEW_PROXY_URL;
         console.log(`[Lane ${lane.id}/${route.modelId}] egress=tw-proxy`);
       }
+      if (route.provider === 'google' && process.env.RUNNER_ENVIRONMENT === 'github-hosted') {
+        // GitHub's own network reaches Google directly, whatever runner-wide proxy is set.
+        proxyUrl = undefined;
+        console.log(`[Lane ${lane.id}/${route.modelId}] egress=github-hosted-direct`);
+      } else if (route.provider === 'google') {
+        // From our own machines Gemini leaves only through the szlab mihomo (its Gemini rule goes out
+        // through the Taiwan exit first); the VPS proxy or a direct connection is refused.
+        let proxy;
+        try { proxy = new URL(process.env.NEBULA_REVIEW_PROXY_URL); } catch { /* Refused below. */ }
+        if (process.env.RUNNER_ENVIRONMENT !== 'self-hosted' || !proxy || proxy.protocol !== 'http:'
+            || proxy.hostname !== '192.168.122.1' || proxy.port !== '17890' || proxy.username || proxy.password
+            || proxy.search || proxy.hash || !['', '/'].includes(proxy.pathname)) {
+          throw new Error(`Lane ${lane.id} sends Google requests from a self-hosted runner only through the szlab egress; refusing any other route.`);
+        }
+        proxyUrl = process.env.NEBULA_REVIEW_PROXY_URL;
+        console.log(`[Lane ${lane.id}/${route.modelId}] egress=approved-proxy`);
+      }
       const protocol = protocolOf(lane, model);
-      response = legacyGoogle(lane, model) ? await fetch(`${credentials.baseUrl}/models/${encodeURIComponent(model.id)}:generateContent`, {
+      // The direct generateContent request cannot use a proxy, so a proxied Google request streams instead.
+      legacy = legacyGoogle(lane, model) && !proxyUrl;
+      response = legacy ? await fetch(`${credentials.baseUrl}/models/${encodeURIComponent(model.id)}:generateContent`, {
         method: 'POST',
         redirect: 'error',
         signal: controller.signal,
@@ -878,8 +907,9 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     const usable = response?.ok && !requestError && failure.kind !== 'gateway-blocked';
     // A quota read from a raw body (no SDK verdict) still names the plan, without a window or reset.
     if (!usable && failure.kind === 'quota-exhausted') {
-      // Command Code's 429 is its plan window; its 400 is the spent credits.
-      quota ??= route.provider === 'anthropic' || (route.provider === 'command-code' && response?.status === 400) ? { credit: true } : {};
+      // Command Code's 429 is its plan window; its 400 is the spent credits. A Google quota the SDK client
+      // named no window for is its spent Prepay balance.
+      quota ??= ['anthropic', 'google'].includes(route.provider) || (route.provider === 'command-code' && response?.status === 400) ? { credit: true } : {};
     }
     const elapsedMs = Date.now() - startedAt;
     console.log(`[Lane ${lane.id}/${route.modelId}] attempt ${attempt} elapsed_ms=${elapsedMs} status=${response?.status ?? httpStatus ?? 'request failed'} error_code=${errorCode || 'none'}${usable ? '' : ` unserved=${unserved}`}`);
@@ -888,18 +918,21 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     }
     return { response, responseText, requestError, attempts: attempt, failureKind: usable ? '' : failure.kind,
       unserved: !usable && unserved, httpStatus: response?.status ?? httpStatus, retryAfterMs, localDeadline, elapsedMs, errorCode,
-      quota: usable ? null : quota, windowMs, slowChars: usable ? null : slowChars };
+      quota: usable ? null : quota, windowMs, slowChars: usable ? null : slowChars, legacy };
   }
 
   // A later route of the lane: the same model on another provider, through the slot that holds
   // that provider's keys, on its first key. Another lane's spent keys are never read: lanes run in
   // parallel, so they would make the account depend on timing.
   function laterRoute(lane, model, route) {
-    const via = routeTo(lane, model, route);
+    const via = routeTo(lane, route.model ?? model, route);
     if (!via) {
       console.log(`[Lane ${lane.id}/${model.id}] the ${route.provider} route is configured, but the Lane ${slotOf(lane, route.provider)} secret slot is not provisioned.`);
       return null;
     }
+    // A route that brings its own model (Gemini 4 Hydrogen on Google, 2026-12-05) serves that model, with
+    // its own options, context budget and window, under the model's label.
+    if (route.model) return { ...via, label: route.model.label, model: route.model };
     // A label marks an explicitly different model, not a provider alias.
     const sameModel = via.modelId === model.id || via.modelId.endsWith(`/${model.id}`);
     return { ...via, label: route.label ?? (sameModel ? undefined : via.modelId) };
@@ -927,9 +960,9 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       since: incremental.state.head, previous: incremental.state.findings, changedFiles: incremental.since.changes.length,
       unchangedFiles: incremental.since.unchanged.length, reviewedBefore: incremental.unchangedReview?.reviewed.length } } : {}) }) };
   }
-  function extractReview(lane, model, responseText) {
+  function extractReview(lane, model, responseText, legacy) {
     const payload = JSON.parse(responseText);
-    if (legacyGoogle(lane, model)) {
+    if (legacy) {
       const candidate = payload?.candidates?.[0];
       const parts = Array.isArray(candidate?.content?.parts) ? candidate.content.parts : [];
       const content = stripThinking(parts
@@ -1078,6 +1111,18 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       } : note;
       if (!routeNotes.some((existing) => existing.key === reason.key)) routeNotes.push(reason);
     }
+    // A configured route whose slot holds no credentials is a setup failure, not a spent quota. The
+    // comment still names the spent quotas, but the lane is not quota-only in the status table, so the
+    // degraded pass cannot admit it (ci-central #104 review).
+    let unprovisioned = false;
+    function noteUnprovisioned(route) {
+      unprovisioned = true;
+      const key = `${route.provider}:slot`;
+      if (!routeNotes.some((existing) => existing.key === key)) {
+        routeNotes.push({ key, text: `${route.provider} 所用的 Lane ${slotOf(lane, route.provider) ?? lane.id} 槽位未配置` });
+      }
+    }
+    if (!own) noteUnprovisioned(first);
     // One model on one stage: the stage provider's first key this lane has not seen fail, each later
     // key of that slot after an account failure, then, for the lane's model on its first route, the
     // later routes.
@@ -1099,7 +1144,10 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       const keysTried = new Set();
       for (const { cross, key, from, resend } of steps) {
         const via = cross ? laterRoute(lane, model, cross) : null;
-        if (cross && !via) continue;
+        if (cross && !via) {
+          noteUnprovisioned(cross);
+          continue;
+        }
         if (via) {
           console.log(`[Lane ${lane.id}/${model.id}] no usable review from ${first.provider}; sending the same request once to ${via.modelId} on ${via.provider} through the Lane ${via.credentialLane} secret slot.`);
           await statusPublisher.update(lane.id, via.label ? 'cross_model' : 'cross', `${via.modelId} @ ${via.provider}`, ownQuota?.status);
@@ -1118,7 +1166,9 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
         // A resend gets what is left of the first request's window, counted to the same end time,
         // under a fresh session so a gateway that keeps a session on one backend draws again.
         const resendWindowMs = resend ? Math.max(1, resend.endsAt - Date.now()) : undefined;
-        const outcome = await callModel(lane, model, { route,
+        // The model this request serves: the lane's, or the one a later route brings.
+        const served = via?.model ?? model;
+        const outcome = await callModel(lane, served, { route,
           ...(resend ? { windowMs: resendWindowMs, spentMs: resend.totalMs - resendWindowMs, sessionSuffix: '-resend' } : {}),
           ...(checkSlow ? { slowStream: { afterMs: first.slow_resend.after_ms, minCharsPerSecond: first.slow_resend.min_chars_per_second } } : {}) });
         const attemptLabel = via ? `${model.id} via ${via.provider} ${via.modelId}`
@@ -1144,7 +1194,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
         if (quotaNote && !quotaNotes.some((note) => note.key === quotaKey)) quotaNotes.push({ key: quotaKey, provider: route.provider, ...quotaNote });
         if (response?.ok && !requestError && failureKind !== 'gateway-blocked') {
           try {
-            const { review, record, reasoningLength, reasoningUnit, complete, finishReason } = extractReview(lane, model, responseText);
+            const { review, record, reasoningLength, reasoningUnit, complete, finishReason } = extractReview(lane, served, responseText, outcome.legacy);
             if (review && complete) {
               return {
                 lane,
@@ -1355,7 +1405,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     ].join('\n');
 
     return { lane, servedBy: null, review, reasoningLength: 0, status: 'diagnostic',
-      routeDetail: routeNotes.map((note) => note.text).join('；'), onlyQuota: allQuota };
+      routeDetail: routeNotes.map((note) => note.text).join('；'), onlyQuota: allQuota && !unprovisioned };
   }
 
   // Context collection can take long enough for another push to land. Re-read the
@@ -1377,6 +1427,8 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
   let staleReview = false;
   // Reused and skipped lanes keep the valid evidence their comments already show.
   const validLaneIds = new Set(lanes.filter((lane) => ['reuse', 'skip'].includes(plans.get(lane.id).mode)).map((lane) => lane.id));
+  // Lanes that published a comment and failed only because every route's quota or balance ran out.
+  const quotaLaneIds = new Set();
   async function reviewAndPublish(lane) {
     const laneModel = lane.model;
     const result = await requestReview(lane);
@@ -1490,6 +1542,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       }
       posted++;
       if (status === 'valid') validLaneIds.add(lane.id);
+      else if (status === 'diagnostic' && result.onlyQuota) quotaLaneIds.add(lane.id);
       await statusPublisher.update(lane.id, status === 'valid' ? 'complete' : status === 'partial' ? 'partial' : result.onlyQuota ? 'quota' : 'failed',
         servedLabel, status === 'diagnostic' ? result.routeDetail || null
           : incremental ? `增量审核，自 ${incremental.state.head.slice(0, 7)}` : null, statusCoverage(result.record?.coverage));
@@ -1539,11 +1592,18 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
   //
   // Without the field, the original rule stands: every non-advisory lane must
   // have valid evidence. Repositories that have not opted in are unaffected.
+  //
+  // When fewer lanes are valid than required but at least one is, and every other lane failed only
+  // because its quotas or balances ran out, the round passes, labelled as degraded (the owner's
+  // decision, 2026-12-05): a spent plan lasts until it resets, and one real review beats none.
   const minValidLanes = reviewPolicy.min_valid_lanes;
   if (minValidLanes !== undefined) {
     const validLanes = lanes.filter((lane) => validLaneIds.has(lane.id));
+    const quotaOnly = lanes.filter((lane) => !validLaneIds.has(lane.id) && quotaLaneIds.has(lane.id)).length;
+    const gate = quorumOutcome({ valid: validLanes.length, quotaOnly, total: lanes.length, min: minValidLanes });
     console.log(`Quorum gate: ${validLanes.length}/${lanes.length} lane(s) published valid evidence, ${minValidLanes} required.`);
-    if (validLanes.length < minValidLanes) {
+    if (gate.degraded) console.log(`Quorum gate: degraded, ${validLanes.length}/${lanes.length} valid, the other lanes ran out of quota or balance.`);
+    if (!gate.met) {
       const missing = lanes
         .map((lane) => lane.id)
         .filter((laneId) => !validLaneIds.has(laneId));

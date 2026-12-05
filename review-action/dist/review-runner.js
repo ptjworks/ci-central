@@ -17,7 +17,7 @@ var require_index = __commonJS({
     var ALLOWED_PROTOCOLS = /* @__PURE__ */ new Set(["openai-chat-completions", "openai-responses", "anthropic-messages", "google-generate-content"]);
     var ANTHROPIC_EFFORTS = /* @__PURE__ */ new Set(["low", "medium", "high", "xhigh", "max"]);
     var ALLOWED_LANES = /* @__PURE__ */ new Set(["A", "B", "C"]);
-    var BUNDLE_PROVIDERS = /* @__PURE__ */ new Set(["openai", "command-code", "opencode-go", "anthropic"]);
+    var BUNDLE_PROVIDERS = /* @__PURE__ */ new Set(["openai", "command-code", "opencode-go", "anthropic", "google"]);
     function configFileName(repository) {
       const parts = (repository || "").split("/");
       if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository || "") || parts.some((part) => part === "." || part === ".." || part.includes(".."))) {
@@ -72,7 +72,12 @@ var require_index = __commonJS({
     };
     var LANE_FIELDS = /* @__PURE__ */ new Set(["id", "advisory", "protocol", "request_timeout_ms", "model_budget_ms", "first_pass", "model", "routes"]);
     var PLAN_PROVIDERS = ["command-code", "opencode-go"];
-    var NATIVE_PROTOCOLS = { anthropic: ["anthropic-messages"], openai: ["openai-responses", "openai-chat-completions"] };
+    var PAID_LAST_RESORT = /* @__PURE__ */ new Set(["anthropic", "openai"]);
+    var NATIVE_PROTOCOLS = {
+      anthropic: ["anthropic-messages"],
+      openai: ["openai-responses", "openai-chat-completions"],
+      google: ["google-generate-content"]
+    };
     function keySlotFor2(config, laneId, provider) {
       const slots = config.key_slots || {};
       if (slots[laneId]?.includes(provider)) return laneId;
@@ -116,7 +121,7 @@ var require_index = __commonJS({
       }
       for (const [id, providers] of Object.entries(slots)) {
         if (!Array.isArray(providers) || providers.length < 1 || providers.length > 2 || new Set(providers).size !== providers.length || providers.some((provider) => typeof provider !== "string" || !provider.trim()) || providers.length === 2 && providers.some((provider) => !BUNDLE_PROVIDERS.has(provider))) {
-          throw new Error(`key_slots.${id} must list one provider, or two of openai, command-code, opencode-go and anthropic for a bundle.`);
+          throw new Error(`key_slots.${id} must list one provider, or two of openai, command-code, opencode-go, anthropic and google for a bundle.`);
         }
       }
     }
@@ -133,6 +138,14 @@ var require_index = __commonJS({
         throw new Error(`${at}.slow_resend.min_chars_per_second must be an integer from 1 to 100000.`);
       }
     }
+    function validateRouteModel(config, lane, route, model, location) {
+      validateModel(model, location);
+      const served = NATIVE_PROTOCOLS[route.provider];
+      if (!served?.includes(model.protocol ?? lane.protocol)) {
+        throw new Error(`${location} must use a protocol ${route.provider} serves${served ? ` (${served.join(" or ")})` : ""}; set protocol when the lane's differs.`);
+      }
+      validateModelOptions(config, lane, model, location);
+    }
     function validateRoutes(config, lane, location) {
       const routes = lane.routes;
       if (!Array.isArray(routes) || routes.length < 1 || routes.length > 3) throw new Error(`${location}.routes must list one to three providers.`);
@@ -141,7 +154,7 @@ var require_index = __commonJS({
         const at = `${location}.routes[${index}]`;
         if (!route || typeof route !== "object" || Array.isArray(route)) throw new Error(`${at} must be an object.`);
         const gated = route.when !== void 0;
-        const allowed = gated ? ["provider", "when", "model", "first_pass"] : index === 0 ? ["provider", "slow_resend"] : ["provider", "id", "label"];
+        const allowed = gated ? ["provider", "when", "model", "first_pass"] : index === 0 ? ["provider", "slow_resend"] : ["provider", "id", "label", "model"];
         if (Object.keys(route).some((key) => !allowed.includes(key))) {
           throw new Error(`${at} may only set ${allowed.join(", ")}.`);
         }
@@ -156,9 +169,18 @@ var require_index = __commonJS({
         if (index > 0 && !gated && protocol === "google-generate-content") {
           throw new Error(`${at} is not supported by google-generate-content.`);
         }
-        if (!gated) return;
+        if (!gated) {
+          if (route.model !== void 0 && (route.id !== void 0 || route.label !== void 0)) {
+            throw new Error(`${at} sets model, so it may not set id or label.`);
+          }
+          if (index > 0 && route.provider === "google" && route.model === void 0) {
+            throw new Error(`${at} needs a model: google serves only its own models.`);
+          }
+          if (route.model !== void 0) validateRouteModel(config, lane, route, route.model, `${at}.model`);
+          return;
+        }
         if (route.when !== "plans_spent") throw new Error(`${at}.when must be "plans_spent".`);
-        if (index !== routes.length - 1 || !NATIVE_PROTOCOLS[route.provider]) {
+        if (index !== routes.length - 1 || !PAID_LAST_RESORT.has(route.provider)) {
           throw new Error(`${at} must be the last route and a paid API (anthropic or openai).`);
         }
         if (routes.slice(0, index).map((earlier) => earlier.provider).sort().join(",") !== PLAN_PROVIDERS.join(",")) {
@@ -172,13 +194,7 @@ var require_index = __commonJS({
           [served, route.model ? `${at}.model` : `${location}.model`],
           ...route.first_pass === void 0 ? [] : [[route.first_pass, `${at}.first_pass`]]
         ];
-        for (const [model, modelLocation] of entries) {
-          validateModel(model, modelLocation);
-          if (!NATIVE_PROTOCOLS[route.provider].includes(model.protocol ?? lane.protocol)) {
-            throw new Error(`${modelLocation} must use a protocol ${route.provider} serves (${NATIVE_PROTOCOLS[route.provider].join(" or ")}); set protocol when the lane's differs.`);
-          }
-          validateModelOptions(config, lane, model, modelLocation);
-        }
+        for (const [model, modelLocation] of entries) validateRouteModel(config, lane, route, model, modelLocation);
         if (route.first_pass !== void 0 && route.first_pass.id === served.id) {
           throw new Error(`${at}.first_pass must name a model other than the model it leads.`);
         }
@@ -1320,6 +1336,10 @@ var require_review_status = __commonJS({
     };
     var VALID_STATES = /* @__PURE__ */ new Set(["complete", "reused", "unchanged"]);
     var cell = (text) => String(text ?? "").replace(/[|`<>\r\n]/g, " ");
+    function quorumOutcome2({ valid, quotaOnly, total, min }) {
+      const degraded = valid < min && valid >= 1 && valid + quotaOnly === total;
+      return { met: valid >= min || degraded, degraded };
+    }
     function createStatusPublisher2({
       github,
       owner,
@@ -1374,6 +1394,8 @@ var require_review_status = __commonJS({
       }
       function body() {
         const valid = [...rows].filter(([, row]) => VALID_STATES.has(row.state));
+        const quotaOnly = [...rows].filter(([, row]) => row.state === "quota").length;
+        const degraded = Boolean(quorum) && quorumOutcome2({ valid: valid.length, quotaOnly, total: lanes.length, min: quorum }).degraded;
         return [
           MARKER,
           `<!-- ai-pr-review-status-head:${head} workflow:${workflow} run:${runId} -->`,
@@ -1391,6 +1413,7 @@ var require_review_status = __commonJS({
           "",
           ...skipped ? ["\u672C\u63D0\u4EA4\u6CA1\u6709\u53EF\u5BA1\u67E5\u7684\u6587\u672C\u8865\u4E01\uFF08\u4E8C\u8FDB\u5236\u3001\u7EAF\u91CD\u547D\u540D\u6216\u8865\u4E01\u4E0D\u53EF\u7528\uFF09\uFF0C\u672A\u8BF7\u6C42\u6A21\u578B\uFF1B\u8FD9\u4E0D\u662F\u5BA1\u6838\u5931\u8D25\uFF0C\u4E5F\u4E0D\u4EE3\u8868\u5DF2\u5BA1\u6838\u6216\u5DF2\u6279\u51C6\u3002"] : [
             `\u6709\u6548\u53D1\u5E03\uFF1A${valid.length}/${lanes.length}${quorum ? `\uFF1B\u81F3\u5C11\u9700\u8981 ${quorum} \u8DEF` : ""}\u3002`,
+            ...degraded ? [`\u989D\u5EA6\u964D\u7EA7\u653E\u884C\uFF1A\u5176\u4F59 Lane \u5747\u56E0\u989D\u5EA6\u6216\u4F59\u989D\u7528\u5B8C\u672A\u751F\u6210\uFF0C\u672C\u8F6E ${valid.length} \u8DEF\u6709\u6548\u5373\u53EF\uFF08\u95E8\u69DB ${quorum}\uFF09\u3002`] : [],
             ...coverageParagraph(valid),
             "quorum \u8868\u793A\u672C\u6B21\u5BA1\u6838\u8BC1\u636E\u5DF2\u751F\u6210\uFF0C\u4E0D\u8868\u793A\u6A21\u578B\u7ED3\u8BBA\u6B63\u786E\u6216\u4EBA\u5DE5\u6279\u51C6\u3002"
           ],
@@ -1430,7 +1453,7 @@ var require_review_status = __commonJS({
         return publish();
       } };
     }
-    module2.exports = { createStatusPublisher: createStatusPublisher2, MARKER };
+    module2.exports = { createStatusPublisher: createStatusPublisher2, quorumOutcome: quorumOutcome2, MARKER };
   }
 });
 
@@ -1799,7 +1822,7 @@ var { validateConfig, keySlotFor } = require_index();
 var { readCredentials } = require_review_credentials();
 var { packDiff, packIncremental, packIncrementalExtras, riskOrder, collectIssues, excerpt, enrichWorkflows } = require_review_context();
 var { PROMPT_VERSION, buildSystemPrompt, reviewJsonSchema, parseReview, renderReview, renderPartialReview, reconcileFullReview } = require_review_report();
-var { createStatusPublisher } = require_review_status();
+var { createStatusPublisher, quorumOutcome } = require_review_status();
 var {
   diffIdentity,
   changedSince,
@@ -2345,7 +2368,9 @@ ${reportingCalibration}` : text;
       const fullPack = fullPackFor(lane.model);
       const sincePatchChars = since.changes ? since.sinceChars : 0;
       if (since.changes?.length && sincePatchChars <= INCREMENTAL_SHARE_LIMIT * fullPatchChars) await (since.texts ??= fetchTexts(since));
-      const sincePack = since.changes ? packIncremental(since.changes, budgetOf(lane.model)) : null;
+      const askable = [lane.model, ...lane.routes.filter((route) => route.model).map((route) => route.model)];
+      const planBudget = Math.min(...askable.map(budgetOf));
+      const sincePack = since.changes ? packIncremental(since.changes, planBudget) : null;
       const missingText = since.changes ? since.changes.filter((change) => change.status !== "removed" && typeof change.patch === "string" && change.patch && typeof change.full_text !== "string").length : 0;
       const decision = !since.changes ? { incremental: false, reason: since.reason } : chooseIncremental({
         changedFiles: since.changes.length,
@@ -2479,7 +2504,7 @@ ${googleDeepReviewContract}`), model.review_lane_id, laneMode(model));
     };
   }
   const protocolOf = (lane, model) => model.protocol ?? lane.protocol;
-  const legacyGoogle = (lane, model) => protocolOf(lane, model) === "google-generate-content" && ownProvider(lane) !== "opencode-go";
+  const legacyGoogle = (lane, model) => lane.protocol === "google-generate-content" && protocolOf(lane, model) === "google-generate-content" && ownProvider(lane) !== "opencode-go";
   function goGoogleBase(baseUrl) {
     const url = new URL(baseUrl);
     if (url.hostname === "opencode.ai" && /^\/zen\/go\/v1\/?$/.test(url.pathname)) url.pathname = "/inference/go/v1";
@@ -2509,7 +2534,7 @@ ${googleDeepReviewContract}`), model.review_lane_id, laneMode(model));
     const rawText = `${responseText || ""}
 ${requestError || ""}`;
     const text = rawText.toLowerCase();
-    const quotaExhausted = Boolean(quota) || status === 429 && (text.includes("insufficient_quota") || text.includes("usagelimiterror") || /token[- ]?plan[^\n]*quota[^\n]*(exhausted|reached)/i.test(text) || /weekly[^\n]*quota[^\n]*(exhausted|reached)/i.test(text) || /quota[^\n]*reset at/i.test(text)) || provider === "anthropic" && (status === 402 || text.includes("billing_error") || text.includes('"credit":"exhausted"')) || provider === "command-code" && status === 400 && (text.includes('"credit":"exhausted"') || /\binsufficient credits\b/.test(text));
+    const quotaExhausted = Boolean(quota) || status === 429 && (text.includes("insufficient_quota") || text.includes("usagelimiterror") || /token[- ]?plan[^\n]*quota[^\n]*(exhausted|reached)/i.test(text) || /weekly[^\n]*quota[^\n]*(exhausted|reached)/i.test(text) || /quota[^\n]*reset at/i.test(text)) || provider === "anthropic" && (status === 402 || text.includes("billing_error") || text.includes('"credit":"exhausted"')) || provider === "command-code" && status === 400 && (text.includes('"credit":"exhausted"') || /\binsufficient credits\b/.test(text)) || provider === "google" && (status === 402 || text.includes('"credit":"exhausted"'));
     const authenticationFailed = status === 401 || status === 403 && /(invalid[_ -]?api[_ -]?key|authentication|unauthori[sz]ed)/i.test(text);
     const gatewayBlocked = /^\s*(<!doctype html|<html\b)/i.test(responseText || "") || !response?.ok && text.includes("\u9A8C\u8BC1\u5931\u8D25");
     const endpointUnavailable = !response && /fetch failed|enotfound|eai_again|getaddrinfo|econnrefused|certificate|\btls\b/i.test(text);
@@ -2547,6 +2572,7 @@ ${requestError || ""}`;
     let localDeadline = false;
     let slowChars = null;
     let quota = null;
+    let legacy = false;
     try {
       const credentials = credentialsFor(route.credentialLane, route.provider);
       const apiKey = credentials.keys[route.keyIndex ?? 0];
@@ -2584,8 +2610,24 @@ ${requestError || ""}`;
         proxyUrl = process2.env.NEBULA_REVIEW_PROXY_URL;
         console.log(`[Lane ${lane.id}/${route.modelId}] egress=tw-proxy`);
       }
+      if (route.provider === "google" && process2.env.RUNNER_ENVIRONMENT === "github-hosted") {
+        proxyUrl = void 0;
+        console.log(`[Lane ${lane.id}/${route.modelId}] egress=github-hosted-direct`);
+      } else if (route.provider === "google") {
+        let proxy;
+        try {
+          proxy = new URL(process2.env.NEBULA_REVIEW_PROXY_URL);
+        } catch {
+        }
+        if (process2.env.RUNNER_ENVIRONMENT !== "self-hosted" || !proxy || proxy.protocol !== "http:" || proxy.hostname !== "192.168.122.1" || proxy.port !== "17890" || proxy.username || proxy.password || proxy.search || proxy.hash || !["", "/"].includes(proxy.pathname)) {
+          throw new Error(`Lane ${lane.id} sends Google requests from a self-hosted runner only through the szlab egress; refusing any other route.`);
+        }
+        proxyUrl = process2.env.NEBULA_REVIEW_PROXY_URL;
+        console.log(`[Lane ${lane.id}/${route.modelId}] egress=approved-proxy`);
+      }
       const protocol = protocolOf(lane, model);
-      response = legacyGoogle(lane, model) ? await fetch(`${credentials.baseUrl}/models/${encodeURIComponent(model.id)}:generateContent`, {
+      legacy = legacyGoogle(lane, model) && !proxyUrl;
+      response = legacy ? await fetch(`${credentials.baseUrl}/models/${encodeURIComponent(model.id)}:generateContent`, {
         method: "POST",
         redirect: "error",
         signal: controller.signal,
@@ -2634,7 +2676,7 @@ ${requestError || ""}`;
     const failure = classifyFailure(response, responseText, requestError, route.provider, quota);
     const usable = response?.ok && !requestError && failure.kind !== "gateway-blocked";
     if (!usable && failure.kind === "quota-exhausted") {
-      quota ??= route.provider === "anthropic" || route.provider === "command-code" && response?.status === 400 ? { credit: true } : {};
+      quota ??= ["anthropic", "google"].includes(route.provider) || route.provider === "command-code" && response?.status === 400 ? { credit: true } : {};
     }
     const elapsedMs = Date.now() - startedAt;
     console.log(`[Lane ${lane.id}/${route.modelId}] attempt ${attempt} elapsed_ms=${elapsedMs} status=${response?.status ?? httpStatus ?? "request failed"} error_code=${errorCode || "none"}${usable ? "" : ` unserved=${unserved}`}`);
@@ -2655,15 +2697,17 @@ ${requestError || ""}`;
       errorCode,
       quota: usable ? null : quota,
       windowMs,
-      slowChars: usable ? null : slowChars
+      slowChars: usable ? null : slowChars,
+      legacy
     };
   }
   function laterRoute(lane, model, route) {
-    const via = routeTo(lane, model, route);
+    const via = routeTo(lane, route.model ?? model, route);
     if (!via) {
       console.log(`[Lane ${lane.id}/${model.id}] the ${route.provider} route is configured, but the Lane ${slotOf(lane, route.provider)} secret slot is not provisioned.`);
       return null;
     }
+    if (route.model) return { ...via, label: route.model.label, model: route.model };
     const sameModel = via.modelId === model.id || via.modelId.endsWith(`/${model.id}`);
     return { ...via, label: route.label ?? (sameModel ? void 0 : via.modelId) };
   }
@@ -2697,9 +2741,9 @@ ${requestError || ""}`;
       reviewedBefore: incremental.unchangedReview?.reviewed.length
     } } : {} }) };
   }
-  function extractReview(lane, model, responseText) {
+  function extractReview(lane, model, responseText, legacy) {
     const payload = JSON.parse(responseText);
-    if (legacyGoogle(lane, model)) {
+    if (legacy) {
       const candidate = payload?.candidates?.[0];
       const parts = Array.isArray(candidate?.content?.parts) ? candidate.content.parts : [];
       const content2 = stripThinking(parts.filter((part) => part?.thought !== true).map((part) => part?.text || "").join("\n"));
@@ -2827,6 +2871,15 @@ ${requestError || ""}`;
       } : note;
       if (!routeNotes.some((existing) => existing.key === reason.key)) routeNotes.push(reason);
     }
+    let unprovisioned = false;
+    function noteUnprovisioned(route) {
+      unprovisioned = true;
+      const key = `${route.provider}:slot`;
+      if (!routeNotes.some((existing) => existing.key === key)) {
+        routeNotes.push({ key, text: `${route.provider} \u6240\u7528\u7684 Lane ${slotOf(lane, route.provider) ?? lane.id} \u69FD\u4F4D\u672A\u914D\u7F6E` });
+      }
+    }
+    if (!own) noteUnprovisioned(first);
     async function attemptModel(model2, stage) {
       const supplied = contextFor(model2, lane.id).pack;
       if (!supplied.coverage.some((file) => file.patch_available && file.supplied_hunks)) {
@@ -2852,7 +2905,10 @@ ${requestError || ""}`;
       const keysTried = /* @__PURE__ */ new Set();
       for (const { cross, key, from, resend } of steps) {
         const via = cross ? laterRoute(lane, model2, cross) : null;
-        if (cross && !via) continue;
+        if (cross && !via) {
+          noteUnprovisioned(cross);
+          continue;
+        }
         if (via) {
           console.log(`[Lane ${lane.id}/${model2.id}] no usable review from ${first.provider}; sending the same request once to ${via.modelId} on ${via.provider} through the Lane ${via.credentialLane} secret slot.`);
           await statusPublisher.update(lane.id, via.label ? "cross_model" : "cross", `${via.modelId} @ ${via.provider}`, ownQuota?.status);
@@ -2865,7 +2921,8 @@ ${requestError || ""}`;
         finalStage = stage;
         const checkSlow = !via && !stage.lastResort && !resend && slowResendsLeft > 0;
         const resendWindowMs = resend ? Math.max(1, resend.endsAt - Date.now()) : void 0;
-        const outcome2 = await callModel(lane, model2, {
+        const served = via?.model ?? model2;
+        const outcome2 = await callModel(lane, served, {
           route,
           ...resend ? { windowMs: resendWindowMs, spentMs: resend.totalMs - resendWindowMs, sessionSuffix: "-resend" } : {},
           ...checkSlow ? { slowStream: { afterMs: first.slow_resend.after_ms, minCharsPerSecond: first.slow_resend.min_chars_per_second } } : {}
@@ -2886,7 +2943,7 @@ ${requestError || ""}`;
         if (quotaNote && !quotaNotes.some((note) => note.key === quotaKey)) quotaNotes.push({ key: quotaKey, provider: route.provider, ...quotaNote });
         if (response2?.ok && !requestError2 && failureKind2 !== "gateway-blocked") {
           try {
-            const { review: review2, record, reasoningLength, reasoningUnit, complete, finishReason } = extractReview(lane, model2, responseText2);
+            const { review: review2, record, reasoningLength, reasoningUnit, complete, finishReason } = extractReview(lane, served, responseText2, outcome2.legacy);
             if (review2 && complete) {
               return {
                 lane,
@@ -3083,7 +3140,7 @@ ${fence}
       reasoningLength: 0,
       status: "diagnostic",
       routeDetail: routeNotes.map((note) => note.text).join("\uFF1B"),
-      onlyQuota: allQuota
+      onlyQuota: allQuota && !unprovisioned
     };
   }
   await statusPublisher.publish();
@@ -3100,6 +3157,7 @@ ${fence}
   let posted = 0;
   let staleReview = false;
   const validLaneIds = new Set(lanes.filter((lane) => ["reuse", "skip"].includes(plans.get(lane.id).mode)).map((lane) => lane.id));
+  const quotaLaneIds = /* @__PURE__ */ new Set();
   async function reviewAndPublish(lane) {
     const laneModel = lane.model;
     const result = await requestReview(lane);
@@ -3217,6 +3275,7 @@ ${fence}
       }
       posted++;
       if (status === "valid") validLaneIds.add(lane.id);
+      else if (status === "diagnostic" && result.onlyQuota) quotaLaneIds.add(lane.id);
       await statusPublisher.update(
         lane.id,
         status === "valid" ? "complete" : status === "partial" ? "partial" : result.onlyQuota ? "quota" : "failed",
@@ -3248,8 +3307,11 @@ ${fence}
   const minValidLanes = reviewPolicy.min_valid_lanes;
   if (minValidLanes !== void 0) {
     const validLanes = lanes.filter((lane) => validLaneIds.has(lane.id));
+    const quotaOnly = lanes.filter((lane) => !validLaneIds.has(lane.id) && quotaLaneIds.has(lane.id)).length;
+    const gate = quorumOutcome({ valid: validLanes.length, quotaOnly, total: lanes.length, min: minValidLanes });
     console.log(`Quorum gate: ${validLanes.length}/${lanes.length} lane(s) published valid evidence, ${minValidLanes} required.`);
-    if (validLanes.length < minValidLanes) {
+    if (gate.degraded) console.log(`Quorum gate: degraded, ${validLanes.length}/${lanes.length} valid, the other lanes ran out of quota or balance.`);
+    if (!gate.met) {
       const missing = lanes.map((lane) => lane.id).filter((laneId) => !validLaneIds.has(laneId));
       throw new Error(`Only ${validLanes.length} of ${lanes.length} lanes produced valid review evidence at head ${reviewHeadSha}; ${minValidLanes} required. Without evidence: ${missing.map((laneId) => `Lane ${laneId}`).join(", ")}.`);
     }

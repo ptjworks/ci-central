@@ -103,3 +103,22 @@ test('a summary publication failure does not become a lane/model retry', async (
   assert.ok(logs.length);
   assert.ok(!logs.join('').includes('PRIVATE'));
 });
+// The quota-degrade gate (the owner's decision, 2026-12-05): one valid lane passes the round when every
+// other lane failed only because a quota or balance ran out.
+const { quorumOutcome } = require('../review-action/src/review-status.js');
+test('quorumOutcome passes one valid lane only when every other lane ran out of quota', () => {
+  assert.deepEqual(quorumOutcome({ valid: 1, quotaOnly: 2, total: 3, min: 2 }), { met: true, degraded: true });
+  assert.deepEqual(quorumOutcome({ valid: 1, quotaOnly: 1, total: 3, min: 2 }), { met: false, degraded: false });
+  assert.deepEqual(quorumOutcome({ valid: 0, quotaOnly: 3, total: 3, min: 2 }), { met: false, degraded: false });
+  assert.deepEqual(quorumOutcome({ valid: 2, quotaOnly: 1, total: 3, min: 2 }), { met: true, degraded: false });
+  assert.deepEqual(quorumOutcome({ valid: 3, quotaOnly: 0, total: 3, min: 2 }), { met: true, degraded: false });
+});
+test('the status table names a quota-degraded pass', async () => {
+  const { publisher, writes } = fixture();
+  await publisher.update('A', 'quota');
+  await publisher.update('B', 'complete', 'gemini-4-hydrogen via google');
+  await publisher.update('C', 'quota');
+  assert.ok(writes.at(-1).includes('有效发布：1/3；至少需要 2 路。\n额度降级放行：其余 Lane 均因额度或余额用完未生成，本轮 1 路有效即可（门槛 2）。'));
+  await publisher.update('C', 'failed');
+  assert.ok(!writes.at(-1).includes('额度降级放行'));
+});

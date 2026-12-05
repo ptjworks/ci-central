@@ -183,6 +183,23 @@ async function geminiRejection(response) {
   // Keep string codes such as insufficient_quota: quota classification depends on them.
   error.error = { code: safeCode(inner?.status) || safeCode(inner?.code)
     || (Number.isSafeInteger(inner?.code) ? String(inner.code) : undefined), type: inner?.type };
+  // Which Google limit a 429 names, read here so its text never leaves this module (2026-12-05).
+  // Gemini's usual 429 text ("please check your plan and billing details") is the same for every
+  // limit, so the violated quotaId decides first: per-minute or per-second is a rate limit, per-day
+  // the day's quota. Only then does an explicit spend-cap message mean the month's cap. Anything
+  // else is a rate limit, which never opens the quota-degraded pass.
+  if (response.status === 429) {
+    const text = (value) => (typeof value === 'string' ? value.slice(0, 2000) : '');
+    const violations = (Array.isArray(inner?.details) ? inner.details : [])
+      .flatMap((detail) => (Array.isArray(detail?.violations) ? detail.violations : []));
+    const ids = violations.map((violation) => `${text(violation?.quotaId)} ${text(violation?.quotaMetric)}`).join('\n');
+    const words = [inner?.message, ...violations.map((violation) => violation?.description)].map(text).join('\n');
+    if (!/per\s*(minute|second)/i.test(ids)) {
+      if (/per\s*day/i.test(ids)) error.geminiQuota = 'daily';
+      else if (/spend(ing)?\s*cap/i.test(words)) error.geminiQuota = 'monthly';
+      else if (/per\s*day|daily/i.test(words)) error.geminiQuota = 'daily';
+    }
+  }
   return error;
 }
 
@@ -593,7 +610,7 @@ return async function requestChatCompletion({ apiKey, baseURL, payload, signal, 
       || (sanitized.status === 400 && /\binsufficient credits\b/i.test(providerMessage))
       || (inStream && (providerError?.type === 'insufficient_quota' || providerError?.code === 'credit_balance_exhausted'));
     // The Anthropic SDK keeps the whole error body, where Go adds the plan metadata.
-    const quota = planQuota(error, providerError, error.error, peekedLimitName);
+    const quota = error.geminiQuota ? { exhausted: true, window: error.geminiQuota } : planQuota(error, providerError, error.error, peekedLimitName);
     sanitized.quotaExhausted = quota.exhausted;
     sanitized.quotaWindow = quota.window;
     sanitized.quotaResetAt = quota.resetAt;

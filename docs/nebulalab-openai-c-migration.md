@@ -32,15 +32,20 @@ the dedicated Taiwan path. A later route borrows only another slot's key, never 
 
 ## Fixed secret interface
 
-The six GitHub secret names stay fixed, and every slot is a plain value. NebulaLab's Lane C
+The six GitHub secret names stay fixed. NebulaLab's Lane C
 slot (`PR_AGENT_LANE_C_KEY`) holds its two OpenAI keys, one per line, used in order, and
-`PR_AGENT_LANE_C_API_BASE` holds the OpenAI base (`https://api.openai.com/v1`). Its Lane B
-slot holds the Anthropic key, one per line per account, and Lane A holds the Go key.
-Every parsed key is masked before requests or diagnostics. The slot's provider comes from
-`key_slots`, which names exactly one provider per slot. A slot still in the old
-two-provider JSON bundle format no longer matches the config and disables that lane without
-echoing input. For NebulaLab only Lane C is lost; for an open-source repository a leftover bundle in Lane B and C leaves Lane A alone, so the quorum of two fails. Multiline keys mean separate accounts of one provider,
-used in order. The open-source repositories hold Go's key in all three slots.
+`PR_AGENT_LANE_C_API_BASE` holds the OpenAI base (`https://api.openai.com/v1`). Since
+2026-12-05 its Lane B slot is a version-1 bundle of two providers, Anthropic and Google:
+`PR_AGENT_LANE_B_KEY` is `{"schema_version":1,"providers":{"anthropic":"<key>","google":"<key>"}}`
+and `PR_AGENT_LANE_B_API_BASE` has the same shape with `https://api.anthropic.com/v1` and
+`https://generativelanguage.googleapis.com/v1beta`. Lane A holds the Go key.
+Every parsed key is masked before requests or diagnostics. The slot's providers come from
+`key_slots`: one provider means a plain value, two mean a bundle whose providers match exactly.
+A slot whose format does not match the config disables the lanes that use it without
+echoing input. Multiline keys mean separate accounts of one provider,
+used in order. Since 2026-12-05 the open-source repositories hold Go's key in Lanes A and C
+and Google's key in Lane B (base `https://generativelanguage.googleapis.com/v1beta`), all plain;
+their Lane B reaches Go through the Lane A slot.
 
 Since 2026-11-10 NebulaLab's OpenAI slot holds two accounts' keys, one per line, used in order like every multi-key slot. Every PR
 starts on the first key, so one account's prompt cache serves all of them. The second key
@@ -75,20 +80,22 @@ together. A model-only rollback can keep the current slot format. Never put valu
 
 `scripts/set-lane-secret.ps1` writes one plain key. Before it asks for the key, it refuses
 every target whose `key_slots` entry names two providers (a bundle) or a paid API alone (one key
-per account). Since 2026-12-02 that leaves the open-source repositories' three slots, which all
-hold Go's key, and NebulaLab's Lane A. A key can sit in more than one slot, and each of them
-has to change:
+per account). Since 2026-12-05 that leaves the open-source repositories' three slots (Go in A
+and C, Google in B) and NebulaLab's Lane A. A key can sit in more than one slot, and each of
+them has to change:
 
 | Key | Slots |
 | --- | --- |
-| OpenCode Go | Lane A, B and C of every open-source repository, and Lane A of NebulaLab (all written by the script) |
-| Anthropic | NebulaLab's Lane B, one key per line per account |
+| OpenCode Go | Lane A and C of every open-source repository, and Lane A of NebulaLab (all written by the script) |
+| Google Gemini (1Password Dev `Google Gemini API - AI Review`) | Lane B of every open-source repository (written by the script), and the `google` entry of NebulaLab's Lane B bundle |
+| Anthropic | the `anthropic` entry of NebulaLab's Lane B bundle, one key per line per account |
 | OpenAI | NebulaLab's Lane C, both accounts one per line, in order |
 
-Rewrite a multi-account slot whole, from the current 1Password values. A slot left on an old
-key gets 401 from that provider: an open-source lane publishes a diagnostic (it has no next
-route), NebulaLab's B and C move on to Go with no sign in the comment status, and a 401 is
-not a spent quota.
+Rewrite a bundle or multi-account slot whole, key and base together, from the current
+1Password values, piping them through stdin. A slot left on an old key is refused by that
+provider: an open-source Lane A or C publishes a diagnostic (it has no next route), Lane B
+moves from Go on to Gemini, NebulaLab's B and C move on to Go with no sign in the comment
+status, and a refused key is not a spent quota, so it never opens the quota-degraded pass.
 
 ## Validation boundary
 

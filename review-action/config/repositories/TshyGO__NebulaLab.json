@@ -17,7 +17,8 @@
       "opencode-go"
     ],
     "B": [
-      "anthropic"
+      "anthropic",
+      "google"
     ],
     "C": [
       "openai"
@@ -75,6 +76,20 @@
         },
         {
           "provider": "opencode-go"
+        },
+        {
+          "provider": "google",
+          "model": {
+            "id": "gemini-4-hydrogen",
+            "label": "Gemini 4 Hydrogen",
+            "protocol": "google-generate-content",
+            "thinking_level": "high",
+            "context_profile": "full",
+            "max_output_tokens": 65536,
+            "reporting_calibration": true,
+            "diff_char_budget": 260000,
+            "request_timeout_ms": 900000
+          }
         }
       ]
     },

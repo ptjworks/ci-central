@@ -17,6 +17,14 @@ const labels = { running: '主模型运行中', complete: '已生成，证据格
 const VALID_STATES = new Set(['complete', 'reused', 'unchanged']);
 const cell = (text) => String(text ?? '').replace(/[|`<>\r\n]/g, ' ');
 
+// The quota-degrade gate (the owner's decision, 2026-12-05): when fewer than `min` lanes are valid but at
+// least one is, and every other lane failed only because a quota or balance ran out, the round passes,
+// labelled as degraded. A lane that failed for any other reason keeps the gate closed.
+function quorumOutcome({ valid, quotaOnly, total, min }) {
+  const degraded = valid < min && valid >= 1 && valid + quotaOnly === total;
+  return { met: valid >= min || degraded, degraded };
+}
+
 // `initial` sets a lane's first row: a skipped lane shows the earlier review it reuses and why,
 // and a lane reviewing incrementally or in full for a reason says so from the start.
 function createStatusPublisher({ github, owner, repo, pullNumber, head, workflow, runUrl, runId,
@@ -53,12 +61,15 @@ function createStatusPublisher({ github, owner, repo, pullNumber, head, workflow
   }
   function body() {
     const valid = [...rows].filter(([, row]) => VALID_STATES.has(row.state));
+    const quotaOnly = [...rows].filter(([, row]) => row.state === 'quota').length;
+    const degraded = Boolean(quorum) && quorumOutcome({ valid: valid.length, quotaOnly, total: lanes.length, min: quorum }).degraded;
     return [MARKER, `<!-- ai-pr-review-status-head:${head} workflow:${workflow} run:${runId} -->`,
       '## AI 审核 · 当前提交状态', '', `提交：\`${head}\` · [本轮运行](${runUrl})`,
       `中央版本：\`${workflow}\``, '', '| Lane | 主模型 | 当前状态 | 实际服务模型 | 声明审过 |', '|---|---|---|---|---|',
       ...lanes.map((lane) => { const row = rows.get(lane.id); return `| ${lane.id} | ${cell(row.primary)} | ${labels[row.state]}${row.detail ? `（${cell(row.detail)}）` : ''} | ${cell(row.served || (row.state === 'reused' ? '见该 Lane 评论' : '—'))} | ${coverageCell(row)} |`; }),
       '', ...(skipped ? ['本提交没有可审查的文本补丁（二进制、纯重命名或补丁不可用），未请求模型；这不是审核失败，也不代表已审核或已批准。']
         : [`有效发布：${valid.length}/${lanes.length}${quorum ? `；至少需要 ${quorum} 路` : ''}。`,
+          ...(degraded ? [`额度降级放行：其余 Lane 均因额度或余额用完未生成，本轮 ${valid.length} 路有效即可（门槛 ${quorum}）。`] : []),
           ...coverageParagraph(valid),
           'quorum 表示本次审核证据已生成，不表示模型结论正确或人工批准。']),
       '尚未完成的 Lane 可能仍显示历史提交的评论；以本表的完整提交 SHA 和本轮运行链接为准。',
@@ -98,4 +109,4 @@ function createStatusPublisher({ github, owner, repo, pullNumber, head, workflow
   } };
 }
 
-module.exports = { createStatusPublisher, MARKER };
+module.exports = { createStatusPublisher, quorumOutcome, MARKER };
