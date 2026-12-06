@@ -1616,7 +1616,7 @@ var require_review_ci_wait = __commonJS({
     var CI_WAIT_DEFAULT_MINUTES2 = 10;
     var CI_POLL_MS = 3e4;
     var CI_GRACE_MS = 6e4;
-    var CI_EVENTS = /* @__PURE__ */ new Set(["pull_request", "pull_request_target", "push"]);
+    var CI_EVENTS = /* @__PURE__ */ new Set(["pull_request", "push"]);
     var FAILED = /* @__PURE__ */ new Set(["failure", "timed_out", "startup_failure"]);
     var UNFINISHED = /* @__PURE__ */ new Set(["action_required"]);
     function summarizeCi(runs, { workflowId, runId } = {}) {
@@ -1661,12 +1661,14 @@ var require_review_ci_wait = __commonJS({
         return { outcome: "disabled", failed: [], pending: [], total: 0, finished: 0, deadline: null };
       }
       const waitStarted = now();
-      let deadline, workflowId;
+      let deadline, settled, workflowId;
       try {
         const { data: current } = await github.rest.actions.getWorkflowRun({ owner, repo, run_id: runId });
         workflowId = current.workflow_id;
         const started = Date.parse(current.run_started_at || current.created_at);
         deadline = (Number.isFinite(started) ? started : waitStarted) + maxMinutes * 6e4;
+        const created = Date.parse(current.created_at || current.run_started_at);
+        settled = (Number.isFinite(created) ? created : waitStarted) + graceMs;
       } catch (error) {
         logger.log(`::warning::CI wait skipped: the CI state of this run could not be read (${error.message}); reviewing without waiting.`);
         return { outcome: "unavailable", failed: [], pending: [], total: 0, finished: 0, deadline: null };
@@ -1688,16 +1690,21 @@ var require_review_ci_wait = __commonJS({
           logger.log(`CI wait: ${outcome} after ${waited} s; ${summary.finished}/${summary.total} check(s) finished${summary.failed.length ? `, failed: ${quoted(summary.failed)}` : ""}${summary.pending.length ? `, still running: ${quoted(summary.pending)}` : ""}.`);
           return { outcome, ...summary, deadline };
         };
+        const allFinished = summary.total && !summary.pending.length;
         if (summary.failed.length) return end("failed");
-        if (summary.total && !summary.pending.length) return end("passed");
-        if (at >= deadline) return end(summary.total ? "timeout" : "none");
+        if (allFinished && at >= settled) return end("passed");
+        if (at >= deadline) return end(summary.pending.length ? "timeout" : summary.total ? "passed" : "none");
         if (!summary.total && at - waitStarted >= graceMs) return end("none");
         if (summary.pending.length && !announced) {
           announced = true;
           await onWaiting?.({ total: summary.total, finished: summary.finished, pending: summary.pending, deadline });
         }
-        const left = deadline - at;
-        await sleep(Math.max(1, Math.min(pollMs, left, summary.total ? left : graceMs - (at - waitStarted))));
+        const wake = Math.min(
+          at + pollMs,
+          deadline,
+          !summary.total ? waitStarted + graceMs : allFinished ? settled : Infinity
+        );
+        await sleep(Math.max(1, wake - at));
       }
     }
     module2.exports = { waitForCi: waitForCi2, summarizeCi, CI_WAIT_DEFAULT_MINUTES: CI_WAIT_DEFAULT_MINUTES2, CI_WAIT_MAX_MINUTES };

@@ -43,7 +43,7 @@ test('defaults match the design', () => {
 });
 
 test('CI that already passed starts the review at once', async () => {
-  const f = fixture([[run('Test'), run('Desktop')]]);
+  const f = fixture([[run('Test'), run('Desktop')]], { clock: T0 + 90000 });
   const result = await waitForCi(f.options());
   assert.equal(result.outcome, 'passed');
   assert.deepEqual(f.sleeps, []);
@@ -97,14 +97,17 @@ test('a run that queued past its deadline starts the review without waiting', as
   assert.deepEqual(f.waiting, []);
 });
 
-test('only pull_request, pull_request_target and push runs of other workflows count as CI', async () => {
+test('only pull_request and push runs of other workflows count as CI', async () => {
   const runs = [
     run('AI PR Review', { workflow: OWN_WORKFLOW, status: 'in_progress' }),
     run('Focused tests', { event: 'workflow_dispatch', conclusion: 'failure' }),
     run('Nightly', { event: 'schedule', conclusion: 'failure' }),
     run('Comment bot', { event: 'issue_comment', status: 'in_progress' }),
-    run('Target', { event: 'pull_request_target' }),
+    // A pull_request_target run carries the base commit: one listed under this head belongs to a PR
+    // stacked on this branch.
+    run('Stacked target', { event: 'pull_request_target', conclusion: 'failure' }),
     run('Branch push', { event: 'push' }),
+    run('Tests', { event: 'pull_request' }),
   ];
   const summary = summarizeCi(runs, { workflowId: OWN_WORKFLOW, runId: 1 });
   assert.deepEqual(summary, { total: 2, finished: 2, failed: [], pending: [] });
@@ -165,4 +168,31 @@ test('the run start falls back to created_at', async () => {
   const options = f.options();
   options.github.rest.actions.getWorkflowRun = async () => ({ data: { workflow_id: OWN_WORKFLOW, created_at: new Date(T0).toISOString() } });
   assert.equal((await waitForCi(options)).outcome, 'timeout');
+});
+
+test('checks that all finished within a minute of the push are trusted only once the minute is over', async () => {
+  // The first listing shows only a fast check; the slower workflow's run is listed a moment later.
+  const f = fixture([[run('Fast')], [run('Fast'), run('Slow', { conclusion: 'failure' })]], { clock: T0 + 20000 });
+  const result = await waitForCi(f.options());
+  assert.equal(result.outcome, 'failed');
+  assert.deepEqual(result.failed, ['Slow']);
+  assert.deepEqual(f.sleeps, [30000]);
+  assert.deepEqual(f.waiting, []);
+});
+
+test('a re-run counts the minute from the event, not from the re-run', async () => {
+  const rerunAt = T0 + 30 * 60000;
+  const f = fixture([[run('Test')]], { clock: rerunAt + 10000 });
+  const options = f.options();
+  options.github.rest.actions.getWorkflowRun = async () => ({ data: { workflow_id: OWN_WORKFLOW,
+    run_started_at: new Date(rerunAt).toISOString(), created_at: new Date(T0).toISOString() } });
+  const result = await waitForCi(options);
+  assert.equal(result.outcome, 'passed');
+  assert.deepEqual(f.sleeps, []);
+});
+
+test('a run still in progress is pending as a whole, even with a failed job inside it', () => {
+  // Jobs are not read: a continue-on-error job reports failure while its run passes.
+  const summary = summarizeCi([run('Test', { status: 'in_progress' })], { workflowId: OWN_WORKFLOW });
+  assert.deepEqual(summary, { total: 1, finished: 0, failed: [], pending: ['Test'] });
 });

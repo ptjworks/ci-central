@@ -447,7 +447,8 @@ async function scenario(route, overrides = {}, options = {}) {
         getWorkflowRun: async ({ run_id }) => {
           apiCalls.push(`run ${run_id}`);
           if (options.rejectActions) throw new Error('Resource not accessible by integration');
-          return { data: { id: run_id, workflow_id: 1, run_started_at: options.runStartedAt || new Date().toISOString() } };
+          // By default the push is two minutes old, past the minute in which a listing may still be incomplete.
+          return { data: { id: run_id, workflow_id: 1, run_started_at: options.runStartedAt || new Date(Date.now() - 2 * 60000).toISOString() } };
         },
         listWorkflowRunsForRepo: 'workflow-runs',
       },
@@ -3561,8 +3562,6 @@ r = await scenario((call) => call.lane === 'B' || isHydrogen(call) || call.model
 check('a held mark in provider text never reaches the comment', !r.error && sonnetCalls(r).length === 1
   && laneBBody(r).includes('status=diagnostic') && !heldMark(laneBBody(r)) && !laneBBody(r).includes('first-pass-held'));
 
-if (checks.some((value) => !value)) process.exitCode = 1;
-
 // The 35-minute part start limit counts the preparation but not the wait for CI (ci-central #108 review).
 const realNow = Date.now;
 async function withClock(run) {
@@ -3582,3 +3581,6 @@ r = await withClock((advance) => scenario(reviewing, geminiEnv, toolsHead(H1, { 
   onList: (which) => { if (which === 'commits') advance(36 * 60000); } })));
 check('36 minutes of preparation before the wait still stop new parts', haikuCalls(r).length === 0
   && laneBBody(r).includes('本片没有发送'));
+
+// Last, after every check above has run.
+if (checks.some((value) => !value)) process.exitCode = 1;
