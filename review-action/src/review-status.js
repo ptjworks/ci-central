@@ -1,6 +1,7 @@
 'use strict';
 
-const { formatFileList } = require('./review-report.js');
+const { formatFileList, safeText, idTag } = require('./review-report.js');
+const { mergeFindings } = require('./review-merge.js');
 
 const MARKER = '<!-- ai-pr-review-status:v1 -->';
 const labels = { running: '主模型运行中', complete: '已生成，证据格式已校验',
@@ -56,6 +57,36 @@ function tallyFindings(record, previousNext = 1, { full = true } = {}) {
   };
 }
 
+// The cross-lane merge of the valid lanes' open findings (review-merge.js): the groups two or three lanes
+// reported come first, in a table; the ones a single lane reported follow, folded. At most MERGED_ROWS
+// rows of each kind keep the summary well inside GitHub's comment limit; the rest stay in the lane comments.
+const MERGED_ROWS = 30;
+const SUMMARY_LIMIT = 60000;
+const openFindings = (record) => Array.isArray(record?.findings) ? record.findings.filter((finding) => finding.status === 'open') : null;
+function mergedRows(groups, lanes) {
+  return groups.map((group) => `| ${group.members.length}/${lanes} | ${cell(group.priority)} | \`${cell(group.file)}:${Number(group.line) || ''}\``
+    + `${group.side === 'old' ? '（删除侧）' : ''} | ${safeText(String(group.title ?? ''))} | `
+    + `${group.members.map((member) => `${idTag(member.id)}${member.priority === group.priority ? '' : `（${cell(member.priority)}）`}`).join(' · ')} |`);
+}
+function mergedParagraph(valid, { singles = true } = {}) {
+  const reviewed = valid.filter(([, row]) => Array.isArray(row.open));
+  if (reviewed.length < 2) return [];
+  const groups = mergeFindings(reviewed.map(([id, row]) => ({ id, findings: row.open })));
+  if (!groups.length) return [];
+  const agreed = groups.filter((group) => group.members.length > 1);
+  const alone = groups.filter((group) => group.members.length === 1);
+  const count = groups.reduce((sum, group) => sum + group.members.length, 0);
+  const header = ['| 几路报告 | 优先级 | 位置 | 问题 | 各路编号 |', '|---|---|---|---|---|'];
+  const more = (shown, all) => all.length > shown ? [`另有 ${all.length - shown} 组未列出，见各 Lane 评论。`] : [];
+  return ['', `三路合并：本轮有效的 ${reviewed.length} 路共有 ${count} 条未关闭的发现，合并为 ${groups.length} 组，`
+    + (agreed.length ? `其中 ${agreed.length} 组是两路以上各自报告的同一个问题，更可能是真问题，建议先看。` : '没有两路以上报告的同一个问题。')
+    + '同一文件里行号相近且标题相近，或标题高度相近，算作同一个问题。这里只合并展示，各 Lane 评论里的发现不变；一组的优先级取各路中最高的，括号里是报得较低的那一路。',
+  ...(agreed.length ? ['', ...header, ...mergedRows(agreed.slice(0, MERGED_ROWS), reviewed.length), ...more(MERGED_ROWS, agreed)] : []),
+  ...(alone.length && singles ? ['', `<details><summary>只有一路报告的 ${alone.length} 组</summary>`, '', ...header,
+    ...mergedRows(alone.slice(0, MERGED_ROWS), reviewed.length), '', ...more(MERGED_ROWS, alone), '</details>'] : []),
+  ...(alone.length && !singles ? ['', `只有一路报告的 ${alone.length} 组未列出，见各 Lane 评论。`] : []), ''];
+}
+
 // `initial` sets a lane's first row: a skipped lane shows the earlier review it reuses and why,
 // and a lane reviewing incrementally or in full for a reason says so from the start.
 function createStatusPublisher({ github, owner, repo, pullNumber, head, workflow, runUrl, runId,
@@ -66,7 +97,7 @@ function createStatusPublisher({ github, owner, repo, pullNumber, head, workflow
     const first = initial.get(lane.id) ?? {};
     if (first.state && !Object.hasOwn(labels, first.state)) throw new Error('Unknown lane/status transition.');
     return [lane.id, { primary: lane.model.id, state: first.state ?? 'running', served: first.served ?? null,
-      detail: first.detail ?? null, coverage: first.coverage ?? null, findings: null }];
+      detail: first.detail ?? null, coverage: first.coverage ?? null, findings: null, open: openFindings(first.record) }];
   }));
   const summaries = comments.filter((item) => item.user?.login === 'github-actions[bot]' && item.body?.split(/\r?\n/, 1)[0] === MARKER);
   let comment = summaries.at(-1);
@@ -105,7 +136,7 @@ function createStatusPublisher({ github, owner, repo, pullNumber, head, workflow
       ...(hotFiles.length ? [`${hotFiles.map(([file, heads]) => `\`${cell(file)}\`（${heads} 个提交）`).join('、')} 在多个提交上都出现了新发现。`
         + '如果是修一处又带出一处，先整体复核这部分设计，一次改掉同一类问题，再推送。'] : []), ''];
   }
-  function body() {
+  function body({ singles = true } = {}) {
     const valid = [...rows].filter(([, row]) => VALID_STATES.has(row.state));
     const quotaOnly = [...rows].filter(([, row]) => row.state === 'quota').length;
     const degraded = Boolean(quorum) && quorumOutcome({ valid: valid.length, quotaOnly, total: lanes.length, min: quorum }).degraded;
@@ -118,6 +149,7 @@ function createStatusPublisher({ github, owner, repo, pullNumber, head, workflow
           ...(degraded ? [`额度降级放行：其余 Lane 均因额度或余额用完未生成，本轮 ${valid.length} 路有效即可（门槛 ${quorum}）。`] : []),
           ...coverageParagraph(valid),
           ...findingsParagraph(valid),
+          ...mergedParagraph(valid, { singles }),
           'quorum 表示本次审核证据已生成，不表示模型结论正确或人工批准。']),
       '尚未完成的 Lane 可能仍显示历史提交的评论；以本表的完整提交 SHA 和本轮运行链接为准。',
       '本表记录最后一次观测状态；若运行被取消，最终运行状态以链接为准。',
@@ -129,7 +161,8 @@ function createStatusPublisher({ github, owner, repo, pullNumber, head, workflow
       // concurrency additionally cancels old executions before new ones begin.
       const { data: pull } = await github.rest.pulls.get({ owner, repo, pull_number: pullNumber });
       if (pull.head.sha !== head || pull.state !== 'open') return;
-      const text = body();
+      let text = body();
+      if (text.length > SUMMARY_LIMIT) text = body({ singles: false });
       if (comment) {
         ({ data: comment } = await github.rest.issues.updateComment({ owner, repo, comment_id: comment.id, body: text }));
       } else {
@@ -145,9 +178,10 @@ function createStatusPublisher({ github, owner, repo, pullNumber, head, workflow
     }).catch(() => logger.log('Current-head status summary could not be published; lane evidence remains independent.'));
     return queue;
   }
-  return { publish, update(lane, state, served = null, detail = null, coverage = null, findings = null) {
+  // `record` is the lane's record when its review is valid; its open findings feed the cross-lane merge.
+  return { publish, update(lane, state, served = null, detail = null, coverage = null, findings = null, record = null) {
     if (!rows.has(lane) || !Object.hasOwn(labels, state)) throw new Error('Unknown lane/status transition.');
-    rows.set(lane, { ...rows.get(lane), state, served, detail, coverage, findings });
+    rows.set(lane, { ...rows.get(lane), state, served, detail, coverage, findings, open: openFindings(record) });
     return publish();
   }, skip() {
     skipped = true;

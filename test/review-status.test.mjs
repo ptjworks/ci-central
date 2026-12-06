@@ -160,3 +160,40 @@ test('the summary lists new findings per complete lane and a root-cause hint for
   await publisher.update('B', 'complete', 'primary-B', null, null, tallyFindings(record, 7));
   assert.ok(!writes.at(-1).includes('在多个提交上都出现了新发现'));
 });
+const laneRecord = (...findings) => ({ findings: findings.map(([id, priority, line, title, status = 'open']) =>
+  ({ id, priority, file: 'src/a.ts', side: 'new', line, title, status })) });
+test('the summary merges the valid lanes\' open findings, agreed problems first, singles folded', async () => {
+  const { publisher, writes } = fixture({ initial: new Map([['C', { state: 'reused',
+    record: laneRecord(['C1', 'P2', 41, '缓存键漏掉租户'], ['C2', 'P2', 300, '回复 @someone | 不在 `表格`', 'answered']) }]]) });
+  await publisher.update('A', 'complete', 'primary-A', null, null, null, laneRecord(['A1', 'P2', 40, '缓存键缺少租户'],
+    ['A2', 'P1', 90, '删除前 @owner 没有确认 | <b>x</b>']));
+  assert.ok(writes.at(-1).includes('三路合并：本轮有效的 2 路共有 3 条未关闭的发现，合并为 2 组，其中 1 组是两路以上各自报告的同一个问题'));
+  await publisher.update('B', 'complete', 'primary-B', null, null, null, laneRecord(['B1', 'P1', 40, '缓存键缺少租户隔离']));
+  const text = writes.at(-1);
+  assert.ok(text.includes('三路合并：本轮有效的 3 路共有 4 条未关闭的发现，合并为 2 组'));
+  assert.ok(text.includes('| 3/3 | P1 | `src/a.ts:40` | 缓存键缺少租户隔离 | `A1`（P2） · `B1` · `C1`（P2） |'));
+  assert.ok(text.includes('<details><summary>只有一路报告的 1 组</summary>'));
+  // Model titles cannot mention anyone, break the table or carry HTML; answered findings are left out.
+  assert.ok(text.includes('| 1/3 | P1 | `src/a.ts:90` | 删除前 @\u200bowner 没有确认 \\| &lt;b&gt;x&lt;/b&gt; | `A2` |'));
+  assert.ok(!text.includes('C2'));
+  assert.ok(text.indexOf('本轮发现') < 0 || text.indexOf('三路合并') > text.indexOf('本轮发现'));
+  // A lane that failed afterwards leaves the merge; one valid lane leaves nothing to merge.
+  await publisher.update('B', 'failed');
+  assert.ok(writes.at(-1).includes('本轮有效的 2 路'));
+  await publisher.update('C', 'failed');
+  assert.ok(!writes.at(-1).includes('三路合并'));
+});
+test('a valid lane without a record is left out of the merge, and an oversized summary drops the singles table', async () => {
+  const { publisher, writes } = fixture();
+  await publisher.update('A', 'complete', 'primary-A', null, null, null, laneRecord(['A1', 'P2', 1, '缓存键漏掉租户']));
+  await publisher.update('B', 'reused');
+  assert.ok(!writes.at(-1).includes('三路合并'));
+  const many = (lane) => laneRecord(...Array.from({ length: 60 }, (_, i) => [`${lane}${i + 1}`, 'P2', i * 100 + 1,
+    `${lane}${'甲乙丙丁戊己庚辛壬癸'[i % 10]}${i} ${'x'.repeat(160)}`]));
+  await publisher.update('B', 'complete', 'primary-B', null, null, null, many('B'));
+  await publisher.update('C', 'complete', 'primary-C', null, null, null, many('C'));
+  const text = writes.at(-1);
+  assert.ok(text.length <= 60000, String(text.length));
+  assert.ok(text.includes('合并为 '));
+  assert.ok(/只有一路报告的 \d+ 组未列出，见各 Lane 评论。/.test(text) || text.includes('另有 '));
+});

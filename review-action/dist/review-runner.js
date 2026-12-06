@@ -1596,8 +1596,83 @@ ${delimiter}`;
       renderPartialReview: renderPartialReview2,
       compareFindingPriority,
       formatFileList: formatFileList2,
-      reconcileFullReview: reconcileFullReview2
+      reconcileFullReview: reconcileFullReview2,
+      safeText,
+      idTag
     };
+  }
+});
+
+// review-action/src/review-merge.js
+var require_review_merge = __commonJS({
+  "review-action/src/review-merge.js"(exports2, module2) {
+    "use strict";
+    var PRIORITY_ORDER = { P0: 0, P1: 1, P2: 2, P3: 3 };
+    var rank = (priority) => PRIORITY_ORDER[priority] ?? 4;
+    var MERGE_RULE = {
+      near: [{ lines: 0, likeness: 0.01 }, { lines: 2, likeness: 0.05 }, { lines: 5, likeness: 0.15 }],
+      titleAlone: 0.5
+    };
+    var CJK = /[\u3400-\u9fff\uf900-\ufaff]/;
+    function titleTokens(title) {
+      const tokens = /* @__PURE__ */ new Set();
+      for (const [word] of String(title ?? "").toLowerCase().matchAll(/[a-z_][a-z0-9_.]+|[\u3400-\u9fff\uf900-\ufaff]+/g)) {
+        if (CJK.test(word[0])) {
+          for (let i = 0; i + 1 < word.length; i++) tokens.add(word.slice(i, i + 2));
+          continue;
+        }
+        for (const part of /* @__PURE__ */ new Set([word, ...word.split(".")])) if (part.length > 2) tokens.add(part);
+      }
+      return tokens;
+    }
+    function likeness(a, b) {
+      if (!a.size || !b.size) return 0;
+      let shared = 0;
+      for (const token of a) if (b.has(token)) shared++;
+      return shared / (a.size + b.size - shared);
+    }
+    function sameProblem(a, b, rule = MERGE_RULE) {
+      if (a.finding.file !== b.finding.file) return null;
+      const score = likeness(a.tokens, b.tokens);
+      const { line: lineA, side: sideA } = a.finding;
+      const { line: lineB, side: sideB } = b.finding;
+      const distance = Number.isSafeInteger(lineA) && Number.isSafeInteger(lineB) && sideA === sideB ? Math.abs(lineA - lineB) : null;
+      if (distance !== null && rule.near.some(({ lines, likeness: least }) => distance <= lines && score >= least)) return { score, distance };
+      if (score >= rule.titleAlone) return { score, distance: distance ?? Infinity };
+      return null;
+    }
+    function mergeFindings(lanes, rule = MERGE_RULE) {
+      const laneOrder = new Map(lanes.map(({ id }, index) => [id, index]));
+      const items = lanes.flatMap(({ id, findings }) => (findings ?? []).map((finding) => ({
+        lane: id,
+        finding,
+        tokens: titleTokens(finding.title)
+      })));
+      items.sort((a, b) => rank(a.finding.priority) - rank(b.finding.priority) || laneOrder.get(a.lane) - laneOrder.get(b.lane) || String(a.finding.file).localeCompare(String(b.finding.file)) || (a.finding.line ?? 0) - (b.finding.line ?? 0) || String(a.finding.id).localeCompare(String(b.finding.id)));
+      const groups = [];
+      for (const item of items) {
+        let best = null;
+        for (const group of groups) {
+          if (group.members.some((member) => member.lane === item.lane)) continue;
+          const matches = group.members.map((member) => sameProblem(member, item, rule));
+          if (matches.some((match) => !match)) continue;
+          const score = Math.min(...matches.map((match) => match.score));
+          const distance = Math.max(...matches.map((match) => match.distance));
+          if (!best || score > best.score || score === best.score && distance < best.distance) best = { group, score, distance };
+        }
+        if (best) best.group.members.push(item);
+        else groups.push({ members: [item] });
+      }
+      return groups.map(({ members }) => ({
+        priority: members[0].finding.priority,
+        file: members[0].finding.file,
+        line: members[0].finding.line,
+        side: members[0].finding.side,
+        title: members[0].finding.title,
+        members: members.toSorted((a, b) => laneOrder.get(a.lane) - laneOrder.get(b.lane)).map(({ lane, finding }) => ({ lane, id: finding.id, priority: finding.priority }))
+      })).sort((a, b) => b.members.length - a.members.length || rank(a.priority) - rank(b.priority) || String(a.file).localeCompare(String(b.file)) || (a.line ?? 0) - (b.line ?? 0));
+    }
+    module2.exports = { mergeFindings, titleTokens, MERGE_RULE };
   }
 });
 
@@ -1605,7 +1680,8 @@ ${delimiter}`;
 var require_review_status = __commonJS({
   "review-action/src/review-status.js"(exports2, module2) {
     "use strict";
-    var { formatFileList: formatFileList2 } = require_review_report();
+    var { formatFileList: formatFileList2, safeText, idTag } = require_review_report();
+    var { mergeFindings } = require_review_merge();
     var MARKER = "<!-- ai-pr-review-status:v1 -->";
     var labels = {
       running: "\u4E3B\u6A21\u578B\u8FD0\u884C\u4E2D",
@@ -1652,6 +1728,40 @@ var require_review_status = __commonJS({
         hot
       };
     }
+    var MERGED_ROWS = 30;
+    var SUMMARY_LIMIT = 6e4;
+    var openFindings = (record) => Array.isArray(record?.findings) ? record.findings.filter((finding) => finding.status === "open") : null;
+    function mergedRows(groups, lanes) {
+      return groups.map((group) => `| ${group.members.length}/${lanes} | ${cell(group.priority)} | \`${cell(group.file)}:${Number(group.line) || ""}\`${group.side === "old" ? "\uFF08\u5220\u9664\u4FA7\uFF09" : ""} | ${safeText(String(group.title ?? ""))} | ${group.members.map((member) => `${idTag(member.id)}${member.priority === group.priority ? "" : `\uFF08${cell(member.priority)}\uFF09`}`).join(" \xB7 ")} |`);
+    }
+    function mergedParagraph(valid, { singles = true } = {}) {
+      const reviewed = valid.filter(([, row]) => Array.isArray(row.open));
+      if (reviewed.length < 2) return [];
+      const groups = mergeFindings(reviewed.map(([id, row]) => ({ id, findings: row.open })));
+      if (!groups.length) return [];
+      const agreed = groups.filter((group) => group.members.length > 1);
+      const alone = groups.filter((group) => group.members.length === 1);
+      const count = groups.reduce((sum, group) => sum + group.members.length, 0);
+      const header = ["| \u51E0\u8DEF\u62A5\u544A | \u4F18\u5148\u7EA7 | \u4F4D\u7F6E | \u95EE\u9898 | \u5404\u8DEF\u7F16\u53F7 |", "|---|---|---|---|---|"];
+      const more = (shown, all) => all.length > shown ? [`\u53E6\u6709 ${all.length - shown} \u7EC4\u672A\u5217\u51FA\uFF0C\u89C1\u5404 Lane \u8BC4\u8BBA\u3002`] : [];
+      return [
+        "",
+        `\u4E09\u8DEF\u5408\u5E76\uFF1A\u672C\u8F6E\u6709\u6548\u7684 ${reviewed.length} \u8DEF\u5171\u6709 ${count} \u6761\u672A\u5173\u95ED\u7684\u53D1\u73B0\uFF0C\u5408\u5E76\u4E3A ${groups.length} \u7EC4\uFF0C` + (agreed.length ? `\u5176\u4E2D ${agreed.length} \u7EC4\u662F\u4E24\u8DEF\u4EE5\u4E0A\u5404\u81EA\u62A5\u544A\u7684\u540C\u4E00\u4E2A\u95EE\u9898\uFF0C\u66F4\u53EF\u80FD\u662F\u771F\u95EE\u9898\uFF0C\u5EFA\u8BAE\u5148\u770B\u3002` : "\u6CA1\u6709\u4E24\u8DEF\u4EE5\u4E0A\u62A5\u544A\u7684\u540C\u4E00\u4E2A\u95EE\u9898\u3002") + "\u540C\u4E00\u6587\u4EF6\u91CC\u884C\u53F7\u76F8\u8FD1\u4E14\u6807\u9898\u76F8\u8FD1\uFF0C\u6216\u6807\u9898\u9AD8\u5EA6\u76F8\u8FD1\uFF0C\u7B97\u4F5C\u540C\u4E00\u4E2A\u95EE\u9898\u3002\u8FD9\u91CC\u53EA\u5408\u5E76\u5C55\u793A\uFF0C\u5404 Lane \u8BC4\u8BBA\u91CC\u7684\u53D1\u73B0\u4E0D\u53D8\uFF1B\u4E00\u7EC4\u7684\u4F18\u5148\u7EA7\u53D6\u5404\u8DEF\u4E2D\u6700\u9AD8\u7684\uFF0C\u62EC\u53F7\u91CC\u662F\u62A5\u5F97\u8F83\u4F4E\u7684\u90A3\u4E00\u8DEF\u3002",
+        ...agreed.length ? ["", ...header, ...mergedRows(agreed.slice(0, MERGED_ROWS), reviewed.length), ...more(MERGED_ROWS, agreed)] : [],
+        ...alone.length && singles ? [
+          "",
+          `<details><summary>\u53EA\u6709\u4E00\u8DEF\u62A5\u544A\u7684 ${alone.length} \u7EC4</summary>`,
+          "",
+          ...header,
+          ...mergedRows(alone.slice(0, MERGED_ROWS), reviewed.length),
+          "",
+          ...more(MERGED_ROWS, alone),
+          "</details>"
+        ] : [],
+        ...alone.length && !singles ? ["", `\u53EA\u6709\u4E00\u8DEF\u62A5\u544A\u7684 ${alone.length} \u7EC4\u672A\u5217\u51FA\uFF0C\u89C1\u5404 Lane \u8BC4\u8BBA\u3002`] : [],
+        ""
+      ];
+    }
     function createStatusPublisher2({
       github,
       owner,
@@ -1678,7 +1788,8 @@ var require_review_status = __commonJS({
           served: first.served ?? null,
           detail: first.detail ?? null,
           coverage: first.coverage ?? null,
-          findings: null
+          findings: null,
+          open: openFindings(first.record)
         }];
       }));
       const summaries = comments.filter((item) => item.user?.login === "github-actions[bot]" && item.body?.split(/\r?\n/, 1)[0] === MARKER);
@@ -1721,7 +1832,7 @@ var require_review_status = __commonJS({
           ""
         ];
       }
-      function body() {
+      function body({ singles = true } = {}) {
         const valid = [...rows].filter(([, row]) => VALID_STATES.has(row.state));
         const quotaOnly = [...rows].filter(([, row]) => row.state === "quota").length;
         const degraded = Boolean(quorum) && quorumOutcome2({ valid: valid.length, quotaOnly, total: lanes.length, min: quorum }).degraded;
@@ -1745,6 +1856,7 @@ var require_review_status = __commonJS({
             ...degraded ? [`\u989D\u5EA6\u964D\u7EA7\u653E\u884C\uFF1A\u5176\u4F59 Lane \u5747\u56E0\u989D\u5EA6\u6216\u4F59\u989D\u7528\u5B8C\u672A\u751F\u6210\uFF0C\u672C\u8F6E ${valid.length} \u8DEF\u6709\u6548\u5373\u53EF\uFF08\u95E8\u69DB ${quorum}\uFF09\u3002`] : [],
             ...coverageParagraph(valid),
             ...findingsParagraph(valid),
+            ...mergedParagraph(valid, { singles }),
             "quorum \u8868\u793A\u672C\u6B21\u5BA1\u6838\u8BC1\u636E\u5DF2\u751F\u6210\uFF0C\u4E0D\u8868\u793A\u6A21\u578B\u7ED3\u8BBA\u6B63\u786E\u6216\u4EBA\u5DE5\u6279\u51C6\u3002"
           ],
           "\u5C1A\u672A\u5B8C\u6210\u7684 Lane \u53EF\u80FD\u4ECD\u663E\u793A\u5386\u53F2\u63D0\u4EA4\u7684\u8BC4\u8BBA\uFF1B\u4EE5\u672C\u8868\u7684\u5B8C\u6574\u63D0\u4EA4 SHA \u548C\u672C\u8F6E\u8FD0\u884C\u94FE\u63A5\u4E3A\u51C6\u3002",
@@ -1755,7 +1867,8 @@ var require_review_status = __commonJS({
         queue = queue.then(async () => {
           const { data: pull } = await github.rest.pulls.get({ owner, repo, pull_number: pullNumber });
           if (pull.head.sha !== head || pull.state !== "open") return;
-          const text = body();
+          let text = body();
+          if (text.length > SUMMARY_LIMIT) text = body({ singles: false });
           if (comment) {
             ({ data: comment } = await github.rest.issues.updateComment({ owner, repo, comment_id: comment.id, body: text }));
           } else {
@@ -1773,9 +1886,9 @@ var require_review_status = __commonJS({
         }).catch(() => logger.log("Current-head status summary could not be published; lane evidence remains independent."));
         return queue;
       }
-      return { publish, update(lane, state, served = null, detail = null, coverage = null, findings = null) {
+      return { publish, update(lane, state, served = null, detail = null, coverage = null, findings = null, record = null) {
         if (!rows.has(lane) || !Object.hasOwn(labels, state)) throw new Error("Unknown lane/status transition.");
-        rows.set(lane, { ...rows.get(lane), state, served, detail, coverage, findings });
+        rows.set(lane, { ...rows.get(lane), state, served, detail, coverage, findings, open: openFindings(record) });
         return publish();
       }, skip() {
         skipped = true;
@@ -2376,7 +2489,7 @@ async function runReview({
   if (!isManualReview && reusableLaneIds.size) {
     for (const id of reusableLaneIds) {
       const { state } = laneRecords.get(id);
-      initialStatus.set(id, { state: "reused", served: recordedServed(state), coverage: recordedCoverage(state) });
+      initialStatus.set(id, { state: "reused", served: recordedServed(state), coverage: recordedCoverage(state), record: state });
     }
     console.log(`Reusable valid review evidence for ${reviewHeadSha.slice(0, 7)}: ${[...reusableLaneIds].sort().map((lane) => `Lane ${lane}`).join(", ")}.`);
   }
@@ -2435,7 +2548,8 @@ async function runReview({
       state: "unchanged",
       served: recordedServed(state) ?? state.model,
       detail: `\u63D0\u4EA4 ${state.head.slice(0, 7)} \u7684\u5BA1\u6838\uFF0C${central}\uFF1BPR \u81EA\u8EAB\u6539\u52A8\u672A\u53D8\uFF0C${why}`,
-      coverage: recordedCoverage(state)
+      coverage: recordedCoverage(state),
+      record: state
     });
     console.log(`[Lane ${lane.id}] plan=skip reason=unchanged reviewed=${state.head.slice(0, 7)} workflow=${state.workflow.slice(0, 7)} (${why}); the PR's own diff is identical, so no model is called.`);
   }
@@ -3991,7 +4105,8 @@ ${fence}
         servedLabel,
         status === "diagnostic" ? result.routeDetail || null : incremental ? `\u589E\u91CF\u5BA1\u6838\uFF0C\u81EA ${incremental.state.head.slice(0, 7)}` : fullInstead ? "\u589E\u91CF\u6750\u6599\u8D85\u51FA\u515C\u5E95\u6A21\u578B\u9884\u7B97\uFF0C\u5B8C\u6574\u5BA1\u6838" : parts ? `\u5206 ${parts.count} \u7247\u5BA1\u6838${status === "partial" ? `\uFF0C${parts.valid}/${parts.count} \u7247\u6709\u6548` : ""}` : null,
         statusCoverage(result.record?.coverage),
-        status === "valid" ? tallyFindings(result.record, laneRecords.get(lane.id)?.state?.next ?? 1, { full: !incremental }) : null
+        status === "valid" ? tallyFindings(result.record, laneRecords.get(lane.id)?.state?.next ?? 1, { full: !incremental }) : null,
+        status === "valid" ? result.record : null
       );
       console.log(`${currentComment ? "Updated" : "Created"} AI PR Review comment ${publishedComment.id} for Lane ${lane.id} with status=${status}.`);
     } catch (error) {

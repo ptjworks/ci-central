@@ -655,4 +655,4 @@ function reconcileFullReview(fresh, previous, fileStatuses) {
 }
 
 module.exports = { PROMPT_VERSION, buildSystemPrompt, reviewJsonSchema, parseReview, renderReview, renderPartialReview,
-  compareFindingPriority, formatFileList, reconcileFullReview };
+  compareFindingPriority, formatFileList, reconcileFullReview, safeText, idTag };
