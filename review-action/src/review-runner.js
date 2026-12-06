@@ -69,7 +69,8 @@ function quotaWording(provider, { window, resetAt, credit = false }) {
 async function runReview({ github, context, env = globalThis.process.env, fetch = globalThis.fetch,
   timers = globalThis, logger = globalThis.console, sdk, maskSecret }) {
   const runStartedAt = Date.now();
-  // When the lanes may start asking models: the run's start, moved past the wait for CI.
+  // When the lanes may start asking models: the run's start, moved later by the time spent waiting for CI
+  // (preparation before the wait still counts).
   let reviewStartedAt = runStartedAt;
   const process = { env };
   const console = logger;
@@ -1746,12 +1747,14 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
   // An automatic round about to ask a model first waits for the head's CI (the owner's option C,
   // 2026-12-06): at most ci_wait_minutes (10 unless configured) from the start of this run. It starts as
   // soon as every check passed or the limit is reached; a failed check ends the round without a model
-  // request and fails the job, since this head then has no review. A manual /review never waits, and a
-  // round that needs no model returned above without waiting.
+  // request and fails the job, since this head then has no review, unless the lanes that need no model
+  // (same-head reuse, unchanged diff) already meet the gate. A manual /review never waits, and a round
+  // that needs no model returned above without waiting.
   if (!isManualReview && lanesToReview.length) {
     const waitingIds = lanesToReview.map((lane) => lane.id);
     const ciWaitMinutes = reviewPolicy.ci_wait_minutes ?? CI_WAIT_DEFAULT_MINUTES;
     const names = (list) => list.map((name) => safeText(String(name))).join('、');
+    const waitStartedAt = Date.now();
     const ci = await waitForCi({ github, owner, repo, head: reviewHeadSha, runId: context.runId, maxMinutes: ciWaitMinutes,
       logger: console, sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
       onWaiting: ({ total, finished, deadline }) => statusPublisher.holdForCi(waitingIds, 'waiting_ci',
@@ -1763,15 +1766,27 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
         console.log(`Skip the CI result of a superseded head: prepared=${reviewHeadSha.slice(0, 7)} current=${current.head.sha.slice(0, 7)} state=${current.state || 'unknown'}.`);
         return;
       }
-      await statusPublisher.holdForCi(waitingIds, 'ci_failed', `CI 未通过：${names(ci.failed)}。本轮未审核，未请求模型。`
-        + `修好 CI 再推送会自动审核；如果只是偶发失败、重跑后变绿，重跑[本轮运行](${runUrl})即可补审，`
-        + '不要用 `/review`（它会让每一路重新全量审核）。');
-      throw new Error(`CI did not pass at head ${reviewHeadSha} (${ci.failed.join(', ')}); this round was not reviewed and no model was called.`);
+      // The lanes left out of the wait reuse valid evidence for this head or its unchanged diff.
+      const evidenced = lanes.filter((lane) => !waitingIds.includes(lane.id));
+      const gateMet = reviewPolicy.min_valid_lanes !== undefined
+        ? quorumOutcome({ valid: evidenced.length, quotaOnly: 0, total: lanes.length, min: reviewPolicy.min_valid_lanes }).met
+        : lanes.every((lane) => lane.advisory || evidenced.includes(lane));
+      await statusPublisher.holdForCi(waitingIds, 'ci_failed', `CI 未通过：${names(ci.failed)}。`
+        + (gateMet ? `其余 Lane 已有有效审核、达到门槛，本轮不再为 Lane ${waitingIds.join('、')} 请求模型。`
+          : `本轮未审核，未请求模型。修好 CI 再推送会自动审核；如果只是偶发失败、重跑后变绿，重跑[本轮运行](${runUrl})即可补审，`
+            + '不要用 `/review`（它会让每一路重新全量审核）。'));
+      // Workflow names come from the head's own YAML: one JSON-quoted line each, never a log command.
+      const failedNames = ci.failed.map((name) => JSON.stringify(String(name))).join(', ');
+      if (gateMet) {
+        console.log(`CI did not pass at head ${reviewHeadSha} (${failedNames}); Lanes ${evidenced.map((lane) => lane.id).join(', ')} already meet the gate with valid evidence, so no model was called for Lanes ${waitingIds.join(', ')}.`);
+        return;
+      }
+      throw new Error(`CI did not pass at head ${reviewHeadSha} (${failedNames}); this round was not reviewed and no model was called.`);
     }
     statusPublisher.releaseCi(ci.outcome === 'timeout'
       ? `开审时这些 CI 仍在运行（本轮运行开始已满 ${ciWaitMinutes} 分钟）：${names(ci.pending)}。`
       : ci.outcome === 'unavailable' ? '未能读取 CI 状态，本轮没有等待 CI 就开审。' : null);
-    reviewStartedAt = Date.now();
+    reviewStartedAt = runStartedAt + (Date.now() - waitStartedAt);
   }
 
   // Context collection can take long enough for another push to land. Re-read the

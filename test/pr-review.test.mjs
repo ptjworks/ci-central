@@ -497,8 +497,13 @@ async function scenario(route, overrides = {}, options = {}) {
     },
     paginate: async (which) => {
       apiCalls.push(`list ${which}`);
+      options.onList?.(which);
       if (options.rejectPagination === which) throw new Error('pagination failed');
-      if (which === 'workflow-runs') return ciListings[Math.min(ciListed++, ciListings.length - 1)];
+      if (which === 'workflow-runs') {
+        const index = ciListed++;
+        options.onCiListing?.(index);
+        return ciListings[Math.min(index, ciListings.length - 1)];
+      }
       return which === 'files' ? (options.files || files) : which === 'comments' ? comments
         : which === 'reviews' ? (options.reviews || []) : which === 'review-comments' ? (options.reviewComments || [])
           : (options.commits || [{ commit: { message: 'test' } }]);
@@ -921,7 +926,7 @@ check('an automatic round reads the head CI before asking models and starts at o
   && !r.statusUpdates.some((body) => body.includes('等待 CI')) && r.logs.some((line) => line.startsWith('CI wait: passed')));
 r = await scenario(healthy, {}, { ciRuns: [ciRun('Test', { conclusion: 'failure' }), ciRun('Desktop', { status: 'in_progress' })] });
 check('a failed CI check ends the round without a model request, fails the job and says why in the status table',
-  r.captured.length === 0 && r.posted.length === 0 && /CI did not pass at head [0-9a-f]{40} \(Test\)/.test(r.error?.message || '')
+  r.captured.length === 0 && r.posted.length === 0 && /CI did not pass at head [0-9a-f]{40} \("Test"\)/.test(r.error?.message || '')
   && /\| A \| [^|]+ \| CI 未通过，未请求模型 \|/.test(r.statusUpdates.at(-1) || '')
   && r.statusUpdates.at(-1).includes('CI 未通过：Test。本轮未审核，未请求模型。')
   && r.statusUpdates.at(-1).includes(`重跑[本轮运行](${context.serverUrl}/TshyGO/NebulaLab/actions/runs/1)即可补审`));
@@ -949,6 +954,19 @@ const noCiWaitConfig = structuredClone(centralConfig);
 noCiWaitConfig.review_policy.ci_wait_minutes = 0;
 r = await scenario(healthy, { PR_REVIEW_CONFIG: JSON.stringify(noCiWaitConfig) }, { ciRuns: [ciRun('Test', { conclusion: 'failure' })] });
 check('ci_wait_minutes 0 turns the wait off', !r.error && r.captured.length === 3 && !r.apiCalls.includes('list workflow-runs'));
+r = await scenario(healthy, {}, { comments: [evidenceComment('A'), evidenceComment('B')], ciRuns: [ciRun('Test', { conclusion: 'failure' })] });
+check('a failed CI does not fail a round whose reused lanes already meet the gate', !r.error && r.captured.length === 0
+  && /\| C \| [^|]+ \| CI 未通过，未请求模型 \|/.test(r.statusUpdates.at(-1) || '')
+  && r.statusUpdates.at(-1).includes('CI 未通过：Test。其余 Lane 已有有效审核、达到门槛，本轮不再为 Lane C 请求模型。')
+  && r.statusUpdates.at(-1).includes('有效发布：2/3') && r.logs.some((line) => line.includes('already meet the gate')));
+r = await scenario(healthy, {}, { comments: [evidenceComment('A')], ciRuns: [ciRun('Test', { conclusion: 'failure' })] });
+check('a failed CI still fails a round whose reused lanes fall short of the gate', r.captured.length === 0
+  && /CI did not pass/.test(r.error?.message || '') && r.statusUpdates.at(-1).includes('本轮未审核，未请求模型。'));
+r = await scenario(healthy, {}, { ciRuns: [ciRun('Evil\n::error::forged', { conclusion: 'failure' }), ciRun('Slow\r\n::stop-commands::x', { status: 'in_progress' })] });
+check('workflow names from the head stay on one line in the log and the error', r.captured.length === 0
+  && !r.logs.some((line) => line.split(/\r?\n/).some((part) => /^::(error|stop-commands)::/.test(part)))
+  && r.logs.some((line) => line.includes('failed: "Evil\\n::error::forged"') && line.includes('still running: "Slow\\r\\n::stop-commands::x"'))
+  && (r.error?.message || '').includes('("Evil\\n::error::forged")') && !/\n/.test(r.error?.message || ''));
 
 r = await scenario(healthy, {}, { files: [patch('src/huge.ts', 450000)] });
 check('text that exists but cannot fit the budget still fails as missing review evidence', r.captured.length === 0
@@ -3544,3 +3562,23 @@ check('a held mark in provider text never reaches the comment', !r.error && sonn
   && laneBBody(r).includes('status=diagnostic') && !heldMark(laneBBody(r)) && !laneBBody(r).includes('first-pass-held'));
 
 if (checks.some((value) => !value)) process.exitCode = 1;
+
+// The 35-minute part start limit counts the preparation but not the wait for CI (ci-central #108 review).
+const realNow = Date.now;
+async function withClock(run) {
+  let offset = 0;
+  Date.now = () => realNow() + offset;
+  try {
+    return await run((ms) => { offset += ms; });
+  } finally {
+    Date.now = realNow;
+  }
+}
+r = await withClock((advance) => scenario(reviewing, geminiEnv, toolsHead(H1, { files: partFiles,
+  ciListings: [[ciRun('Test', { status: 'in_progress' })], [ciRun('Test')]], onCiListing: (index) => { if (index === 1) advance(40 * 60000); } })));
+check('40 minutes spent waiting for CI do not use up the part start limit', !r.error && haikuCalls(r).length === 5
+  && !laneBBody(r).includes('本片没有发送'));
+r = await withClock((advance) => scenario(reviewing, geminiEnv, toolsHead(H1, { files: partFiles,
+  onList: (which) => { if (which === 'commits') advance(36 * 60000); } })));
+check('36 minutes of preparation before the wait still stop new parts', haikuCalls(r).length === 0
+  && laneBBody(r).includes('本片没有发送'));

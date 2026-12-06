@@ -1683,8 +1683,9 @@ var require_review_ci_wait = __commonJS({
         }
         const at = now();
         const waited = Math.round((at - waitStarted) / 1e3);
+        const quoted = (list) => list.map((name) => JSON.stringify(name)).join(", ");
         const end = (outcome) => {
-          logger.log(`CI wait: ${outcome} after ${waited} s; ${summary.finished}/${summary.total} check(s) finished${summary.failed.length ? `, failed: ${summary.failed.join(", ")}` : ""}${summary.pending.length ? `, still running: ${summary.pending.join(", ")}` : ""}.`);
+          logger.log(`CI wait: ${outcome} after ${waited} s; ${summary.finished}/${summary.total} check(s) finished${summary.failed.length ? `, failed: ${quoted(summary.failed)}` : ""}${summary.pending.length ? `, still running: ${quoted(summary.pending)}` : ""}.`);
           return { outcome, ...summary, deadline };
         };
         if (summary.failed.length) return end("failed");
@@ -4073,6 +4074,7 @@ ${fence}
     const waitingIds = lanesToReview.map((lane) => lane.id);
     const ciWaitMinutes = reviewPolicy.ci_wait_minutes ?? CI_WAIT_DEFAULT_MINUTES;
     const names = (list) => list.map((name) => safeText(String(name))).join("\u3001");
+    const waitStartedAt = Date.now();
     const ci = await waitForCi({
       github,
       owner,
@@ -4094,11 +4096,18 @@ ${fence}
         console2.log(`Skip the CI result of a superseded head: prepared=${reviewHeadSha.slice(0, 7)} current=${current.head.sha.slice(0, 7)} state=${current.state || "unknown"}.`);
         return;
       }
-      await statusPublisher.holdForCi(waitingIds, "ci_failed", `CI \u672A\u901A\u8FC7\uFF1A${names(ci.failed)}\u3002\u672C\u8F6E\u672A\u5BA1\u6838\uFF0C\u672A\u8BF7\u6C42\u6A21\u578B\u3002\u4FEE\u597D CI \u518D\u63A8\u9001\u4F1A\u81EA\u52A8\u5BA1\u6838\uFF1B\u5982\u679C\u53EA\u662F\u5076\u53D1\u5931\u8D25\u3001\u91CD\u8DD1\u540E\u53D8\u7EFF\uFF0C\u91CD\u8DD1[\u672C\u8F6E\u8FD0\u884C](${runUrl})\u5373\u53EF\u8865\u5BA1\uFF0C\u4E0D\u8981\u7528 \`/review\`\uFF08\u5B83\u4F1A\u8BA9\u6BCF\u4E00\u8DEF\u91CD\u65B0\u5168\u91CF\u5BA1\u6838\uFF09\u3002`);
-      throw new Error(`CI did not pass at head ${reviewHeadSha} (${ci.failed.join(", ")}); this round was not reviewed and no model was called.`);
+      const evidenced = lanes.filter((lane) => !waitingIds.includes(lane.id));
+      const gateMet = reviewPolicy.min_valid_lanes !== void 0 ? quorumOutcome({ valid: evidenced.length, quotaOnly: 0, total: lanes.length, min: reviewPolicy.min_valid_lanes }).met : lanes.every((lane) => lane.advisory || evidenced.includes(lane));
+      await statusPublisher.holdForCi(waitingIds, "ci_failed", `CI \u672A\u901A\u8FC7\uFF1A${names(ci.failed)}\u3002` + (gateMet ? `\u5176\u4F59 Lane \u5DF2\u6709\u6709\u6548\u5BA1\u6838\u3001\u8FBE\u5230\u95E8\u69DB\uFF0C\u672C\u8F6E\u4E0D\u518D\u4E3A Lane ${waitingIds.join("\u3001")} \u8BF7\u6C42\u6A21\u578B\u3002` : `\u672C\u8F6E\u672A\u5BA1\u6838\uFF0C\u672A\u8BF7\u6C42\u6A21\u578B\u3002\u4FEE\u597D CI \u518D\u63A8\u9001\u4F1A\u81EA\u52A8\u5BA1\u6838\uFF1B\u5982\u679C\u53EA\u662F\u5076\u53D1\u5931\u8D25\u3001\u91CD\u8DD1\u540E\u53D8\u7EFF\uFF0C\u91CD\u8DD1[\u672C\u8F6E\u8FD0\u884C](${runUrl})\u5373\u53EF\u8865\u5BA1\uFF0C\u4E0D\u8981\u7528 \`/review\`\uFF08\u5B83\u4F1A\u8BA9\u6BCF\u4E00\u8DEF\u91CD\u65B0\u5168\u91CF\u5BA1\u6838\uFF09\u3002`));
+      const failedNames = ci.failed.map((name) => JSON.stringify(String(name))).join(", ");
+      if (gateMet) {
+        console2.log(`CI did not pass at head ${reviewHeadSha} (${failedNames}); Lanes ${evidenced.map((lane) => lane.id).join(", ")} already meet the gate with valid evidence, so no model was called for Lanes ${waitingIds.join(", ")}.`);
+        return;
+      }
+      throw new Error(`CI did not pass at head ${reviewHeadSha} (${failedNames}); this round was not reviewed and no model was called.`);
     }
     statusPublisher.releaseCi(ci.outcome === "timeout" ? `\u5F00\u5BA1\u65F6\u8FD9\u4E9B CI \u4ECD\u5728\u8FD0\u884C\uFF08\u672C\u8F6E\u8FD0\u884C\u5F00\u59CB\u5DF2\u6EE1 ${ciWaitMinutes} \u5206\u949F\uFF09\uFF1A${names(ci.pending)}\u3002` : ci.outcome === "unavailable" ? "\u672A\u80FD\u8BFB\u53D6 CI \u72B6\u6001\uFF0C\u672C\u8F6E\u6CA1\u6709\u7B49\u5F85 CI \u5C31\u5F00\u5BA1\u3002" : null);
-    reviewStartedAt = Date.now();
+    reviewStartedAt = runStartedAt + (Date.now() - waitStartedAt);
   }
   await statusPublisher.publish();
   const { data: latestPull } = await github.rest.pulls.get({

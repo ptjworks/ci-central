@@ -81,9 +81,12 @@ async function waitForCi({ github, owner, repo, head, runId, maxMinutes = CI_WAI
     }
     const at = now();
     const waited = Math.round((at - waitStarted) / 1000);
+    // Workflow names come from the head's own YAML: JSON-quoted, each stays on this one line and can
+    // never start a workflow command.
+    const quoted = (list) => list.map((name) => JSON.stringify(name)).join(', ');
     const end = (outcome) => {
       logger.log(`CI wait: ${outcome} after ${waited} s; ${summary.finished}/${summary.total} check(s) finished`
-        + `${summary.failed.length ? `, failed: ${summary.failed.join(', ')}` : ''}${summary.pending.length ? `, still running: ${summary.pending.join(', ')}` : ''}.`);
+        + `${summary.failed.length ? `, failed: ${quoted(summary.failed)}` : ''}${summary.pending.length ? `, still running: ${quoted(summary.pending)}` : ''}.`);
       return { outcome, ...summary, deadline };
     };
     if (summary.failed.length) return end('failed');

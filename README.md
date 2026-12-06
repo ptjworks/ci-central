@@ -396,13 +396,13 @@ review 摘要或行内评论读取失败时，提示会写明本轮没有拿到�
 此前一推送，CI 和 AI 审核同时开跑，审核不看 CI。2026-11-29 至 12-06 的 295 轮自动审核中，有 19 轮（6.4%）CI 已经失败、审核照样跑完，全部在 NebulaLab（6 轮）和 resume-form-assistant-plugin（13 轮）。这 19 次失败里，15 次在推送后 8 分钟内就已出现。审核本身一般 3 分钟、慢的 5 分钟；CI 中位数 resume 约 20 分钟、NebulaLab 约 9 分钟，其余仓库不到 1.5 分钟。全部等 CI 跑完再审，每轮意见要晚到一整段 CI，所以用户选定方案 C：审核先等 CI，最多等 10 分钟（`review_policy.ci_wait_minutes`）。
 
 - **何时等**：只在 `pull_request` 触发的自动轮次、而且确实要请求模型时等。全部 Lane 可复用或可跳过、没有可审查的文本补丁时，照旧直接结束，不等。手动 `/review` 不等。
-- **什么算 CI**：这个 head SHA 上由 `pull_request`、`pull_request_target` 或 `push` 触发的 GitHub Actions 运行，不含审核自身所在的 workflow。`workflow_dispatch`、定时任务、评论命令和其他应用的检查（如 CodeRabbit）不算。同一 workflow、同一事件只看最新一次运行。
+- **什么算 CI**：这个 head SHA 上由 `pull_request`、`pull_request_target` 或 `push` 触发的 GitHub Actions 运行，不含审核自身所在的 workflow（按 workflow 排除，所以 caller 的审核 workflow 里只放 `review-guard` 和 `ai-pr-review`，不要放 CI job；2026-12-06 核对，七个 caller 都是如此）。`workflow_dispatch`、定时任务、评论命令和其他应用的检查（如 CodeRabbit）不算。同一 workflow、同一事件只看最新一次运行。
 - **怎么判**：`failure`、`timed_out`、`startup_failure` 算失败；`success`、`skipped`、`neutral`、`cancelled`、`stale` 算已结束（被取消的 CI 几乎都是被新推送取代的）；没有结论或 `action_required` 算还在跑。一条都没看到时最多再等 60 秒，确认确实没有 CI。每 30 秒查一次。
-- **结果**：全部结束且没有失败，立刻开审。任一检查失败，本轮不审、不请求模型，状态表各路写“CI 未通过，未请求模型”并列出失败的 workflow，作业判失败（这个 head 没有审核证据，和有效路数不足门槛同一个意思）。从本轮运行开始已满等待上限仍有检查在跑，照样开审，状态表写明开审时哪些 CI 还在跑。等待期间状态表各路写“等待 CI 结果，未请求模型”和最多等到北京时间几点。
+- **结果**：全部结束且没有失败，立刻开审。任一检查失败，本轮不审、不请求模型，状态表各路写“CI 未通过，未请求模型”并列出失败的 workflow，作业判失败（这个 head 没有审核证据，和有效路数不足门槛同一个意思）。例外：不需要请求模型的那几路（同一 head 复用、PR 自身改动未变）已经达到门槛时，这个 head 已有审核，作业不判失败，只是不再为其余各路请求模型。日志和报错里的 workflow 名称一律按 JSON 加引号写成一行，名称来自 head 自己的 YAML，不能借此伪造日志命令。从本轮运行开始已满等待上限仍有检查在跑，照样开审，状态表写明开审时哪些 CI 还在跑。等待期间状态表各路写“等待 CI 结果，未请求模型”和最多等到北京时间几点。
 - **失败之后**：修好 CI 再推送会自动审核。CI 只是偶发失败、重跑后变绿时，重跑那次审核运行（`gh run rerun <run-id>`）即可补审；不要用 `/review`，它会让每一路重新全量审核。
 - **读不到 CI 时**：列出运行的 API 出错（例如 caller 没给 `actions: read`）时，日志写 `::warning::CI wait skipped`，状态表写“未能读取 CI 状态，本轮没有等待 CI 就开审”，照常审核。等待只是为了省额度，不能挡住审核。
 - **权限**：列出运行需要 `actions: read`。reusable job 和每个 caller 传给它的 `permissions` 都要有；caller 缺这一项时，GitHub 在启动时就拒绝新 pin 的 reusable workflow，所以改 pin 和加权限必须在同一个提交里。
-- **时间**：上限从本轮运行开始算（`run_started_at`），排队等 runner 的运行等得更短。作业兜底从 70 分钟加到 85 分钟；分片的 35 分钟开片上限从等待结束时算。
+- **时间**：上限从本轮运行开始算（`run_started_at`），排队等 runner 的运行等得更短。作业兜底从 70 分钟加到 85 分钟；分片的 35 分钟开片上限照旧从 runner 启动算，只往后顺延实际等待 CI 的时间，等待前的准备时间仍计入。
 - **已知代价**：NebulaLab 的审核在 2 台 self-hosted runner（`ai-pr-review`）上跑，等待期间占着 runner。按 12-03 至 12-06 的数据模拟，3 天里同时超过 2 个审核作业的时间累计约 41 分钟，最多同时 5 个；暂不加 runner，上线后观察排队。预计省下约 5% 的自动轮次。
 
 实现在 `review-action/src/review-ci-wait.js`，接在 runner 请求模型之前、发布前的 head 复核之前。
