@@ -6,7 +6,8 @@ const { readCredentials } = require('./review-credentials.js');
 const { packDiff, packIncremental, packIncrementalExtras, packShards, mergeShardPacks, shardManifest, riskOrder, collectIssues, excerpt, estimateTokens,
   enrichWorkflows } = require('./review-context.js');
 const { PROMPT_VERSION, buildSystemPrompt, reviewJsonSchema, parseReview, renderReview, renderPartialReview, reconcileFullReview,
-  formatFileList } = require('./review-report.js');
+  formatFileList, safeText } = require('./review-report.js');
+const { waitForCi, CI_WAIT_DEFAULT_MINUTES } = require('./review-ci-wait.js');
 const { createStatusPublisher, quorumOutcome, tallyFindings } = require('./review-status.js');
 const { diffIdentity, changedSince, sinceReviewScope, encodeState, readState, collectReplies, runsRecordedModel, planLane,
   chooseIncremental, nextFindings, sinceLines, previousCoverage, reviewCoverage, INCREMENTAL_SHARE_LIMIT } = require('./review-incremental.js');
@@ -29,9 +30,9 @@ const MIN_RESEND_WINDOW_MS = 60000;
 const FIRST_PASS_HOLD_MS = 6 * 3600000;
 // The machine-readable record of one model request, read by the usage ledger (R1, 2026-12-06).
 const COST_RECORD = 'AI_REVIEW_COST';
-// A review in parts starts no new part this long after the review run started (its preparation included):
-// the job stops at 70 minutes, and a part started later could not finish its own window and a later route's
-// before then. Unsent parts fail the round.
+// A review in parts starts no new part this long after the review started (its preparation included; the
+// wait for CI not, review-ci-wait.js): the job stops at 85 minutes, at most 15 of them waiting for CI, and a
+// part started later could not finish its own window and a later route's before then. Unsent parts fail the round.
 const SHARD_START_LIMIT_MS = 35 * 60000;
 
 // A spent plan quota as the SDK client reports it, checked again here: only a known window and
@@ -68,6 +69,8 @@ function quotaWording(provider, { window, resetAt, credit = false }) {
 async function runReview({ github, context, env = globalThis.process.env, fetch = globalThis.fetch,
   timers = globalThis, logger = globalThis.console, sdk, maskSecret }) {
   const runStartedAt = Date.now();
+  // When the lanes may start asking models: the run's start, moved past the wait for CI.
+  let reviewStartedAt = runStartedAt;
   const process = { env };
   const console = logger;
   const { setTimeout, clearTimeout } = timers;
@@ -1648,7 +1651,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     const worker = async () => {
       while (next < count) {
         const index = next++;
-        if (Date.now() - runStartedAt > SHARD_START_LIMIT_MS) {
+        if (Date.now() - reviewStartedAt > SHARD_START_LIMIT_MS) {
           console.log(`[Lane ${lane.id}] part ${index + 1}/${count} not sent: ${SHARD_START_LIMIT_MS / 60000} minutes have passed since the review run started.`);
           results[index] = { lane, servedBy: null, status: 'diagnostic', reasoningLength: 0, routeDetail: '时间不够，未发送',
             review: `> 本片没有发送：距本次审核开始已超过 ${SHARD_START_LIMIT_MS / 60000} 分钟，再发会超过作业时限。` };
@@ -1738,6 +1741,37 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     const record = nextFindings({ previous, statuses: [], fresh: merged.findings, laneId: lane.id, next: state?.next ?? 1, head: reviewHeadSha });
     record.coverage = reviewCoverage(identity, supplied, merged.reviewed_files, undefined);
     return { ...common, review: renderReview(merged, { ...supplied, textPatchFiles, issues: issues.manifest }), record, status: 'valid' };
+  }
+
+  // An automatic round about to ask a model first waits for the head's CI (the owner's option C,
+  // 2026-12-06): at most ci_wait_minutes (10 unless configured) from the start of this run. It starts as
+  // soon as every check passed or the limit is reached; a failed check ends the round without a model
+  // request and fails the job, since this head then has no review. A manual /review never waits, and a
+  // round that needs no model returned above without waiting.
+  if (!isManualReview && lanesToReview.length) {
+    const waitingIds = lanesToReview.map((lane) => lane.id);
+    const ciWaitMinutes = reviewPolicy.ci_wait_minutes ?? CI_WAIT_DEFAULT_MINUTES;
+    const names = (list) => list.map((name) => safeText(String(name))).join('、');
+    const ci = await waitForCi({ github, owner, repo, head: reviewHeadSha, runId: context.runId, maxMinutes: ciWaitMinutes,
+      logger: console, sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      onWaiting: ({ total, finished, deadline }) => statusPublisher.holdForCi(waitingIds, 'waiting_ci',
+        `CI 还在运行（已结束 ${finished}/${total}），审核最多等到北京时间 ${beijingTime(new Date(deadline).toISOString()).slice(11)}；`
+        + '全部通过就立即开审，有检查失败则本轮不审。') });
+    if (ci.outcome === 'failed') {
+      const { data: current } = await github.rest.pulls.get({ owner, repo, pull_number: pullNumber });
+      if (current.head.sha !== reviewHeadSha || (current.state && current.state !== 'open')) {
+        console.log(`Skip the CI result of a superseded head: prepared=${reviewHeadSha.slice(0, 7)} current=${current.head.sha.slice(0, 7)} state=${current.state || 'unknown'}.`);
+        return;
+      }
+      await statusPublisher.holdForCi(waitingIds, 'ci_failed', `CI 未通过：${names(ci.failed)}。本轮未审核，未请求模型。`
+        + `修好 CI 再推送会自动审核；如果只是偶发失败、重跑后变绿，重跑[本轮运行](${runUrl})即可补审，`
+        + '不要用 `/review`（它会让每一路重新全量审核）。');
+      throw new Error(`CI did not pass at head ${reviewHeadSha} (${ci.failed.join(', ')}); this round was not reviewed and no model was called.`);
+    }
+    statusPublisher.releaseCi(ci.outcome === 'timeout'
+      ? `开审时这些 CI 仍在运行（本轮运行开始已满 ${ciWaitMinutes} 分钟）：${names(ci.pending)}。`
+      : ci.outcome === 'unavailable' ? '未能读取 CI 状态，本轮没有等待 CI 就开审。' : null);
+    reviewStartedAt = Date.now();
   }
 
   // Context collection can take long enough for another push to land. Re-read the

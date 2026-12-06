@@ -193,6 +193,7 @@ jobs:
     uses: ./.github/workflows/pr-review.yml
     permissions:
       contents: read
+      actions: read
       issues: write
       pull-requests: write
     secrets:

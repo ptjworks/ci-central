@@ -18,6 +18,7 @@ var require_index = __commonJS({
     var ANTHROPIC_EFFORTS = /* @__PURE__ */ new Set(["low", "medium", "high", "xhigh", "max"]);
     var ALLOWED_LANES = /* @__PURE__ */ new Set(["A", "B", "C"]);
     var BUNDLE_PROVIDERS = /* @__PURE__ */ new Set(["openai", "command-code", "opencode-go", "anthropic", "google"]);
+    var CI_WAIT_MAX_MINUTES = 15;
     function configFileName(repository) {
       const parts = (repository || "").split("/");
       if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository || "") || parts.some((part) => part === "." || part === ".." || part.includes(".."))) {
@@ -244,6 +245,10 @@ var require_index = __commonJS({
           throw new Error(`review_policy.${field} must be a positive integer when configured.`);
         }
       }
+      const ciWait = config.review_policy.ci_wait_minutes;
+      if (ciWait !== void 0 && (!Number.isInteger(ciWait) || ciWait < 0 || ciWait > CI_WAIT_MAX_MINUTES)) {
+        throw new Error(`review_policy.ci_wait_minutes must be an integer from 0 to ${CI_WAIT_MAX_MINUTES} when configured.`);
+      }
       if (!Array.isArray(config.lanes) || config.lanes.length === 0) {
         throw new Error("Config must contain at least one lane.");
       }
@@ -327,7 +332,7 @@ var require_index = __commonJS({
         process.exitCode = 1;
       }
     }
-    module2.exports = { configFileName, loadConfig, validateConfig: validateConfig2, keySlotFor: keySlotFor2, run };
+    module2.exports = { configFileName, loadConfig, validateConfig: validateConfig2, keySlotFor: keySlotFor2, run, CI_WAIT_MAX_MINUTES };
   }
 });
 
@@ -1388,7 +1393,7 @@ var require_review_report = __commonJS({
       }
       return parsed;
     }
-    var safeText = (text) => text.replace(/\s+/g, " ").trim().replace(/&/g, "&amp;").replace(/[<>]/g, (char) => char === "<" ? "&lt;" : "&gt;").replace(/[\\`*_{}\[\]()#!|]/g, "\\$&").replace(/@/g, "@\u200B");
+    var safeText2 = (text) => text.replace(/\s+/g, " ").trim().replace(/&/g, "&amp;").replace(/[<>]/g, (char) => char === "<" ? "&lt;" : "&gt;").replace(/[\\`*_{}\[\]()#!|]/g, "\\$&").replace(/@/g, "@\u200B");
     var code = (text, { compact = false } = {}) => {
       const content = text.replace(/[\r\n]/g, " ");
       const longest = Math.max(0, ...[...content.matchAll(/`+/g)].map((match) => match[0].length));
@@ -1425,11 +1430,11 @@ ${delimiter}`;
       "",
       ...finding.reported_line ? [`\u6A21\u578B\u539F\u884C\u53F7\u4E3A ${finding.reported_line}\uFF1B\u5DF2\u6309\u552F\u4E00\u4EE3\u7801\u5F15\u7528\u5B9A\u4F4D\u5230\u4E0A\u8FF0\u884C\u53F7\u3002`] : [],
       `\u6A21\u578B\u81EA\u62A5\u7F6E\u4FE1\u5EA6\uFF1A${finding.confidence}\u3002`,
-      `\u89E6\u53D1\u6761\u4EF6\uFF1A${safeText(finding.trigger)}`,
-      `\u5F71\u54CD\uFF1A${safeText(finding.impact)}`,
+      `\u89E6\u53D1\u6761\u4EF6\uFF1A${safeText2(finding.trigger)}`,
+      `\u5F71\u54CD\uFF1A${safeText2(finding.impact)}`,
       "\u4EE3\u7801\u8BC1\u636E\uFF1A",
       fenced(finding.evidence),
-      `\u4FEE\u590D\u65B9\u5411\uFF1A${safeText(finding.suggestion)}`
+      `\u4FEE\u590D\u65B9\u5411\uFF1A${safeText2(finding.suggestion)}`
     ];
     var withheldNote = "\u4EE5\u4E0B\u7ED3\u8BBA\u7684\u4EE3\u7801\u5F15\u6587\u6CA1\u80FD\u5728\u6240\u4F9B\u6750\u6599\u4E2D\u539F\u6837\u627E\u5230\uFF0C\u672A\u7ECF\u6838\u5B9E\uFF0C\u4E0D\u8BA1\u5165\u6709\u6548\u53D1\u73B0\uFF0C\u4E5F\u4E0D\u4F1A\u5728\u4E0B\u4E00\u8F6E\u590D\u6838\uFF1B\u8BF7\u6309\u6587\u4EF6\u548C\u884C\u53F7\u4EBA\u5DE5\u786E\u8BA4\u3002";
     var withheldReasons = {
@@ -1440,14 +1445,14 @@ ${delimiter}`;
     };
     function withheldDetail(value) {
       const chars = Array.from(value.replace(/\s+/g, " ").trim());
-      return safeText(chars.length > 300 ? chars.slice(0, 299).join("") + "\u2026" : chars.join(""));
+      return safeText2(chars.length > 300 ? chars.slice(0, 299).join("") + "\u2026" : chars.join(""));
     }
     function renderWithheld(findings) {
       const lines = ["", "### \u5F85\u6838\u5B9E\uFF1A\u5F15\u6587\u672A\u901A\u8FC7\u6821\u9A8C\u7684\u7ED3\u8BBA", "", withheldNote, ""];
       for (const { priority, title, file, line, side, reason, trigger, impact } of findings) {
-        const explanation = withheldReasons[reason] ?? `\u683C\u5F0F\u4E0D\u5B8C\u6574\uFF1A${safeText(reason)}`;
+        const explanation = withheldReasons[reason] ?? `\u683C\u5F0F\u4E0D\u5B8C\u6574\uFF1A${safeText2(reason)}`;
         lines.push(
-          `- **${priority} \xB7 ${safeText(title)}**\uFF08${code(`${file}:${line}`, { compact: true })}\uFF0C${safeText(side)} \u4FA7\uFF1B${explanation}\uFF09`,
+          `- **${priority} \xB7 ${safeText2(title)}**\uFF08${code(`${file}:${line}`, { compact: true })}\uFF0C${safeText2(side)} \u4FA7\uFF1B${explanation}\uFF09`,
           `  \u89E6\u53D1\uFF1A${withheldDetail(trigger)}`,
           `  \u5F71\u54CD\uFF1A${withheldDetail(impact)}`
         );
@@ -1457,7 +1462,7 @@ ${delimiter}`;
     function renderRecheck(previous, verdicts, since) {
       if (!previous.length) return { lines: [], openCount: 0 };
       const verdictOf = new Map((verdicts || []).map((verdict) => [verdict.id, verdict]));
-      const short = (finding) => `${idTag(finding.id)} ${finding.priority} \xB7 ${safeText(finding.title)}`;
+      const short = (finding) => `${idTag(finding.id)} ${finding.priority} \xB7 ${safeText2(finding.title)}`;
       const lines = ["", `### \u4E0A\u4E00\u8F6E\u53D1\u73B0\u590D\u6838\uFF08\u4E0A\u6B21\u6709\u6548\u5BA1\u6838\uFF1A\u63D0\u4EA4 ${shaTag(since)}\uFF09`];
       const remembered = [];
       const open = [];
@@ -1469,19 +1474,19 @@ ${delimiter}`;
         }
         const status = verdict?.status ?? "unclear";
         const text = status === "fixed" ? FIXED_TEXT[verdict.rule] : VERDICT_TEXT[status];
-        lines.push(`- ${short(finding)}\uFF1A${text}\u3002${safeText(verdict?.reason || "")}`);
+        lines.push(`- ${short(finding)}\uFF1A${text}\u3002${safeText2(verdict?.reason || "")}`);
         if (Object.hasOwn(OPEN_HEADINGS, status)) open.push([finding, status, verdict]);
       }
       if (remembered.length) {
-        lines.push("", `\u6B64\u524D\u5DF2\u7B54\u590D\u3001\u4E0D\u518D\u63D0\u51FA\uFF1A${remembered.map((finding) => `${idTag(finding.id)} ${safeText(finding.title)}`).join("\uFF1B")}\u3002`);
+        lines.push("", `\u6B64\u524D\u5DF2\u7B54\u590D\u3001\u4E0D\u518D\u63D0\u51FA\uFF1A${remembered.map((finding) => `${idTag(finding.id)} ${safeText2(finding.title)}`).join("\uFF1B")}\u3002`);
       }
       for (const [finding, status, verdict] of open) {
         lines.push(
           "",
-          `#### ${finding.priority} \xB7 ${finding.id} \xB7 ${OPEN_HEADINGS[status]} \xB7 ${safeText(finding.title)}`,
+          `#### ${finding.priority} \xB7 ${finding.id} \xB7 ${OPEN_HEADINGS[status]} \xB7 ${safeText2(finding.title)}`,
           `\u4E0A\u4E00\u8F6E\u4E8E\u63D0\u4EA4 ${shaTag(finding.head)} \u62A5\u544A\uFF0C\u884C\u53F7\u4EE5\u8BE5\u63D0\u4EA4\u4E3A\u51C6\u3002`,
           ...findingBody(finding),
-          ...verdict?.reason ? [`\u672C\u8F6E\u590D\u6838\uFF1A${safeText(verdict.reason)}`] : []
+          ...verdict?.reason ? [`\u672C\u8F6E\u590D\u6838\uFF1A${safeText2(verdict.reason)}`] : []
         );
       }
       return { lines, openCount: open.length };
@@ -1497,8 +1502,8 @@ ${delimiter}`;
       const lines = [
         ...hasRisks ? [
           "\u672C\u62A5\u544A\u5305\u542B\u5F85\u6838\u5B9E\u98CE\u9669\uFF1B\u7F6E\u4FE1\u5EA6\u662F\u6A21\u578B\u81EA\u62A5\u4FE1\u606F\uFF0C\u4E0D\u4EE3\u8868\u7ED3\u8BBA\u6210\u7ACB\u3002",
-          `\u6A21\u578B\u539F\u7ED3\u8BBA\uFF08\u5F85\u786E\u8BA4\uFF09\uFF1A${safeText(report.summary)}`
-        ] : [`\u6A21\u578B\u6458\u8981\uFF1A${safeText(report.summary)}`],
+          `\u6A21\u578B\u539F\u7ED3\u8BBA\uFF08\u5F85\u786E\u8BA4\uFF09\uFF1A${safeText2(report.summary)}`
+        ] : [`\u6A21\u578B\u6458\u8981\uFF1A${safeText2(report.summary)}`],
         "",
         complete ? "> \u6A21\u578B\u8F93\u51FA\u5B8C\u6574\uFF0C\u8BC1\u636E\u4F4D\u7F6E\u4E0E\u4EE3\u7801\u5F15\u7528\u5DF2\u6821\u9A8C\uFF1B\u8FD9\u4E0D\u4EE3\u8868\u7ED3\u8BBA\u5DF2\u88AB\u4EBA\u5DE5\u786E\u8BA4\uFF0C\u4E5F\u4E0D\u4EE3\u8868 PR \u5DF2\u83B7\u6279\u51C6\u3002" : "> \u8F93\u51FA\u672A\u5B8C\u6574\u7ED3\u675F\uFF0C\u4EC5\u5BF9\u53EF\u89E3\u6790\u7247\u6BB5\u4F5C\u5F15\u7528\u5B9A\u4F4D\u6821\u9A8C\uFF1B\u4E0D\u8BA1\u5165 quorum\uFF0C\u53EF\u80FD\u4ECD\u6709\u9057\u6F0F\u3002",
         "",
@@ -1508,7 +1513,7 @@ ${delimiter}`;
       for (const finding of report.findings.toSorted(compareFindingPriority)) {
         lines.push(
           "",
-          `#### ${finding.priority} \xB7 ${finding.id ? `${finding.id} \xB7 ` : ""}${finding.confidence === "high" ? "" : "\u5F85\u6838\u5B9E \xB7 "}${safeText(finding.title)}`,
+          `#### ${finding.priority} \xB7 ${finding.id ? `${finding.id} \xB7 ` : ""}${finding.confidence === "high" ? "" : "\u5F85\u6838\u5B9E \xB7 "}${safeText2(finding.title)}`,
           ...findingBody(finding)
         );
       }
@@ -1518,7 +1523,7 @@ ${delimiter}`;
           "",
           "### \u6B64\u524D\u672A\u5173\u95ED\u3001\u672C\u8F6E\u6CA1\u6709\u518D\u6B21\u62A5\u544A\u7684\u53D1\u73B0",
           "\u672C\u8F6E\u662F\u5B8C\u6574\u5BA1\u6838\uFF0C\u6A21\u578B\u6CA1\u6709\u770B\u5230\u6B64\u524D\u7684\u53D1\u73B0\u3002\u4EE5\u4E0B\u53D1\u73B0\u6B64\u524D\u6CA1\u6709\u5173\u95ED\uFF0C\u672C\u8F6E\u6CA1\u6709\u518D\u6B21\u62A5\u544A\uFF0C\u4E0D\u4EE3\u8868\u5DF2\u7ECF\u4FEE\u590D\uFF1B\u4E0B\u4E00\u8F6E\u589E\u91CF\u5BA1\u6838\u4F1A\u590D\u6838\u5B83\u4EEC\u3002",
-          ...report.carriedOpen.toSorted(compareFindingPriority).map((finding) => `- ${finding.id} ${finding.priority} \xB7 ${safeText(finding.title)}\uFF08${code(`${finding.file}:${finding.line}`, { compact: true })}\uFF0C\u63D0\u4EA4 ${shaTag(finding.head)} \u62A5\u544A\uFF09`)
+          ...report.carriedOpen.toSorted(compareFindingPriority).map((finding) => `- ${finding.id} ${finding.priority} \xB7 ${safeText2(finding.title)}\uFF08${code(`${finding.file}:${finding.line}`, { compact: true })}\uFF0C\u63D0\u4EA4 ${shaTag(finding.head)} \u62A5\u544A\uFF09`)
         );
       }
       if (report.droppedIds?.length) lines.push(
@@ -1542,7 +1547,7 @@ ${delimiter}`;
       if (afterImages.length) lines.push(`\u4EE5\u4E0B\u6587\u4EF6\u63D0\u4F9B\u56FA\u5B9A HEAD \u7684\u5B8C\u6574\u6E90\u7801\uFF0C\u672A\u63D0\u4F9B\u5220\u9664/base \u4FA7\uFF1A${afterImages.map((file) => code(file.file)).join("\u3001")}\u3002`);
       const issueGaps = (context.issues || []).filter((issue) => ["excerpt", "unavailable", "budget_omitted"].includes(issue.state));
       if (issueGaps.length) lines.push(`Issue \u6750\u6599\u9650\u5236\uFF1A${issueGaps.map((issue) => `#${issue.number} ${issue.state}`).join("\u3001")}\u3002`);
-      for (const item of report.limitations) lines.push(`- ${safeText(item)}`);
+      for (const item of report.limitations) lines.push(`- ${safeText2(item)}`);
       return lines.join("\n");
     }
     function renderPartialReview2(text, context) {
@@ -1597,9 +1602,104 @@ ${delimiter}`;
       compareFindingPriority,
       formatFileList: formatFileList2,
       reconcileFullReview: reconcileFullReview2,
-      safeText,
+      safeText: safeText2,
       idTag
     };
+  }
+});
+
+// review-action/src/review-ci-wait.js
+var require_review_ci_wait = __commonJS({
+  "review-action/src/review-ci-wait.js"(exports2, module2) {
+    "use strict";
+    var { CI_WAIT_MAX_MINUTES } = require_index();
+    var CI_WAIT_DEFAULT_MINUTES2 = 10;
+    var CI_POLL_MS = 3e4;
+    var CI_GRACE_MS = 6e4;
+    var CI_EVENTS = /* @__PURE__ */ new Set(["pull_request", "pull_request_target", "push"]);
+    var FAILED = /* @__PURE__ */ new Set(["failure", "timed_out", "startup_failure"]);
+    var UNFINISHED = /* @__PURE__ */ new Set(["action_required"]);
+    function summarizeCi(runs, { workflowId, runId } = {}) {
+      const newest = /* @__PURE__ */ new Map();
+      for (const run of runs ?? []) {
+        if (!run || !CI_EVENTS.has(run.event) || run.workflow_id === workflowId || run.id === runId) continue;
+        const key = `${run.workflow_id}:${run.event}`;
+        const current = newest.get(key);
+        const at = Date.parse(run.created_at) || 0;
+        const currentAt = current ? Date.parse(current.created_at) || 0 : -1;
+        if (!current || at > currentAt || at === currentAt && run.id > current.id) newest.set(key, run);
+      }
+      const failed = [], pending = [];
+      let finished = 0;
+      for (const run of newest.values()) {
+        const name = String(run.name || `workflow ${run.workflow_id}`);
+        if (run.status !== "completed" || !run.conclusion || UNFINISHED.has(run.conclusion)) {
+          if (!pending.includes(name)) pending.push(name);
+        } else {
+          finished++;
+          if (FAILED.has(run.conclusion) && !failed.includes(name)) failed.push(name);
+        }
+      }
+      return { total: newest.size, finished, failed, pending };
+    }
+    async function waitForCi2({
+      github,
+      owner,
+      repo,
+      head,
+      runId,
+      maxMinutes = CI_WAIT_DEFAULT_MINUTES2,
+      sleep,
+      now = Date.now,
+      logger = console,
+      onWaiting,
+      pollMs = CI_POLL_MS,
+      graceMs = CI_GRACE_MS
+    }) {
+      if (maxMinutes === 0) {
+        logger.log("CI wait: disabled for this repository (ci_wait_minutes 0).");
+        return { outcome: "disabled", failed: [], pending: [], total: 0, finished: 0, deadline: null };
+      }
+      const waitStarted = now();
+      let deadline, workflowId;
+      try {
+        const { data: current } = await github.rest.actions.getWorkflowRun({ owner, repo, run_id: runId });
+        workflowId = current.workflow_id;
+        const started = Date.parse(current.run_started_at || current.created_at);
+        deadline = (Number.isFinite(started) ? started : waitStarted) + maxMinutes * 6e4;
+      } catch (error) {
+        logger.log(`::warning::CI wait skipped: the CI state of this run could not be read (${error.message}); reviewing without waiting.`);
+        return { outcome: "unavailable", failed: [], pending: [], total: 0, finished: 0, deadline: null };
+      }
+      let announced = false;
+      for (; ; ) {
+        let summary;
+        try {
+          const runs = await github.paginate(github.rest.actions.listWorkflowRunsForRepo, { owner, repo, head_sha: head, per_page: 100 });
+          summary = summarizeCi(runs, { workflowId, runId });
+        } catch (error) {
+          logger.log(`::warning::CI wait skipped: the CI state of head ${head.slice(0, 7)} could not be read (${error.message}); reviewing without waiting.`);
+          return { outcome: "unavailable", failed: [], pending: [], total: 0, finished: 0, deadline };
+        }
+        const at = now();
+        const waited = Math.round((at - waitStarted) / 1e3);
+        const end = (outcome) => {
+          logger.log(`CI wait: ${outcome} after ${waited} s; ${summary.finished}/${summary.total} check(s) finished${summary.failed.length ? `, failed: ${summary.failed.join(", ")}` : ""}${summary.pending.length ? `, still running: ${summary.pending.join(", ")}` : ""}.`);
+          return { outcome, ...summary, deadline };
+        };
+        if (summary.failed.length) return end("failed");
+        if (summary.total && !summary.pending.length) return end("passed");
+        if (at >= deadline) return end(summary.total ? "timeout" : "none");
+        if (!summary.total && at - waitStarted >= graceMs) return end("none");
+        if (summary.pending.length && !announced) {
+          announced = true;
+          await onWaiting?.({ total: summary.total, finished: summary.finished, pending: summary.pending, deadline });
+        }
+        const left = deadline - at;
+        await sleep(Math.max(1, Math.min(pollMs, left, summary.total ? left : graceMs - (at - waitStarted))));
+      }
+    }
+    module2.exports = { waitForCi: waitForCi2, summarizeCi, CI_WAIT_DEFAULT_MINUTES: CI_WAIT_DEFAULT_MINUTES2, CI_WAIT_MAX_MINUTES };
   }
 });
 
@@ -1681,7 +1781,7 @@ var require_review_merge = __commonJS({
 var require_review_status = __commonJS({
   "review-action/src/review-status.js"(exports2, module2) {
     "use strict";
-    var { formatFileList: formatFileList2, safeText, idTag } = require_review_report();
+    var { formatFileList: formatFileList2, safeText: safeText2, idTag } = require_review_report();
     var { mergeFindings } = require_review_merge();
     var MARKER = "<!-- ai-pr-review-status:v1 -->";
     var labels = {
@@ -1699,7 +1799,9 @@ var require_review_status = __commonJS({
       quota: "\u4F9B\u5E94\u5546\u989D\u5EA6\u7528\u5C3D\uFF0C\u5BA1\u6838\u672A\u751F\u6210",
       unchanged: "\u590D\u7528\u6B64\u524D\u63D0\u4EA4\u7684\u6709\u6548\u8BC1\u636E\uFF0C\u672A\u8BF7\u6C42\u6A21\u578B",
       incremental: "\u589E\u91CF\u5BA1\u6838\u8FD0\u884C\u4E2D",
-      skipped: "\u65E0\u53EF\u5BA1\u67E5\u7684\u6587\u672C\u8865\u4E01\uFF0C\u672A\u8BF7\u6C42\u6A21\u578B"
+      skipped: "\u65E0\u53EF\u5BA1\u67E5\u7684\u6587\u672C\u8865\u4E01\uFF0C\u672A\u8BF7\u6C42\u6A21\u578B",
+      waiting_ci: "\u7B49\u5F85 CI \u7ED3\u679C\uFF0C\u672A\u8BF7\u6C42\u6A21\u578B",
+      ci_failed: "CI \u672A\u901A\u8FC7\uFF0C\u672A\u8BF7\u6C42\u6A21\u578B"
     };
     var VALID_STATES = /* @__PURE__ */ new Set(["complete", "reused", "unchanged"]);
     var cell = (text) => String(text ?? "").replace(/[|`<>\r\n]/g, " ");
@@ -1734,7 +1836,7 @@ var require_review_status = __commonJS({
     var openFindings = (record) => Array.isArray(record?.findings) ? record.findings.filter((finding) => finding.status === "open") : null;
     function mergedRows(groups, lanes, head) {
       const earlier = (group) => typeof group.head === "string" && group.head !== head ? `\uFF08\u63D0\u4EA4 ${group.head.slice(0, 7).replace(/[^0-9a-f]/g, "")} \u7684\u884C\u53F7\uFF09` : "";
-      return groups.map((group) => `| ${group.members.length}/${lanes} | ${cell(group.priority)} | \`${cell(group.file)}:${Number(group.line) || ""}\`${group.side === "old" ? "\uFF08\u5220\u9664\u4FA7\uFF09" : ""}${earlier(group)} | ${safeText(String(group.title ?? ""))} | ${group.members.map((member) => `${idTag(member.id)}${member.priority === group.priority ? "" : `\uFF08${cell(member.priority)}\uFF09`}`).join(" \xB7 ")} |`);
+      return groups.map((group) => `| ${group.members.length}/${lanes} | ${cell(group.priority)} | \`${cell(group.file)}:${Number(group.line) || ""}\`${group.side === "old" ? "\uFF08\u5220\u9664\u4FA7\uFF09" : ""}${earlier(group)} | ${safeText2(String(group.title ?? ""))} | ${group.members.map((member) => `${idTag(member.id)}${member.priority === group.priority ? "" : `\uFF08${cell(member.priority)}\uFF09`}`).join(" \xB7 ")} |`);
     }
     function mergedParagraph(valid, head, { singles = true } = {}) {
       const reviewed = valid.filter(([, row]) => Array.isArray(row.open));
@@ -1798,6 +1900,8 @@ var require_review_status = __commonJS({
       let comment = summaries.at(-1);
       let queue = Promise.resolve();
       let skipped = false;
+      const heldForCi = /* @__PURE__ */ new Map();
+      let ciNote = null;
       function coverageCell(row) {
         if (!VALID_STATES.has(row.state)) return "\u2014";
         if (files === null || !row.coverage) return "\u672A\u8BB0\u5F55";
@@ -1853,6 +1957,7 @@ var require_review_status = __commonJS({
             return `| ${lane.id} | ${cell(row.primary)} | ${labels[row.state]}${row.detail ? `\uFF08${cell(row.detail)}\uFF09` : ""} | ${cell(row.served || (row.state === "reused" ? "\u89C1\u8BE5 Lane \u8BC4\u8BBA" : "\u2014"))} | ${coverageCell(row)} |`;
           }),
           "",
+          ...ciNote ? [ciNote, ""] : [],
           ...skipped ? ["\u672C\u63D0\u4EA4\u6CA1\u6709\u53EF\u5BA1\u67E5\u7684\u6587\u672C\u8865\u4E01\uFF08\u4E8C\u8FDB\u5236\u3001\u7EAF\u91CD\u547D\u540D\u6216\u8865\u4E01\u4E0D\u53EF\u7528\uFF09\uFF0C\u672A\u8BF7\u6C42\u6A21\u578B\uFF1B\u8FD9\u4E0D\u662F\u5BA1\u6838\u5931\u8D25\uFF0C\u4E5F\u4E0D\u4EE3\u8868\u5DF2\u5BA1\u6838\u6216\u5DF2\u6279\u51C6\u3002"] : [
             `\u6709\u6548\u53D1\u5E03\uFF1A${valid.length}/${lanes.length}${quorum ? `\uFF1B\u81F3\u5C11\u9700\u8981 ${quorum} \u8DEF` : ""}\u3002`,
             ...degraded ? [`\u989D\u5EA6\u964D\u7EA7\u653E\u884C\uFF1A\u5176\u4F59 Lane \u5747\u56E0\u989D\u5EA6\u6216\u4F59\u989D\u7528\u5B8C\u672A\u751F\u6210\uFF0C\u672C\u8F6E ${valid.length} \u8DEF\u6709\u6548\u5373\u53EF\uFF08\u95E8\u69DB ${quorum}\uFF09\u3002`] : [],
@@ -1892,6 +1997,19 @@ var require_review_status = __commonJS({
         if (!rows.has(lane) || !Object.hasOwn(labels, state)) throw new Error("Unknown lane/status transition.");
         rows.set(lane, { ...rows.get(lane), state, served, detail, coverage, findings, open: openFindings(record) });
         return publish();
+      }, holdForCi(laneIds, state, note) {
+        if (!["waiting_ci", "ci_failed"].includes(state)) throw new Error("Unknown CI hold state.");
+        for (const lane of laneIds) {
+          if (!rows.has(lane)) throw new Error("Unknown lane/status transition.");
+          if (!heldForCi.has(lane)) heldForCi.set(lane, rows.get(lane));
+          rows.set(lane, { ...rows.get(lane), state, served: null, detail: null });
+        }
+        ciNote = note ?? null;
+        return publish();
+      }, releaseCi(note = null) {
+        for (const [lane, row] of heldForCi) rows.set(lane, row);
+        heldForCi.clear();
+        ciNote = note;
       }, skip() {
         skipped = true;
         for (const [lane, row] of rows) rows.set(lane, { ...row, state: "skipped", served: null });
@@ -2287,8 +2405,10 @@ var {
   renderReview,
   renderPartialReview,
   reconcileFullReview,
-  formatFileList
+  formatFileList,
+  safeText
 } = require_review_report();
+var { waitForCi, CI_WAIT_DEFAULT_MINUTES } = require_review_ci_wait();
 var { createStatusPublisher, quorumOutcome, tallyFindings } = require_review_status();
 var {
   diffIdentity,
@@ -2357,8 +2477,9 @@ async function runReview({
   maskSecret
 }) {
   const runStartedAt = Date.now();
+  let reviewStartedAt = runStartedAt;
   const process2 = { env };
-  const console = logger;
+  const console2 = logger;
   const { setTimeout, clearTimeout } = timers;
   const pullNumber = context.payload.pull_request?.number ?? context.payload.issue?.number;
   const { owner, repo } = context.repo;
@@ -2386,7 +2507,7 @@ async function runReview({
   const eventHeadSha = context.payload.pull_request?.head?.sha;
   const reviewHeadSha = pull.head.sha;
   if (eventHeadSha && eventHeadSha !== reviewHeadSha) {
-    console.log(`Skip stale review before context collection: event=${eventHeadSha.slice(0, 7)} current=${reviewHeadSha.slice(0, 7)}.`);
+    console2.log(`Skip stale review before context collection: event=${eventHeadSha.slice(0, 7)} current=${reviewHeadSha.slice(0, 7)}.`);
     return;
   }
   const contextAt = new Date(Date.now() - 6e4).toISOString().replace(/\.\d{3}Z$/, "Z");
@@ -2404,7 +2525,7 @@ async function runReview({
     const laneComments = existingComments.filter((comment) => comment.user?.login === "github-actions[bot]" && comment.body?.startsWith(stableMarker + "\n"));
     if (laneComments.length !== 1) {
       if (laneComments.length > 1) {
-        console.log(`Lane ${lane.id} has ${laneComments.length} stable comments; forcing a rerun to reconcile duplicates.`);
+        console2.log(`Lane ${lane.id} has ${laneComments.length} stable comments; forcing a rerun to reconcile duplicates.`);
       }
       continue;
     }
@@ -2454,7 +2575,7 @@ async function runReview({
     files = await github.paginate(github.rest.pulls.listFiles, { owner, repo, pull_number: pullNumber, per_page: 100 });
   } catch (error) {
     if (!allSameHeadReusable) throw error;
-    console.log("PR file list unavailable; reusing same-head evidence without coverage.");
+    console2.log("PR file list unavailable; reusing same-head evidence without coverage.");
   }
   const identity = files === null ? null : diffIdentity(files);
   const statusFiles = files?.map(({ filename, patch }) => ({
@@ -2486,14 +2607,14 @@ async function runReview({
     files: statusFiles,
     initial: initialStatus,
     quorum: reviewPolicy.min_valid_lanes,
-    logger: console
+    logger: console2
   });
   if (!isManualReview && reusableLaneIds.size) {
     for (const id of reusableLaneIds) {
       const { state } = laneRecords.get(id);
       initialStatus.set(id, { state: "reused", served: recordedServed(state), coverage: recordedCoverage(state), record: state });
     }
-    console.log(`Reusable valid review evidence for ${reviewHeadSha.slice(0, 7)}: ${[...reusableLaneIds].sort().map((lane) => `Lane ${lane}`).join(", ")}.`);
+    console2.log(`Reusable valid review evidence for ${reviewHeadSha.slice(0, 7)}: ${[...reusableLaneIds].sort().map((lane) => `Lane ${lane}`).join(", ")}.`);
   }
   async function finishWithoutModels(message) {
     const { data: dedupePull } = await github.rest.pulls.get({
@@ -2502,11 +2623,11 @@ async function runReview({
       pull_number: pullNumber
     });
     if (dedupePull.head.sha !== reviewHeadSha || dedupePull.state !== "open") {
-      console.log(`Skip stale evidence reuse: reviewed=${reviewHeadSha.slice(0, 7)} current=${dedupePull.head.sha.slice(0, 7)} state=${dedupePull.state || "unknown"}.`);
+      console2.log(`Skip stale evidence reuse: reviewed=${reviewHeadSha.slice(0, 7)} current=${dedupePull.head.sha.slice(0, 7)} state=${dedupePull.state || "unknown"}.`);
       return;
     }
     await statusPublisher.publish();
-    console.log(message);
+    console2.log(message);
   }
   if (allSameHeadReusable) {
     statusPublisher = publisherFor();
@@ -2514,7 +2635,7 @@ async function runReview({
     return;
   }
   if (isManualReview) {
-    console.log("Manual /review bypasses same-HEAD evidence reuse and forces every configured Lane to run a full review.");
+    console2.log("Manual /review bypasses same-HEAD evidence reuse and forces every configured Lane to run a full review.");
   }
   const fileStatuses = new Map(files.map(({ filename, status }) => [filename, status]));
   const removedFiles = new Set(files.filter((file) => file.status === "removed").map((file) => file.filename));
@@ -2553,7 +2674,7 @@ async function runReview({
       coverage: recordedCoverage(state),
       record: state
     });
-    console.log(`[Lane ${lane.id}] plan=skip reason=unchanged reviewed=${state.head.slice(0, 7)} workflow=${state.workflow.slice(0, 7)} (${why}); the PR's own diff is identical, so no model is called.`);
+    console2.log(`[Lane ${lane.id}] plan=skip reason=unchanged reviewed=${state.head.slice(0, 7)} workflow=${state.workflow.slice(0, 7)} (${why}); the PR's own diff is identical, so no model is called.`);
   }
   if (lanes.every((lane) => ["reuse", "skip"].includes(plans.get(lane.id).mode))) {
     statusPublisher = publisherFor();
@@ -2566,7 +2687,7 @@ async function runReview({
     repo,
     pull,
     commits: prCommits,
-    logger: console,
+    logger: console2,
     budget: reviewPolicy.issue_char_budget,
     excerptChars: reviewPolicy.issue_excerpt_chars
   });
@@ -2595,14 +2716,14 @@ ${text}`;
     };
   }
   const fullDescription = descriptionFor();
-  const material = await enrichWorkflows({ github, owner, repo, head: reviewHeadSha, files, logger: console });
+  const material = await enrichWorkflows({ github, owner, repo, head: reviewHeadSha, files, logger: console2 });
   const diffPack = packDiff(material, DIFF_BUDGET);
   const kimiK3Pack = packDiff(material, 1e3);
   const fileList = files.map((file) => `${file.filename} (${file.status}, +${file.additions} -${file.deletions})`).join("\n");
-  const logPack = (pack, budget) => console.log(`Diff packed: ${pack.kept}/${files.length} files, ${pack.packedChars}/${budget} patch chars, ${pack.omitted} omitted; complete omitted hunks=${pack.omittedHunks}.`);
+  const logPack = (pack, budget) => console2.log(`Diff packed: ${pack.kept}/${files.length} files, ${pack.packedChars}/${budget} patch chars, ${pack.omitted} omitted; complete omitted hunks=${pack.omittedHunks}.`);
   logPack(diffPack, DIFF_BUDGET);
   if (!material.some((file) => typeof file.patch === "string" && file.patch.trim() || typeof file.after_image === "string")) {
-    console.log("::notice::No changed file has a text patch (binary, rename-only or unavailable); model review skipped. This is neither a failure nor an approval.");
+    console2.log("::notice::No changed file has a text patch (binary, rename-only or unavailable); model review skipped. This is neither a failure nor an approval.");
     statusPublisher = publisherFor();
     await statusPublisher.skip();
     return;
@@ -2703,7 +2824,7 @@ ${reportingCalibration}` : text;
           });
         }
       } catch {
-        console.log(`Compare ${state.head.slice(0, 7)}...${reviewHeadSha.slice(0, 7)} is unavailable; using the recorded per-file changes.`);
+        console2.log(`Compare ${state.head.slice(0, 7)}...${reviewHeadSha.slice(0, 7)} is unavailable; using the recorded per-file changes.`);
       }
     }
     if (!changes) {
@@ -2734,7 +2855,7 @@ ${reportingCalibration}` : text;
           if (!text.includes("\0")) change.full_text = text;
         }
       } catch {
-        console.log("A changed file's current text is unavailable; the lane will review in full.");
+        console2.log("A changed file's current text is unavailable; the lane will review in full.");
       }
     }
   }
@@ -2816,7 +2937,7 @@ ${reportingCalibration}` : text;
       const core = packIncremental(incremental.since.changes, budget);
       const pack = incremental.extras.length ? packIncrementalExtras(core, incremental.extras, budget, fullPackFor(model).packedChars) : core;
       if (core.omittedHunks) {
-        console.log(`[Lane ${laneId}] the change since ${incremental.state.head.slice(0, 7)} does not fit ${budget} characters (${core.omittedHunks} complete hunk(s) over); a model with this budget reviews this round in full.`);
+        console2.log(`[Lane ${laneId}] the change since ${incremental.state.head.slice(0, 7)} does not fit ${budget} characters (${core.omittedHunks} complete hunk(s) over); a model with this budget reviews this round in full.`);
       }
       incremental.packs.set(budget, { pack, fits: !core.omittedHunks, user: buildIncrementalUser(incremental, pack) });
     }
@@ -2920,7 +3041,7 @@ ${reportingCalibration}` : text;
           Object.assign(decision, { incremental: false, reason: "over-budget" });
         }
       }
-      console.log(`[Lane ${lane.id}] plan=${decision.incremental ? "incremental" : "full"} reason=${decision.reason ?? "changed"} reviewed=${state.head.slice(0, 7)}${since.changes ? ` files=${since.changes.length}/${files.length} kind=${since.kind} since_patch_chars=${sincePatchChars}/${fullPatchChars} material_chars=${sincePack.packedChars}/${fullPack.packedChars} missing_text=${missingText}` : ""} previous_findings=${state.findings.length} replies=${replies.items.length}`);
+      console2.log(`[Lane ${lane.id}] plan=${decision.incremental ? "incremental" : "full"} reason=${decision.reason ?? "changed"} reviewed=${state.head.slice(0, 7)}${since.changes ? ` files=${since.changes.length}/${files.length} kind=${since.kind} since_patch_chars=${sincePatchChars}/${fullPatchChars} material_chars=${sincePack.packedChars}/${fullPack.packedChars} missing_text=${missingText}` : ""} previous_findings=${state.findings.length} replies=${replies.items.length}`);
       if (decision.incremental) {
         incrementalContexts.set(lane.id, incremental);
         initialStatus.set(lane.id, { state: "incremental", detail: `\u81EA ${state.head.slice(0, 7)}` });
@@ -2929,7 +3050,7 @@ ${reportingCalibration}` : text;
         if (fullReasons[decision.reason]) initialStatus.set(lane.id, { state: "running", detail: fullReasons[decision.reason] });
       }
     } else if (plan.mode === "full") {
-      console.log(`[Lane ${lane.id}] plan=full reason=${plan.reason}`);
+      console2.log(`[Lane ${lane.id}] plan=full reason=${plan.reason}`);
       if (fullReasons[plan.reason]) initialStatus.set(lane.id, { state: "running", detail: fullReasons[plan.reason] });
     }
   }
@@ -2990,11 +3111,11 @@ ${reportingCalibration}` : text;
       ) + 1e3;
     }
     if (!packed || packed.shards.length < 2) {
-      console.log(`::warning::[Lane ${lane.id}] single request is ${singleChars} characters, about ${singleTokens} tokens, over ${shard.request_tokens}, but the material does not split into parts; reviewing it in one request.`);
+      console2.log(`::warning::[Lane ${lane.id}] single request is ${singleChars} characters, about ${singleTokens} tokens, over ${shard.request_tokens}, but the material does not split into parts; reviewing it in one request.`);
       continue;
     }
     if (!fits) {
-      console.log(`::warning::[Lane ${lane.id}] single request is ${singleChars} characters, about ${singleTokens} tokens; its parts would still reach ${largest} characters, about ${largestTokens} tokens, over the limit of ${shard.request_chars} characters and ${shard.request_tokens} tokens, so the lane reviews it in one request.`);
+      console2.log(`::warning::[Lane ${lane.id}] single request is ${singleChars} characters, about ${singleTokens} tokens; its parts would still reach ${largest} characters, about ${largestTokens} tokens, over the limit of ${shard.request_chars} characters and ${shard.request_tokens} tokens, so the lane reviews it in one request.`);
       continue;
     }
     const count = packed.shards.length;
@@ -3006,7 +3127,7 @@ ${reportingCalibration}` : text;
       id: createHash("sha256").update(pack.manifest.map((file) => `${file.file}:${file.supplied_hunks}/${file.total_hunks}`).join("\n")).digest("hex").slice(0, 12)
     }));
     shardPlans.set(lane.id, { parts, union: packed.union, overflow: packed.overflow, singleChars });
-    console.log(`[Lane ${lane.id}] plan=full sharded parts=${count} single_request_chars=${singleChars} single_request_tokens~${singleTokens} limit=${shard.request_tokens} tokens/${shard.request_chars} chars part_chars=${parts.map((part) => systemChars + part.user.length).join(",")} part_tokens~${parts.map((part) => estimateTokens(systemText + part.user)).join(",")} files=${packed.union.kept}/${files.length} omitted_hunks=${packed.union.omittedHunks} overflow_files=${packed.overflow.files.length} overflow_hunks=${packed.overflow.hunks}`);
+    console2.log(`[Lane ${lane.id}] plan=full sharded parts=${count} single_request_chars=${singleChars} single_request_tokens~${singleTokens} limit=${shard.request_tokens} tokens/${shard.request_chars} chars part_chars=${parts.map((part) => systemChars + part.user.length).join(",")} part_tokens~${parts.map((part) => estimateTokens(systemText + part.user)).join(",")} files=${packed.union.kept}/${files.length} omitted_hunks=${packed.union.omittedHunks} overflow_files=${packed.overflow.files.length} overflow_hunks=${packed.overflow.hunks}`);
     initialStatus.set(lane.id, { state: "running", detail: `\u5206 ${count} \u7247\u5BA1\u6838` });
   }
   const lanesToReview = lanes.filter((lane) => ["full", "incremental"].includes(plans.get(lane.id).mode));
@@ -3179,11 +3300,11 @@ ${requestError || ""}`;
         }
       }
       if (goRoute) {
-        console.log(`[Lane ${lane.id}/${route.modelId}] egress=${proxyUrl ? "approved-proxy" : "direct"}`);
+        console2.log(`[Lane ${lane.id}/${route.modelId}] egress=${proxyUrl ? "approved-proxy" : "direct"}`);
       }
       if (route.provider === "anthropic" && process2.env.RUNNER_ENVIRONMENT === "github-hosted") {
         proxyUrl = void 0;
-        console.log(`[Lane ${lane.id}/${route.modelId}] egress=github-hosted-direct`);
+        console2.log(`[Lane ${lane.id}/${route.modelId}] egress=github-hosted-direct`);
       } else if (route.provider === "anthropic") {
         let proxy;
         try {
@@ -3194,11 +3315,11 @@ ${requestError || ""}`;
           throw new Error(`Lane ${lane.id} sends Anthropic requests from a self-hosted runner only through the szlab Taiwan egress; refusing any other route.`);
         }
         proxyUrl = process2.env.NEBULA_REVIEW_PROXY_URL;
-        console.log(`[Lane ${lane.id}/${route.modelId}] egress=tw-proxy`);
+        console2.log(`[Lane ${lane.id}/${route.modelId}] egress=tw-proxy`);
       }
       if (route.provider === "google" && process2.env.RUNNER_ENVIRONMENT === "github-hosted") {
         proxyUrl = void 0;
-        console.log(`[Lane ${lane.id}/${route.modelId}] egress=github-hosted-direct`);
+        console2.log(`[Lane ${lane.id}/${route.modelId}] egress=github-hosted-direct`);
       } else if (route.provider === "google") {
         let proxy;
         try {
@@ -3209,7 +3330,7 @@ ${requestError || ""}`;
           throw new Error(`Lane ${lane.id} sends Google requests from a self-hosted runner only through the szlab egress; refusing any other route.`);
         }
         proxyUrl = process2.env.NEBULA_REVIEW_PROXY_URL;
-        console.log(`[Lane ${lane.id}/${route.modelId}] egress=approved-proxy`);
+        console2.log(`[Lane ${lane.id}/${route.modelId}] egress=approved-proxy`);
       }
       const protocol = protocolOf(lane, model);
       legacy = legacyGoogle(lane, model) && !proxyUrl;
@@ -3237,7 +3358,7 @@ ${requestError || ""}`;
         signal: controller.signal,
         timeoutMs: windowMs,
         ...slowStream ? { slowStream } : {},
-        onProgress: (progress) => console.log(`[Lane ${lane.id}/${route.modelId}] sdk=${JSON.stringify({ ...progress, provider: route.provider })}`)
+        onProgress: (progress) => console2.log(`[Lane ${lane.id}/${route.modelId}] sdk=${JSON.stringify({ ...progress, provider: route.provider })}`)
       });
       responseText = await response.text();
     } catch (error) {
@@ -3268,9 +3389,9 @@ ${requestError || ""}`;
       quota ??= ["anthropic", "google"].includes(route.provider) || route.provider === "command-code" && response?.status === 400 ? { credit: true } : {};
     }
     const elapsedMs = Date.now() - startedAt;
-    console.log(`[Lane ${lane.id}/${route.modelId}] attempt ${attempt} elapsed_ms=${elapsedMs} status=${response?.status ?? httpStatus ?? "request failed"} error_code=${errorCode || "none"}${usable ? "" : ` unserved=${unserved}`}`);
+    console2.log(`[Lane ${lane.id}/${route.modelId}] attempt ${attempt} elapsed_ms=${elapsedMs} status=${response?.status ?? httpStatus ?? "request failed"} error_code=${errorCode || "none"}${usable ? "" : ` unserved=${unserved}`}`);
     if (!usable) {
-      console.log(`[Lane ${lane.id}/${route.modelId}] provider=${route.provider} protocol=${protocolOf(lane, model)} failed: ${(responseText || requestError || "").slice(0, 1e3)}`);
+      console2.log(`[Lane ${lane.id}/${route.modelId}] provider=${route.provider} protocol=${protocolOf(lane, model)} failed: ${(responseText || requestError || "").slice(0, 1e3)}`);
     }
     return {
       response,
@@ -3312,7 +3433,7 @@ ${requestError || ""}`;
     } catch {
     }
     if (usage !== null && JSON.stringify(usage).length > 4e3) usage = { truncated: true };
-    console.log(`${COST_RECORD} ${JSON.stringify({
+    console2.log(`${COST_RECORD} ${JSON.stringify({
       v: 1,
       id: `${context.runId}-${lane.id}-${++costSequence}`,
       at: new Date(outcome.startedAt ?? Date.now()).toISOString(),
@@ -3348,7 +3469,7 @@ ${requestError || ""}`;
   function laterRoute(lane, model, route) {
     const via = routeTo(lane, route.model ?? model, route);
     if (!via) {
-      console.log(`[Lane ${lane.id}/${model.id}] the ${route.provider} route is configured, but the Lane ${slotOf(lane, route.provider)} secret slot is not provisioned.`);
+      console2.log(`[Lane ${lane.id}/${model.id}] the ${route.provider} route is configured, but the Lane ${slotOf(lane, route.provider)} secret slot is not provisioned.`);
       return null;
     }
     if (route.model) return { ...via, label: route.model.label, model: route.model };
@@ -3401,7 +3522,7 @@ ${requestError || ""}`;
       const hasDerivedThoughtTokens = Number.isFinite(derivedThoughtTokens) && derivedThoughtTokens >= 0;
       const reasoningLength2 = hasExplicitThoughtTokens ? explicitThoughtTokens : hasDerivedThoughtTokens ? derivedThoughtTokens : 0;
       const reasoningUnit = hasExplicitThoughtTokens || hasDerivedThoughtTokens ? "tokens" : null;
-      console.log(`[Lane ${lane.id}/${model.id}] api=generateContent finish_reason=${finishReason2} contentLen=${content2.length} thoughtTokens=${reasoningUnit ? reasoningLength2 : "not-reported"} usage=${JSON.stringify(usage2)}`);
+      console2.log(`[Lane ${lane.id}/${model.id}] api=generateContent finish_reason=${finishReason2} contentLen=${content2.length} thoughtTokens=${reasoningUnit ? reasoningLength2 : "not-reported"} usage=${JSON.stringify(usage2)}`);
       const complete2 = normalizedFinishReason2 === "stop";
       const rendered2 = content2 ? validateAndRender(lane, content2, model, complete2, normalizedFinishReason2) : null;
       return { review: rendered2?.text ?? "", record: rendered2?.record, report: rendered2?.report, reasoningLength: reasoningLength2, reasoningUnit, complete: complete2, finishReason: normalizedFinishReason2 || "missing" };
@@ -3414,7 +3535,7 @@ ${requestError || ""}`;
     const reasoningLength = Number.isFinite(payload?.reasoning_chars) ? payload.reasoning_chars : reasoning.length;
     const content = stripThinking(message?.content);
     let review = content;
-    console.log(`[Lane ${lane.id}/${model.id}] api=chat/completions upstream=${payload?.model} finish_reason=${finishReason} contentLen=${message?.content?.length || 0} reasoningLen=${reasoningLength} usage=${JSON.stringify(payload?.usage)}`);
+    console2.log(`[Lane ${lane.id}/${model.id}] api=chat/completions upstream=${payload?.model} finish_reason=${finishReason} contentLen=${message?.content?.length || 0} reasoningLen=${reasoningLength} usage=${JSON.stringify(payload?.usage)}`);
     const complete = !normalizedFinishReason || normalizedFinishReason === "stop";
     const usage = payload?.usage;
     const reasoningTokens = [
@@ -3452,10 +3573,10 @@ ${requestError || ""}`;
     const model = lane.model;
     const firstPass = !shard && lane.first_pass && !priorFirstPass(lane) && !firstPassHeld(lane) ? lane.first_pass : null;
     if (firstPass) {
-      console.log(`[Lane ${lane.id}] this PR has no first-pass review yet; ${firstPass.id} leads, and later commits go to ${model.id}.`);
+      console2.log(`[Lane ${lane.id}] this PR has no first-pass review yet; ${firstPass.id} leads, and later commits go to ${model.id}.`);
     } else if (!shard && lane.first_pass && !priorFirstPass(lane)) {
       const held = firstPassHeld(lane);
-      console.log(`[Lane ${lane.id}] the first pass failed only for a spent quota or balance at ${held.at}; automatic rounds do not ask it again for ${FIRST_PASS_HOLD_MS / 36e5} h (a manual /review does).`);
+      console2.log(`[Lane ${lane.id}] the first pass failed only for a spent quota or balance at ${held.at}; automatic rounds do not ask it again for ${FIRST_PASS_HOLD_MS / 36e5} h (a manual /review does).`);
     }
     const update = (laneId, state, served = null, detail = null) => statusPublisher.update(
       laneId,
@@ -3479,7 +3600,7 @@ ${requestError || ""}`;
       };
     }
     if (!credentials?.apiKey || !credentials?.baseUrl) {
-      console.log(`[Lane ${lane.id}] fixed credential slots are ${credentials?.invalid ? "invalid" : "not available"}; skipping model requests for this lane.`);
+      console2.log(`[Lane ${lane.id}] fixed credential slots are ${credentials?.invalid ? "invalid" : "not available"}; skipping model requests for this lane.`);
       return {
         lane,
         servedBy: null,
@@ -3495,10 +3616,10 @@ ${requestError || ""}`;
       };
     }
     const own = routeTo(lane, model, first);
-    if (!own) console.log(`[Lane ${lane.id}] the ${first.provider} route is configured, but the Lane ${slotOf(lane, first.provider)} secret slot is not provisioned.`);
+    if (!own) console2.log(`[Lane ${lane.id}] the ${first.provider} route is configured, but the Lane ${slotOf(lane, first.provider)} secret slot is not provisioned.`);
     const keyCount = own ? credentialsFor(own.credentialLane, first.provider).keys.length : 0;
     if (keyCount > 1) {
-      console.log(`[Lane ${lane.id}] the secret slot holds ${keyCount} keys, used in order; PR #${pullNumber} starts on the first one that has not failed.`);
+      console2.log(`[Lane ${lane.id}] the secret slot holds ${keyCount} keys, used in order; PR #${pullNumber} starts on the first one that has not failed.`);
     }
     const tried = [];
     let lastResponse;
@@ -3567,7 +3688,7 @@ ${requestError || ""}`;
           continue;
         }
         if (via) {
-          console.log(`[Lane ${lane.id}/${model2.id}] no usable review from ${first.provider}; sending the same request once to ${via.modelId} on ${via.provider} through the Lane ${via.credentialLane} secret slot.`);
+          console2.log(`[Lane ${lane.id}/${model2.id}] no usable review from ${first.provider}; sending the same request once to ${via.modelId} on ${via.provider} through the Lane ${via.credentialLane} secret slot.`);
           await update(lane.id, via.label ? "cross_model" : "cross", `${via.modelId} @ ${via.provider}`, ownQuota?.status);
         }
         if (from) await update(lane.id, "account", `${model2.id} @ key ${key + 1}`);
@@ -3641,14 +3762,14 @@ ${requestError || ""}`;
                 reasoningUnit,
                 status: "partial"
               };
-              console.log(`[Lane ${lane.id}/${route.modelId}] response was incomplete; trying the next route or model in the lane.`);
+              console2.log(`[Lane ${lane.id}/${route.modelId}] response was incomplete; trying the next route or model in the lane.`);
             } else {
-              console.log(`[Lane ${lane.id}/${route.modelId}] response parsed but contained no review text.`);
+              console2.log(`[Lane ${lane.id}/${route.modelId}] response parsed but contained no review text.`);
             }
           } catch (error) {
             lastFailureKind = "report-invalid";
             lastReportError = error?.message?.startsWith("Review contract:") ? error.message.slice(0, 240) : "Invalid report envelope.";
-            console.log(`[Lane ${lane.id}/${route.modelId}] report rejected: ${error?.message?.startsWith("Review contract:") ? error.message : "invalid report envelope"}`);
+            console2.log(`[Lane ${lane.id}/${route.modelId}] report rejected: ${error?.message?.startsWith("Review contract:") ? error.message : "invalid report envelope"}`);
           }
         }
         if (outcome2.requestChars !== null) {
@@ -3671,7 +3792,7 @@ ${requestError || ""}`;
           const endsAt = Date.now() + remainingMs;
           slowResendsLeft -= 1;
           tried.push(`${attemptLabel} -> ${slowText} (${attempts ?? 0} attempt(s))`);
-          console.log(`[Lane ${lane.id}/${model2.id}] ${route.provider} streamed ${outcome2.slowChars} chars/s over the first ${Math.round(first.slow_resend.after_ms / 1e3)} s, below ${first.slow_resend.min_chars_per_second}; sending the same request once more to ${route.provider} with the remaining ${Math.round(remainingMs / 1e3)} s.`);
+          console2.log(`[Lane ${lane.id}/${model2.id}] ${route.provider} streamed ${outcome2.slowChars} chars/s over the first ${Math.round(first.slow_resend.after_ms / 1e3)} s, below ${first.slow_resend.min_chars_per_second}; sending the same request once more to ${route.provider} with the remaining ${Math.round(remainingMs / 1e3)} s.`);
           await update(lane.id, "slow_resend", `${model2.id} @ ${route.provider}`);
           steps.push({ key, resend: { endsAt, totalMs: outcome2.windowMs, slow: { charsPerSecond: outcome2.slowChars, provider: route.provider } } });
           continue;
@@ -3703,7 +3824,7 @@ ${requestError || ""}`;
           const next = Array.from({ length: stage.keyCount - 1 }, (_, step) => (key + step + 1) % stage.keyCount).find((index) => !keysTried.has(index) && !stage.spent.has(index));
           if (next !== void 0) {
             const reason = accountReason(outcome2, route.provider);
-            console.log(`[Lane ${lane.id}/${model2.id}] key ${key + 1} of ${stage.keyCount} could not serve (${outcome2.failureKind || "rate limited"}, HTTP ${outcome2.httpStatus ?? "none"}); sending the same request once with key ${next + 1} of the Lane ${route.credentialLane} slot.`);
+            console2.log(`[Lane ${lane.id}/${model2.id}] key ${key + 1} of ${stage.keyCount} could not serve (${outcome2.failureKind || "rate limited"}, HTTP ${outcome2.httpStatus ?? "none"}); sending the same request once with key ${next + 1} of the Lane ${route.credentialLane} slot.`);
             steps.push({ key: next, from: { index: key, reason } });
             continue;
           }
@@ -3735,7 +3856,7 @@ ${requestError || ""}`;
     if (paid && !bestPartial && onlyQuota && plans2.every((provider2) => quotaProviders.has(provider2))) {
       const resort = routeTo(lane, model, paid);
       if (!resort) {
-        console.log(`[Lane ${lane.id}] ${plans2.join(" and ")} all report a spent quota, but the Lane ${slotOf(lane, paid.provider)} slot holds no ${paid.provider} credentials for the last resort.`);
+        console2.log(`[Lane ${lane.id}] ${plans2.join(" and ")} all report a spent quota, but the Lane ${slotOf(lane, paid.provider)} slot holds no ${paid.provider} credentials for the last resort.`);
       } else {
         const resortKeys = credentialsFor(resort.credentialLane, paid.provider).keys.length;
         const lastFirst = paid.first_pass && !priorFirstPass(lane) && !incrementalContexts.has(lane.id) ? paid.first_pass : null;
@@ -3753,7 +3874,7 @@ ${requestError || ""}`;
           creditSpent: /* @__PURE__ */ new Set()
         };
         for (const current of [lastFirst, paid.model ?? model].filter(Boolean)) {
-          console.log(`[Lane ${lane.id}] ${plans2.join(" and ")} all report a spent quota; the last resort sends the review to ${current.id} on ${paid.provider} through the Lane ${resort.credentialLane} secret slot${current === lastFirst ? " as this PR's first pass" : ""}.`);
+          console2.log(`[Lane ${lane.id}] ${plans2.join(" and ")} all report a spent quota; the last resort sends the review to ${current.id} on ${paid.provider} through the Lane ${resort.credentialLane} secret slot${current === lastFirst ? " as this PR's first pass" : ""}.`);
           await update(lane.id, "last_resort", `${current.id} @ ${paid.provider}`);
           const served = await attemptModel(current, resortStage);
           if (served) return served;
@@ -3830,8 +3951,8 @@ ${fence}
     const worker = async () => {
       while (next < count) {
         const index = next++;
-        if (Date.now() - runStartedAt > SHARD_START_LIMIT_MS) {
-          console.log(`[Lane ${lane.id}] part ${index + 1}/${count} not sent: ${SHARD_START_LIMIT_MS / 6e4} minutes have passed since the review run started.`);
+        if (Date.now() - reviewStartedAt > SHARD_START_LIMIT_MS) {
+          console2.log(`[Lane ${lane.id}] part ${index + 1}/${count} not sent: ${SHARD_START_LIMIT_MS / 6e4} minutes have passed since the review run started.`);
           results[index] = {
             lane,
             servedBy: null,
@@ -3845,7 +3966,7 @@ ${fence}
         try {
           results[index] = await requestReview(lane, parts[index]);
         } catch (error) {
-          console.log(`[Lane ${lane.id}] part ${index + 1}/${count} threw: ${String(error?.message || error).slice(0, 300)}`);
+          console2.log(`[Lane ${lane.id}] part ${index + 1}/${count} threw: ${String(error?.message || error).slice(0, 300)}`);
           results[index] = {
             lane,
             servedBy: null,
@@ -3948,6 +4069,37 @@ ${fence}
     record.coverage = reviewCoverage(identity, supplied, merged.reviewed_files, void 0);
     return { ...common, review: renderReview(merged, { ...supplied, textPatchFiles, issues: issues.manifest }), record, status: "valid" };
   }
+  if (!isManualReview && lanesToReview.length) {
+    const waitingIds = lanesToReview.map((lane) => lane.id);
+    const ciWaitMinutes = reviewPolicy.ci_wait_minutes ?? CI_WAIT_DEFAULT_MINUTES;
+    const names = (list) => list.map((name) => safeText(String(name))).join("\u3001");
+    const ci = await waitForCi({
+      github,
+      owner,
+      repo,
+      head: reviewHeadSha,
+      runId: context.runId,
+      maxMinutes: ciWaitMinutes,
+      logger: console2,
+      sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      onWaiting: ({ total, finished, deadline }) => statusPublisher.holdForCi(
+        waitingIds,
+        "waiting_ci",
+        `CI \u8FD8\u5728\u8FD0\u884C\uFF08\u5DF2\u7ED3\u675F ${finished}/${total}\uFF09\uFF0C\u5BA1\u6838\u6700\u591A\u7B49\u5230\u5317\u4EAC\u65F6\u95F4 ${beijingTime(new Date(deadline).toISOString()).slice(11)}\uFF1B\u5168\u90E8\u901A\u8FC7\u5C31\u7ACB\u5373\u5F00\u5BA1\uFF0C\u6709\u68C0\u67E5\u5931\u8D25\u5219\u672C\u8F6E\u4E0D\u5BA1\u3002`
+      )
+    });
+    if (ci.outcome === "failed") {
+      const { data: current } = await github.rest.pulls.get({ owner, repo, pull_number: pullNumber });
+      if (current.head.sha !== reviewHeadSha || current.state && current.state !== "open") {
+        console2.log(`Skip the CI result of a superseded head: prepared=${reviewHeadSha.slice(0, 7)} current=${current.head.sha.slice(0, 7)} state=${current.state || "unknown"}.`);
+        return;
+      }
+      await statusPublisher.holdForCi(waitingIds, "ci_failed", `CI \u672A\u901A\u8FC7\uFF1A${names(ci.failed)}\u3002\u672C\u8F6E\u672A\u5BA1\u6838\uFF0C\u672A\u8BF7\u6C42\u6A21\u578B\u3002\u4FEE\u597D CI \u518D\u63A8\u9001\u4F1A\u81EA\u52A8\u5BA1\u6838\uFF1B\u5982\u679C\u53EA\u662F\u5076\u53D1\u5931\u8D25\u3001\u91CD\u8DD1\u540E\u53D8\u7EFF\uFF0C\u91CD\u8DD1[\u672C\u8F6E\u8FD0\u884C](${runUrl})\u5373\u53EF\u8865\u5BA1\uFF0C\u4E0D\u8981\u7528 \`/review\`\uFF08\u5B83\u4F1A\u8BA9\u6BCF\u4E00\u8DEF\u91CD\u65B0\u5168\u91CF\u5BA1\u6838\uFF09\u3002`);
+      throw new Error(`CI did not pass at head ${reviewHeadSha} (${ci.failed.join(", ")}); this round was not reviewed and no model was called.`);
+    }
+    statusPublisher.releaseCi(ci.outcome === "timeout" ? `\u5F00\u5BA1\u65F6\u8FD9\u4E9B CI \u4ECD\u5728\u8FD0\u884C\uFF08\u672C\u8F6E\u8FD0\u884C\u5F00\u59CB\u5DF2\u6EE1 ${ciWaitMinutes} \u5206\u949F\uFF09\uFF1A${names(ci.pending)}\u3002` : ci.outcome === "unavailable" ? "\u672A\u80FD\u8BFB\u53D6 CI \u72B6\u6001\uFF0C\u672C\u8F6E\u6CA1\u6709\u7B49\u5F85 CI \u5C31\u5F00\u5BA1\u3002" : null);
+    reviewStartedAt = Date.now();
+  }
   await statusPublisher.publish();
   const { data: latestPull } = await github.rest.pulls.get({
     owner,
@@ -3955,7 +4107,7 @@ ${fence}
     pull_number: pullNumber
   });
   if (latestPull.head.sha !== reviewHeadSha || latestPull.state && latestPull.state !== "open") {
-    console.log(`Skip stale review before model dispatch: prepared=${reviewHeadSha.slice(0, 7)} current=${latestPull.head.sha.slice(0, 7)} state=${latestPull.state || "unknown"}.`);
+    console2.log(`Skip stale review before model dispatch: prepared=${reviewHeadSha.slice(0, 7)} current=${latestPull.head.sha.slice(0, 7)} state=${latestPull.state || "unknown"}.`);
     return;
   }
   const reviewedHeadShortSha = reviewHeadSha.slice(0, 7);
@@ -3970,7 +4122,7 @@ ${fence}
     const { data: publishPull } = await github.rest.pulls.get({ owner, repo, pull_number: pullNumber });
     if (publishPull.head.sha !== reviewHeadSha || publishPull.state !== "open") {
       staleReview = true;
-      console.log(`Skip stale review before comment publishing: reviewed=${reviewHeadSha.slice(0, 7)} current=${publishPull.head.sha.slice(0, 7)} state=${publishPull.state || "unknown"}.`);
+      console2.log(`Skip stale review before comment publishing: reviewed=${reviewHeadSha.slice(0, 7)} current=${publishPull.head.sha.slice(0, 7)} state=${publishPull.state || "unknown"}.`);
       return;
     }
     const reviewedAt = (/* @__PURE__ */ new Date()).toISOString().replace(/\.\d{3}Z$/, "Z");
@@ -4095,7 +4247,7 @@ ${fence}
         try {
           await github.rest.issues.deleteComment({ owner, repo, comment_id: duplicate.id });
         } catch (cleanupError) {
-          console.log(`Failed to remove duplicate Lane ${lane.id} comment ${duplicate.id}: ${cleanupError?.message || cleanupError}`);
+          console2.log(`Failed to remove duplicate Lane ${lane.id} comment ${duplicate.id}: ${cleanupError?.message || cleanupError}`);
         }
       }
       posted++;
@@ -4110,16 +4262,16 @@ ${fence}
         status === "valid" ? tallyFindings(result.record, laneRecords.get(lane.id)?.state?.next ?? 1, { full: !incremental }) : null,
         status === "valid" ? result.record : null
       );
-      console.log(`${currentComment ? "Updated" : "Created"} AI PR Review comment ${publishedComment.id} for Lane ${lane.id} with status=${status}.`);
+      console2.log(`${currentComment ? "Updated" : "Created"} AI PR Review comment ${publishedComment.id} for Lane ${lane.id} with status=${status}.`);
     } catch (error) {
-      console.log(`Failed to post comment for Lane ${lane.id}.`);
+      console2.log(`Failed to post comment for Lane ${lane.id}.`);
       await statusPublisher.update(lane.id, "publication_failed", servedLabel);
     }
   }
   const settled = await Promise.allSettled(lanesToReview.map(reviewAndPublish));
   for (let i = 0; i < settled.length; i++) {
     if (settled[i].status === "rejected") {
-      console.log(`[Lane ${lanesToReview[i].id}] review pipeline threw.`);
+      console2.log(`[Lane ${lanesToReview[i].id}] review pipeline threw.`);
       await statusPublisher.update(lanesToReview[i].id, "failed");
     }
   }
@@ -4129,15 +4281,15 @@ ${fence}
   }
   const failedAdvisoryLaneIds = lanes.filter((lane) => lane.advisory).map((lane) => lane.id).filter((laneId) => !validLaneIds.has(laneId));
   if (failedAdvisoryLaneIds.length) {
-    console.log(`Advisory lane(s) without valid evidence, not gating this run: ${failedAdvisoryLaneIds.map((laneId) => `Lane ${laneId}`).join(", ")}.`);
+    console2.log(`Advisory lane(s) without valid evidence, not gating this run: ${failedAdvisoryLaneIds.map((laneId) => `Lane ${laneId}`).join(", ")}.`);
   }
   const minValidLanes = reviewPolicy.min_valid_lanes;
   if (minValidLanes !== void 0) {
     const validLanes = lanes.filter((lane) => validLaneIds.has(lane.id));
     const quotaOnly = lanes.filter((lane) => !validLaneIds.has(lane.id) && quotaLaneIds.has(lane.id)).length;
     const gate = quorumOutcome({ valid: validLanes.length, quotaOnly, total: lanes.length, min: minValidLanes });
-    console.log(`Quorum gate: ${validLanes.length}/${lanes.length} lane(s) published valid evidence, ${minValidLanes} required.`);
-    if (gate.degraded) console.log(`Quorum gate: degraded, ${validLanes.length}/${lanes.length} valid, the other lanes ran out of quota or balance.`);
+    console2.log(`Quorum gate: ${validLanes.length}/${lanes.length} lane(s) published valid evidence, ${minValidLanes} required.`);
+    if (gate.degraded) console2.log(`Quorum gate: degraded, ${validLanes.length}/${lanes.length} valid, the other lanes ran out of quota or balance.`);
     if (!gate.met) {
       const missing = lanes.map((lane) => lane.id).filter((laneId) => !validLaneIds.has(laneId));
       throw new Error(`Only ${validLanes.length} of ${lanes.length} lanes produced valid review evidence at head ${reviewHeadSha}; ${minValidLanes} required. Without evidence: ${missing.map((laneId) => `Lane ${laneId}`).join(", ")}.`);

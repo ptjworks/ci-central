@@ -203,3 +203,34 @@ test('a valid lane without a record is left out of the merge, and an oversized s
   assert.ok(!text.includes('<details>'));
   assert.ok(text.length <= 60000, String(text.length));
 });
+// Option C (2026-12-06): an automatic review waits for CI and does not run when CI failed.
+test('a CI wait holds the lanes about to review and restores them after', async () => {
+  const initial = new Map([['C', { state: 'unchanged', detail: '提交 1234567 的审核' }]]);
+  const { publisher, writes } = fixture({ initial });
+  await publisher.holdForCi(['A', 'B'], 'waiting_ci', 'CI 还在运行（已结束 1/3），审核最多等到北京时间 20:10。');
+  assert.match(writes.at(-1), /\| A \| primary-A \| 等待 CI 结果，未请求模型 \|/);
+  assert.match(writes.at(-1), /\| B \| primary-B \| 等待 CI 结果，未请求模型 \|/);
+  assert.match(writes.at(-1), /\| C \| primary-C \| 复用此前提交的有效证据，未请求模型（提交 1234567 的审核） \|/);
+  const table = writes.at(-1).indexOf('| C |'), note = writes.at(-1).indexOf('CI 还在运行'), tally = writes.at(-1).indexOf('有效发布：');
+  assert.ok(table < note && note < tally, writes.at(-1));
+  publisher.releaseCi('开审时这些 CI 仍在运行（已等满 10 分钟）：Desktop。');
+  await publisher.publish();
+  assert.match(writes.at(-1), /\| A \| primary-A \| 主模型运行中 \|/);
+  assert.ok(writes.at(-1).includes('开审时这些 CI 仍在运行（已等满 10 分钟）：Desktop。'));
+  assert.ok(!writes.at(-1).includes('CI 还在运行'));
+  publisher.releaseCi();
+  await publisher.publish();
+  assert.ok(!writes.at(-1).includes('CI 仍在运行'));
+});
+test('a failed CI marks the held lanes and says why no model was asked', async () => {
+  const { publisher, writes } = fixture();
+  await publisher.holdForCi(['A', 'B', 'C'], 'waiting_ci', 'waiting');
+  await publisher.holdForCi(['A', 'B', 'C'], 'ci_failed', 'CI 未通过：Test。本轮未审核，未请求模型。');
+  assert.match(writes.at(-1), /\| A \| primary-A \| CI 未通过，未请求模型 \|/);
+  assert.ok(writes.at(-1).includes('CI 未通过：Test。本轮未审核，未请求模型。'));
+  assert.ok(!writes.at(-1).includes('waiting'));
+  // A second hold keeps the original rows: releasing would bring back the running lanes, not the wait.
+  publisher.releaseCi();
+  await publisher.publish();
+  assert.match(writes.at(-1), /\| A \| primary-A \| 主模型运行中 \|/);
+});

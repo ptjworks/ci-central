@@ -86,7 +86,7 @@ function workflowExecutionContract(text) {
   if (jobStart < 0 || !job.valid || !exactObject(job.mapping, {
     concurrency: '',
     'runs-on': "${{ inputs.runner_tier == 'review' && 'ai-pr-review' || inputs.runner_tier == 'build' && 'nebulalab-build' || 'ubuntu-latest' }}",
-    'timeout-minutes': '70',
+    'timeout-minutes': '85',
     permissions: '',
     steps: '',
   })) return false;
@@ -104,6 +104,7 @@ function workflowExecutionContract(text) {
   const permissions = mappingAtIndent(lines, permissionsStart + 1, stepsStart, 6);
   return permissionsStart >= 0 && stepsStart >= 0 && permissions.valid && exactObject(permissions.mapping, {
     contents: 'read',
+    actions: 'read',
     issues: 'write',
     'pull-requests': 'write',
   });
@@ -424,6 +425,9 @@ const stubSdkRequest = (fetch) => async ({ apiKey, baseURL, payload, signal, pro
   return { ok: true, status: response.status, text: async () => JSON.stringify(normalized) };
 };
 
+const ciRun = (name, { status = 'completed', conclusion = 'success', workflow = name.length + 100, event = 'pull_request' } = {}) =>
+  ({ id: workflow * 10, name, event, status, conclusion: status === 'completed' ? conclusion : null, workflow_id: workflow,
+    head_sha: headSha, created_at: '2026-12-06T12:00:00Z' });
 async function scenario(route, overrides = {}, options = {}) {
   const posted = [], statusUpdates = [], captured = [], logs = [], timeouts = [], apiCalls = [];
   const comments = (options.comments || []).map((comment, index) => ({
@@ -433,8 +437,20 @@ async function scenario(route, overrides = {}, options = {}) {
   }));
   const pulls = options.pulls || [pull];
   let pullGets = 0;
+  // The head's CI as the wait for CI lists it (review-ci-wait.js): by default one check that passed;
+  // `ciListings` gives successive listings, the last repeating.
+  const ciListings = options.ciListings || [options.ciRuns || [ciRun('Test')]];
+  let ciListed = 0;
   const github = {
     rest: {
+      actions: {
+        getWorkflowRun: async ({ run_id }) => {
+          apiCalls.push(`run ${run_id}`);
+          if (options.rejectActions) throw new Error('Resource not accessible by integration');
+          return { data: { id: run_id, workflow_id: 1, run_started_at: options.runStartedAt || new Date().toISOString() } };
+        },
+        listWorkflowRunsForRepo: 'workflow-runs',
+      },
       pulls: { get: async () => ({ data: pulls[Math.min(pullGets++, pulls.length - 1)] }), listFiles: 'files', listCommits: 'commits',
         listReviews: 'reviews', listReviewComments: 'review-comments' },
       repos: {
@@ -482,6 +498,7 @@ async function scenario(route, overrides = {}, options = {}) {
     paginate: async (which) => {
       apiCalls.push(`list ${which}`);
       if (options.rejectPagination === which) throw new Error('pagination failed');
+      if (which === 'workflow-runs') return ciListings[Math.min(ciListed++, ciListings.length - 1)];
       return which === 'files' ? (options.files || files) : which === 'comments' ? comments
         : which === 'reviews' ? (options.reviews || []) : which === 'review-comments' ? (options.reviewComments || [])
           : (options.commits || [{ commit: { message: 'test' } }]);
@@ -818,7 +835,7 @@ check('central repository self-caller exercises the workflow from its own PR rev
   && !/qwen|glm|gemini|kimi|deepseek|alibaba|tencent|google/i.test(callerText));
 check('reusable job uses one latest-wins group for automatic and manual triggers', workflowText.includes('group: centralized-ai-pr-review-${{ github.repository }}-${{ github.event.pull_request.number || github.event.issue.number }}')
   && workflowText.includes('cancel-in-progress: true')
-  && workflowText.includes('timeout-minutes: 70'));
+  && workflowText.includes('timeout-minutes: 85'));
 
 let r = await scenario(healthy);
 check('healthy path calls exactly the three configured lane primaries', r.captured.map(({ lane, model }) => `${lane}:${model}`).sort().join(',') === 'A:muse-spark-1.3-contributor,B:claude-haiku-5-5,C:gpt-6-luna');
@@ -895,6 +912,44 @@ r = await scenario(healthy, {}, { files: [{ filename: 'icon.png', status: 'modif
 check('binary or rename-only changes skip model requests without failing the gate or posting lane comments', r.captured.length === 0
   && !r.error && r.posted.length === 0 && r.statusUpdates.at(-1)?.includes('无可审查的文本补丁')
   && !r.statusUpdates.at(-1)?.includes('有效发布') && r.logs.some(line => line.startsWith('::notice::')));
+check('a round that needs no model does not wait for CI', !r.apiCalls.some((call) => call === 'list workflow-runs' || call.startsWith('run ')));
+
+// Option C (2026-12-06): an automatic round waits for the head's CI before asking a model.
+r = await scenario(healthy);
+check('an automatic round reads the head CI before asking models and starts at once when it passed', !r.error && r.captured.length === 3
+  && r.apiCalls.includes('run 1') && r.apiCalls.includes('list workflow-runs')
+  && !r.statusUpdates.some((body) => body.includes('等待 CI')) && r.logs.some((line) => line.startsWith('CI wait: passed')));
+r = await scenario(healthy, {}, { ciRuns: [ciRun('Test', { conclusion: 'failure' }), ciRun('Desktop', { status: 'in_progress' })] });
+check('a failed CI check ends the round without a model request, fails the job and says why in the status table',
+  r.captured.length === 0 && r.posted.length === 0 && /CI did not pass at head [0-9a-f]{40} \(Test\)/.test(r.error?.message || '')
+  && /\| A \| [^|]+ \| CI 未通过，未请求模型 \|/.test(r.statusUpdates.at(-1) || '')
+  && r.statusUpdates.at(-1).includes('CI 未通过：Test。本轮未审核，未请求模型。')
+  && r.statusUpdates.at(-1).includes(`重跑[本轮运行](${context.serverUrl}/TshyGO/NebulaLab/actions/runs/1)即可补审`));
+r = await scenario(healthy, {}, { ciRuns: [ciRun('Test', { conclusion: 'failure' })],
+  pulls: [pull, { ...pull, head: { ...pull.head, sha: 'f'.repeat(40) } }] });
+check('a CI failure of a head that a newer push replaced is dropped without a red job or a status update',
+  !r.error && r.captured.length === 0 && !r.statusUpdates.some((body) => body.includes('CI 未通过')));
+r = await scenario(healthy, {}, { ciListings: [[ciRun('Test', { status: 'in_progress' })], [ciRun('Test')]] });
+check('pending CI shows the wait in the status table, then the round reviews once it passed', !r.error && r.captured.length === 3
+  && /\| A \| [^|]+ \| 等待 CI 结果，未请求模型 \|/.test(r.statusUpdates[0] || '')
+  && r.statusUpdates[0].includes('CI 还在运行（已结束 0/1），审核最多等到北京时间')
+  && r.timeouts.includes(30000) && r.statusUpdates.at(-1).includes('有效发布：3/3') && !r.statusUpdates.at(-1).includes('CI 还在运行'));
+r = await scenario(healthy, {}, { runStartedAt: new Date(Date.now() - 20 * 60000).toISOString(),
+  ciRuns: [ciRun('Test'), ciRun('Desktop', { status: 'in_progress' })] });
+check('after the limit the round reviews with slow checks still running and names them', !r.error && r.captured.length === 3
+  && r.statusUpdates.at(-1).includes('开审时这些 CI 仍在运行（本轮运行开始已满 10 分钟）：Desktop。'));
+r = await scenario(healthy, {}, { rejectActions: true });
+check('an unreadable CI state never blocks the review', !r.error && r.captured.length === 3
+  && r.logs.some((line) => line.startsWith('::warning::CI wait skipped')) && r.statusUpdates.at(-1).includes('未能读取 CI 状态，本轮没有等待 CI 就开审。'));
+r = await scenario(healthy, {}, { context: { ...context, eventName: 'issue_comment', payload: { issue: { number: 42 }, comment: { body: '/review' } } },
+  ciRuns: [ciRun('Test', { conclusion: 'failure' })] });
+check('a manual /review never waits for CI', !r.error && r.captured.length === 3
+  && !r.apiCalls.some((call) => call === 'list workflow-runs' || call.startsWith('run ')));
+const noCiWaitConfig = structuredClone(centralConfig);
+noCiWaitConfig.review_policy.ci_wait_minutes = 0;
+r = await scenario(healthy, { PR_REVIEW_CONFIG: JSON.stringify(noCiWaitConfig) }, { ciRuns: [ciRun('Test', { conclusion: 'failure' })] });
+check('ci_wait_minutes 0 turns the wait off', !r.error && r.captured.length === 3 && !r.apiCalls.includes('list workflow-runs'));
+
 r = await scenario(healthy, {}, { files: [patch('src/huge.ts', 450000)] });
 check('text that exists but cannot fit the budget still fails as missing review evidence', r.captured.length === 0
   && r.posted.length === 3 && r.error && r.posted.every(body => body.includes('No complete inspectable text patch')));

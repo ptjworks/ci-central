@@ -386,6 +386,21 @@ for (const loader of [source, bundled]) {
   }
 }
 
+// How long an automatic review waits for CI (option C, 2026-12-06): 0 to 15 minutes, 10 when unset.
+for (const loader of [source, bundled]) {
+  for (const valid of [0, 10, 15]) {
+    const config = structuredClone(nebula);
+    config.review_policy.ci_wait_minutes = valid;
+    assert.equal(loader.validateConfig(config, 'TshyGO/NebulaLab').review_policy.ci_wait_minutes, valid);
+  }
+  for (const invalid of [-1, 16, 2.5, '10', null]) {
+    const config = structuredClone(nebula);
+    config.review_policy.ci_wait_minutes = invalid;
+    assert.throws(() => loader.validateConfig(config, 'TshyGO/NebulaLab'),
+      /review_policy\.ci_wait_minutes must be an integer from 0 to 15 when configured\./, String(invalid));
+  }
+}
+
 for (const loader of [source, bundled]) {
   const badAttempts = structuredClone(nebula);
   badAttempts.review_policy.max_attempts = 3;

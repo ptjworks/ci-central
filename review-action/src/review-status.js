@@ -14,7 +14,8 @@ const labels = { running: '主模型运行中', complete: '已生成，证据格
   last_resort: '两家套餐额度都已用完，最后兜底运行中',
   quota: '供应商额度用尽，审核未生成',
   unchanged: '复用此前提交的有效证据，未请求模型', incremental: '增量审核运行中',
-  skipped: '无可审查的文本补丁，未请求模型' };
+  skipped: '无可审查的文本补丁，未请求模型',
+  waiting_ci: '等待 CI 结果，未请求模型', ci_failed: 'CI 未通过，未请求模型' };
 const VALID_STATES = new Set(['complete', 'reused', 'unchanged']);
 const cell = (text) => String(text ?? '').replace(/[|`<>\r\n]/g, ' ');
 
@@ -107,6 +108,10 @@ function createStatusPublisher({ github, owner, repo, pullNumber, head, workflow
   let comment = summaries.at(-1);
   let queue = Promise.resolve();
   let skipped = false;
+  // While an automatic review waits for CI (review-ci-wait.js) the lanes about to review show the wait,
+  // and a failed CI leaves them showing why no model was asked; `ciNote` says what CI is doing.
+  const heldForCi = new Map();
+  let ciNote = null;
   function coverageCell(row) {
     if (!VALID_STATES.has(row.state)) return '—';
     if (files === null || !row.coverage) return '未记录';
@@ -148,7 +153,7 @@ function createStatusPublisher({ github, owner, repo, pullNumber, head, workflow
       '## AI 审核 · 当前提交状态', '', `提交：\`${head}\` · [本轮运行](${runUrl})`,
       `中央版本：\`${workflow}\``, '', '| Lane | 主模型 | 当前状态 | 实际服务模型 | 声明审过 |', '|---|---|---|---|---|',
       ...lanes.map((lane) => { const row = rows.get(lane.id); return `| ${lane.id} | ${cell(row.primary)} | ${labels[row.state]}${row.detail ? `（${cell(row.detail)}）` : ''} | ${cell(row.served || (row.state === 'reused' ? '见该 Lane 评论' : '—'))} | ${coverageCell(row)} |`; }),
-      '', ...(skipped ? ['本提交没有可审查的文本补丁（二进制、纯重命名或补丁不可用），未请求模型；这不是审核失败，也不代表已审核或已批准。']
+      '', ...(ciNote ? [ciNote, ''] : []), ...(skipped ? ['本提交没有可审查的文本补丁（二进制、纯重命名或补丁不可用），未请求模型；这不是审核失败，也不代表已审核或已批准。']
         : [`有效发布：${valid.length}/${lanes.length}${quorum ? `；至少需要 ${quorum} 路` : ''}。`,
           ...(degraded ? [`额度降级放行：其余 Lane 均因额度或余额用完未生成，本轮 ${valid.length} 路有效即可（门槛 ${quorum}）。`] : []),
           ...coverageParagraph(valid),
@@ -187,6 +192,19 @@ function createStatusPublisher({ github, owner, repo, pullNumber, head, workflow
     if (!rows.has(lane) || !Object.hasOwn(labels, state)) throw new Error('Unknown lane/status transition.');
     rows.set(lane, { ...rows.get(lane), state, served, detail, coverage, findings, open: openFindings(record) });
     return publish();
+  }, holdForCi(laneIds, state, note) {
+    if (!['waiting_ci', 'ci_failed'].includes(state)) throw new Error('Unknown CI hold state.');
+    for (const lane of laneIds) {
+      if (!rows.has(lane)) throw new Error('Unknown lane/status transition.');
+      if (!heldForCi.has(lane)) heldForCi.set(lane, rows.get(lane));
+      rows.set(lane, { ...rows.get(lane), state, served: null, detail: null });
+    }
+    ciNote = note ?? null;
+    return publish();
+  }, releaseCi(note = null) {
+    for (const [lane, row] of heldForCi) rows.set(lane, row);
+    heldForCi.clear();
+    ciNote = note;
   }, skip() {
     skipped = true;
     for (const [lane, row] of rows) rows.set(lane, { ...row, state: 'skipped', served: null });

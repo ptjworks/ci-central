@@ -187,6 +187,7 @@ caller 只能选择档位，**不能传入任意 runner label**。这不是为�
 每个仓库 JSON 包含：
 
 - `review_policy`：系统 prompt、diff 预算、单次请求超时和单模型总预算。`max_attempts` 必须为 `1`：每个模型最多一次产生输出的请求，禁止同模型重试。
+- `review_policy.ci_wait_minutes`（可选，2026-12-06 起）：自动审核请求模型前最多等这个 head 的 CI 多少分钟，0 到 15 的整数，不写时为 10，0 表示不等。见“审核先等 CI”。八份配置都没有写，即都等 10 分钟。
 - `schema_version`：`2`。schema 1 的字段（Lane 的 `provider`、`credential_providers`、`primary`、`fallbacks`、`last_resort`、`key_weights`、`key_order`、`resend_unserved`，模型里的 `cross_provider`、`quota_overflow`）会被拒绝并指出替代字段，不会被悄悄忽略。
 - `key_slots`：每个 Lane 槽位里放哪几家的 key，例如 NebulaLab 的 `{ "A": ["opencode-go"], "B": ["anthropic", "google"], "C": ["openai"] }`，开源仓库的 `{ "A": ["opencode-go"], "B": ["google"], "C": ["opencode-go"] }`（2026-12-05 起）。一家时是普通值（可多行多账号），两家时是 version-1 JSON bundle：Key 槽位是 `{"schema_version":1,"providers":{"anthropic":"<key>","google":"<key>"}}`，API Base 槽位同样形状、值是各家的 https base，两份的供应商必须与 `key_slots` 完全一致，bundle 里的一家仍可多行多账号。线上只有 NebulaLab 的 B 用 bundle。一家供应商可以出现在多个槽位；Lane 请求某家时先用自己的槽位，自己没有就按 A、B、C 的顺序用第一个有的。自己的槽位未配置或格式无效时，这条 Lane 不发请求，发布配置诊断。
 - `lanes[].id`：固定 `A`、`B` 或 `C`，也是这条 Lane 自己的 Secret 槽位。
@@ -243,7 +244,7 @@ reusable workflow 先解析并校验 40 位中央 ref：外部 caller 必须把 
 - B 的选型（2026-10-06）：GLM 5.3 审核最严谨，但在业务 PR 上每次 6–15 分钟、约 $0.20–0.26；按每月约 850 次审核会单独吃掉约 $170，接近 Go Plus 月额度（约 $180 模型用量），而额度耗尽会同时阻断共用同一账户的 A/B/C。B 因此改为 Kimi K2.7 Code（真实 PR 4–6 分钟、约 $0.10–0.14，曾命中其他模型才发现的关键问题），GLM 5.3 只在 Kimi 失败时兜底；预计每月约 $130–135。Muse Spark 1.3 在同一套实测中难题 5/5、零误报、真实 PR 1–1.5 分钟，继续作为 A。
 - 每个模型在每个供应商上最多一次产生输出的请求，单次窗口是截止上限（A 的 Hy4 Flash 10 分钟，B 的 Haiku 15 分钟，C 的模型 15 分钟），提前失败立即改问路由表的下一家，无重试、退避或参数修复重发（2026-11-18 删除了从未开启的“未受理重发”）。唯一的例外是配了 `slow_resend` 的 Go 路由（目前没有 Lane 配置）：第一次输出过慢被中止后，同一请求在 Go 上再发一次，两次合计不超过该 Lane 的窗口。主模型在本供应商成功绝不跨供应商；实际经另一供应商生成时评论明确标记。分片审核（2026-12-06 起，开源仓库 Lane B）的每一片各是一个请求，各自按同样的规则走路由表。模型是否可用以 exact-head Lane 评论和日志验收，不能用短探针或 wrapper 绿色检查代替。
 - Lane A 只用用户指定的 Hy4 Flash（2026-12-02 起，所有仓库含 NebulaLab，取代 Muse Spark 1.3 Contributor）：只经 Go，Go 失败即发布诊断，不兜底。完整上下文、65536 输出上限、`reasoning_effort: high`（Chat Completions 顶层字段）、报告校准、diff 预算 120 万字符、单次 10 分钟，不加采样参数。历史：Muse 时期 Go 上失败曾改问 Command Code 上的同一模型（2026-12-02 起不再），2026-10-18 起不再用 Muse Spark 1.2 Contributor 兜底，Muse 在 NebulaLab 自 2026-11-18 起与其余仓库同为 `xhigh`。
-- reusable job 兜底 70 分钟（`.github/workflows/pr-review.yml` 的 `timeout-minutes: 70`），覆盖 B、C 的最坏路径（每家各 15 分钟，三路并行）及准备/发布。开源仓库的 B 是 Go、Google 各 15 分钟，最坏 30 分钟。NebulaLab 的 Lane B 在 PR 首个提交上先跑 Sonnet 首审，首审失败后才由 Haiku 在 Anthropic、Go 各跑一次，再失败由 Gemini 4 Hydrogen 跑一次：最坏 Sonnet、Anthropic Haiku、Go Haiku、Gemini 各 900 秒，共 60 分钟，仍在 70 分钟内（2026-12-05 加 Gemini 时核对，`timeout-minutes` 不变）。开源仓库 Lane B 分片审核时（2026-12-06 起）同时最多 3 片在途，每片最坏也是 Go、Google 各 15 分钟；距本次审核开始（runner 启动，含读取 PR、打包等准备）已过 35 分钟还没发出的片不再发送（记作“时间不够，未发送”），所以最后一片最晚在审核开始后约 65 分钟结束，剩下约 5 分钟给 runner 启动前的步骤与发布。正常 `stop` 即结束，不强迫模型消耗全部预算；30 分钟是保护上限，不保证每次都能生成。
+- reusable job 兜底 85 分钟（`.github/workflows/pr-review.yml` 的 `timeout-minutes: 85`；2026-12-06 前是 70 分钟，加上最多 15 分钟的等待 CI 后改为 85，下文的 70 分钟都是等完 CI 之后的部分），覆盖 B、C 的最坏路径（每家各 15 分钟，三路并行）及准备/发布。开源仓库的 B 是 Go、Google 各 15 分钟，最坏 30 分钟。NebulaLab 的 Lane B 在 PR 首个提交上先跑 Sonnet 首审，首审失败后才由 Haiku 在 Anthropic、Go 各跑一次，再失败由 Gemini 4 Hydrogen 跑一次：最坏 Sonnet、Anthropic Haiku、Go Haiku、Gemini 各 900 秒，共 60 分钟，仍在 70 分钟内（2026-12-05 加 Gemini 时核对，`timeout-minutes` 不变）。开源仓库 Lane B 分片审核时（2026-12-06 起）同时最多 3 片在途，每片最坏也是 Go、Google 各 15 分钟；距本次审核开始（runner 启动，含读取 PR、打包等准备，不含等待 CI 的时间）已过 35 分钟还没发出的片不再发送（记作“时间不够，未发送”），所以最后一片最晚在审核开始后约 65 分钟结束，剩下约 5 分钟给 runner 启动前的步骤与发布。正常 `stop` 即结束，不强迫模型消耗全部预算；30 分钟是保护上限，不保证每次都能生成。
 - 每个健康 Lane 只发布一条稳定标记评论；隐藏 reasoning 永不进入 PR 评论。
 - 未配置、失败或输出不完整的 Lane 会保留诊断/部分结果；有效 Lane 数不足 quorum（或未配置 quorum 时缺少必需 Lane）才在发布其他健康 Lane 后明确失败。例外是额度降级（2026-12-05 起）：至少一路有效、其余每一路都是只因额度或余额用完的诊断时放行，见“路由表”。
 
@@ -390,9 +391,25 @@ review 摘要或行内评论读取失败时，提示会写明本轮没有拿到�
 
 不含提示词、回复正文、账号或 key 的任何片段。Step 5 这类 usage 报 0 的模型，用三个字符数估算。
 
+### 审核先等 CI（2026-12-06 起）
+
+此前一推送，CI 和 AI 审核同时开跑，审核不看 CI。2026-11-29 至 12-06 的 295 轮自动审核中，有 19 轮（6.4%）CI 已经失败、审核照样跑完，全部在 NebulaLab（6 轮）和 resume-form-assistant-plugin（13 轮）。这 19 次失败里，15 次在推送后 8 分钟内就已出现。审核本身一般 3 分钟、慢的 5 分钟；CI 中位数 resume 约 20 分钟、NebulaLab 约 9 分钟，其余仓库不到 1.5 分钟。全部等 CI 跑完再审，每轮意见要晚到一整段 CI，所以用户选定方案 C：审核先等 CI，最多等 10 分钟（`review_policy.ci_wait_minutes`）。
+
+- **何时等**：只在 `pull_request` 触发的自动轮次、而且确实要请求模型时等。全部 Lane 可复用或可跳过、没有可审查的文本补丁时，照旧直接结束，不等。手动 `/review` 不等。
+- **什么算 CI**：这个 head SHA 上由 `pull_request`、`pull_request_target` 或 `push` 触发的 GitHub Actions 运行，不含审核自身所在的 workflow。`workflow_dispatch`、定时任务、评论命令和其他应用的检查（如 CodeRabbit）不算。同一 workflow、同一事件只看最新一次运行。
+- **怎么判**：`failure`、`timed_out`、`startup_failure` 算失败；`success`、`skipped`、`neutral`、`cancelled`、`stale` 算已结束（被取消的 CI 几乎都是被新推送取代的）；没有结论或 `action_required` 算还在跑。一条都没看到时最多再等 60 秒，确认确实没有 CI。每 30 秒查一次。
+- **结果**：全部结束且没有失败，立刻开审。任一检查失败，本轮不审、不请求模型，状态表各路写“CI 未通过，未请求模型”并列出失败的 workflow，作业判失败（这个 head 没有审核证据，和有效路数不足门槛同一个意思）。从本轮运行开始已满等待上限仍有检查在跑，照样开审，状态表写明开审时哪些 CI 还在跑。等待期间状态表各路写“等待 CI 结果，未请求模型”和最多等到北京时间几点。
+- **失败之后**：修好 CI 再推送会自动审核。CI 只是偶发失败、重跑后变绿时，重跑那次审核运行（`gh run rerun <run-id>`）即可补审；不要用 `/review`，它会让每一路重新全量审核。
+- **读不到 CI 时**：列出运行的 API 出错（例如 caller 没给 `actions: read`）时，日志写 `::warning::CI wait skipped`，状态表写“未能读取 CI 状态，本轮没有等待 CI 就开审”，照常审核。等待只是为了省额度，不能挡住审核。
+- **权限**：列出运行需要 `actions: read`。reusable job 和每个 caller 传给它的 `permissions` 都要有；caller 缺这一项时，GitHub 在启动时就拒绝新 pin 的 reusable workflow，所以改 pin 和加权限必须在同一个提交里。
+- **时间**：上限从本轮运行开始算（`run_started_at`），排队等 runner 的运行等得更短。作业兜底从 70 分钟加到 85 分钟；分片的 35 分钟开片上限从等待结束时算。
+- **已知代价**：NebulaLab 的审核在 2 台 self-hosted runner（`ai-pr-review`）上跑，等待期间占着 runner。按 12-03 至 12-06 的数据模拟，3 天里同时超过 2 个审核作业的时间累计约 41 分钟，最多同时 5 个；暂不加 runner，上线后观察排队。预计省下约 5% 的自动轮次。
+
+实现在 `review-action/src/review-ci-wait.js`，接在 runner 请求模型之前、发布前的 head 复核之前。
+
 ### 合并前门禁
 
-PR 直接以 Ready 状态打开，让 AI 审核立刻开始；不再先开 Draft、集中修复后再转 Ready（用户 2026-10-21 的规则）。每一轮审核的修复合成一次推送，没有功能性缺陷的一轮不再为小意见推送。合并前，最终 head 必须有一轮 AI 审核：状态表的完整提交 SHA 等于最终 head，有效 Lane 数达到配置的门槛（目前为两路），或状态表写明“额度降级放行”（至少一路有效，其余各路只因额度或余额用完未生成；2026-12-05 起）；常规 CI 全绿，没有待修改事项。降级放行的一轮只有一路意见，合并前要自己多看一眼那一路没覆盖的文件（状态表的覆盖一节）。
+PR 直接以 Ready 状态打开，让 AI 审核立刻开始；不再先开 Draft、集中修复后再转 Ready（用户 2026-10-21 的规则）。每一轮审核的修复合成一次推送，没有功能性缺陷的一轮不再为小意见推送。合并前，最终 head 必须有一轮 AI 审核：状态表的完整提交 SHA 等于最终 head，有效 Lane 数达到配置的门槛（目前为两路），或状态表写明“额度降级放行”（至少一路有效，其余各路只因额度或余额用完未生成；2026-12-05 起）；常规 CI 全绿，没有待修改事项。降级放行的一轮只有一路意见，合并前要自己多看一眼那一路没覆盖的文件（状态表的覆盖一节）。状态表写“CI 未通过，未请求模型”的 head 没有审核（2026-12-06 起，见“审核先等 CI”）：CI 重跑变绿后，先重跑那次审核运行，等它产生有效审核再合并。
 
 `ready_for_review` 事件保留（从 Draft 转 Ready 时仍会触发），复用和重跑的规则如下：
 - 如果该 head 已在 `synchronize` 中完成有效审核，中央工作流直接复用三条 Lane 的证据，不调用模型。
@@ -449,6 +466,7 @@ jobs:
     uses: ptjworks/ci-central/.github/workflows/pr-review.yml@<FULL_40_CHAR_CI_CENTRAL_SHA>
     permissions:
       contents: read
+      actions: read
       issues: write
       pull-requests: write
     with:
