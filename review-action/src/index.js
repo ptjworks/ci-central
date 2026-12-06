@@ -7,6 +7,8 @@ const ALLOWED_PROTOCOLS = new Set(['openai-chat-completions', 'openai-responses'
 const ANTHROPIC_EFFORTS = new Set(['low', 'medium', 'high', 'xhigh', 'max']);
 const ALLOWED_LANES = new Set(['A', 'B', 'C']);
 const BUNDLE_PROVIDERS = new Set(['openai', 'command-code', 'opencode-go', 'anthropic', 'google']);
+// The longest an automatic review may wait for CI (review_policy.ci_wait_minutes; review-ci-wait.js).
+const CI_WAIT_MAX_MINUTES = 15;
 
 function configFileName(repository) {
   const parts = (repository || '').split('/');
@@ -272,6 +274,12 @@ function validateConfig(config, repository) {
       throw new Error(`review_policy.${field} must be a positive integer when configured.`);
     }
   }
+  // How long an automatic review waits for the head's CI before asking a model; 0 turns the wait off
+  // and unset means the default, 10 (review-ci-wait.js).
+  const ciWait = config.review_policy.ci_wait_minutes;
+  if (ciWait !== undefined && (!Number.isInteger(ciWait) || ciWait < 0 || ciWait > CI_WAIT_MAX_MINUTES)) {
+    throw new Error(`review_policy.ci_wait_minutes must be an integer from 0 to ${CI_WAIT_MAX_MINUTES} when configured.`);
+  }
   if (!Array.isArray(config.lanes) || config.lanes.length === 0) {
     throw new Error('Config must contain at least one lane.');
   }
@@ -363,4 +371,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { configFileName, loadConfig, validateConfig, keySlotFor, run };
+module.exports = { configFileName, loadConfig, validateConfig, keySlotFor, run, CI_WAIT_MAX_MINUTES };

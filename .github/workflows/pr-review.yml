@@ -46,11 +46,14 @@ jobs:
     # Lane credentials on an unintended machine. The first step rejects the bad value so
     # the misconfiguration still fails loudly instead of silently running hosted.
     runs-on: ${{ inputs.runner_tier == 'review' && 'ai-pr-review' || inputs.runner_tier == 'build' && 'nebulalab-build' || 'ubuntu-latest' }}
-    # Backstop includes B primary + fallback (30 minutes each), setup and publication.
+    # Backstop includes B primary + fallback (30 minutes each), setup and publication, plus
+    # up to 15 minutes of waiting for the head's CI before an automatic round asks a model.
     # Lanes publish independently; no reduction of model reasoning to meet deadlines.
-    timeout-minutes: 70
+    timeout-minutes: 85
+    # actions: read lists the head's workflow runs for the wait for CI; it reads nothing else.
     permissions:
       contents: read
+      actions: read
       issues: write
       pull-requests: write
     steps:
