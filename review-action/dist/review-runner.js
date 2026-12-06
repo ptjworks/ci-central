@@ -138,8 +138,27 @@ var require_index = __commonJS({
         throw new Error(`${at}.slow_resend.min_chars_per_second must be an integer from 1 to 100000.`);
       }
     }
+    function validateShard(lane, location) {
+      const shard = lane.model.shard;
+      const at = `${location}.model.shard`;
+      if (!shard || typeof shard !== "object" || Array.isArray(shard) || Object.keys(shard).sort().join(",") !== "concurrency,max_shards,request_chars,request_tokens") {
+        throw new Error(`${at} must set exactly request_chars, request_tokens, max_shards and concurrency.`);
+      }
+      const ranges = { request_chars: [4e4, 1e6], request_tokens: [2e4, 1e6], max_shards: [2, 16], concurrency: [1, 4] };
+      for (const [field, [low, high]] of Object.entries(ranges)) {
+        if (!Number.isSafeInteger(shard[field]) || shard[field] < low || shard[field] > high) {
+          throw new Error(`${at}.${field} must be an integer from ${low} to ${high}.`);
+        }
+      }
+      if (lane.model.context_profile === "kimi-k3-throttled") throw new Error(`${at} is not supported with the kimi-k3-throttled context profile.`);
+      if (lane.first_pass !== void 0) throw new Error(`${at} needs a lane without first_pass.`);
+      if (lane.routes.some((route) => route.when !== void 0 || route.slow_resend !== void 0)) {
+        throw new Error(`${at} needs a lane without a "when" route or slow_resend.`);
+      }
+    }
     function validateRouteModel(config, lane, route, model, location) {
       validateModel(model, location);
+      if (model.shard !== void 0) throw new Error(`${location}.shard is only supported on a lane's model.`);
       const served = NATIVE_PROTOCOLS[route.provider];
       if (!served?.includes(model.protocol ?? lane.protocol)) {
         throw new Error(`${location} must use a protocol ${route.provider} serves${served ? ` (${served.join(" or ")})` : ""}; set protocol when the lane's differs.`);
@@ -265,8 +284,10 @@ var require_index = __commonJS({
           validateModel(lane.first_pass, `${location}.first_pass`);
           validateModelOptions(config, lane, lane.first_pass, `${location}.first_pass`);
           if (lane.first_pass.id === lane.model.id) throw new Error(`Lane ${lane.id} contains a duplicate first-pass/model id.`);
+          if (lane.first_pass.shard !== void 0) throw new Error(`${location}.first_pass.shard is only supported on a lane's model.`);
         }
         validateRoutes(config, lane, location);
+        if (lane.model.shard !== void 0) validateShard(lane, location);
       }
       if (config.lanes.every((lane) => lane.advisory === true)) {
         throw new Error("At least one lane must be required; every configured lane is advisory.");
@@ -476,6 +497,256 @@ Status: ${file.status}; +${file.additions} -${file.deletions}` + (extra ? " (its
         manifest: coverage.map(({ code, ranges, old_ranges, hunks: hunks2, ...metadata }) => metadata)
       };
     }
+    var MANIFEST_ALLOWANCE = 220;
+    var GENERIC_STEMS = /* @__PURE__ */ new Set([
+      "index",
+      "main",
+      "utils",
+      "util",
+      "types",
+      "type",
+      "mod",
+      "lib",
+      "init",
+      "__init__",
+      "common",
+      "helpers",
+      "helper",
+      "config",
+      "constants",
+      "test",
+      "tests",
+      "spec",
+      "setup",
+      "app",
+      "core",
+      "base",
+      "default"
+    ]);
+    var IMPORT_LINE = /^[+ -]?\s*(import\b|from\s+\S+\s+import\b|export\s+.*\bfrom\b|(const|let|var)\s+.*=\s*require\(|require\(|#include\b|use\s+|mod\s+|@import\b|source\s|include\s)/;
+    var stemOf = (name) => {
+      const base = name.split("/").pop().replace(/\.[^.]+$/, "").replace(/\.(test|spec)$/, "");
+      return base.replace(/^test_/, "").replace(/_test$/, "");
+    };
+    var shardGroupDir = (name) => name.split("/").slice(0, -1).slice(0, 2).join("/") || ".";
+    function shardGroups(units) {
+      const parent = units.map((_, index) => index);
+      const find = (index) => {
+        while (parent[index] !== index) index = parent[index] = parent[parent[index]];
+        return index;
+      };
+      const join = (left, right) => {
+        const a = find(left);
+        const b = find(right);
+        if (a !== b) parent[Math.max(a, b)] = Math.min(a, b);
+      };
+      const byDir = /* @__PURE__ */ new Map();
+      const byStem = /* @__PURE__ */ new Map();
+      units.forEach((unit, index) => {
+        const dir = shardGroupDir(unit.file.filename);
+        if (byDir.has(dir)) join(byDir.get(dir), index);
+        else byDir.set(dir, index);
+        const stem = stemOf(unit.file.filename).toLowerCase();
+        if (stem.length >= 4 && !GENERIC_STEMS.has(stem)) byStem.set(stem, [...byStem.get(stem) ?? [], index]);
+      });
+      for (const [stem, indexes] of byStem) if (indexes.length > 3) byStem.delete(stem);
+      for (const [, indexes] of byStem) for (const index of indexes.slice(1)) join(indexes[0], index);
+      units.forEach((unit, index) => {
+        for (const hunk of unit.selected) {
+          for (const line of hunk.text.split("\n")) {
+            if (!IMPORT_LINE.test(line)) continue;
+            for (const token of line.toLowerCase().match(/[a-z0-9_-]{4,}/g) ?? []) {
+              for (const other of byStem.get(token) ?? []) if (other !== index) join(index, other);
+            }
+          }
+        }
+      });
+      const groups = /* @__PURE__ */ new Map();
+      units.forEach((unit, index) => {
+        if (!unit.selected.length) return;
+        const root = find(index);
+        if (!groups.has(root)) groups.set(root, []);
+        groups.get(root).push(unit);
+      });
+      const byPath = (a, b) => a.file.filename < b.file.filename ? -1 : a.file.filename > b.file.filename ? 1 : 0;
+      return [...groups.values()].map((members) => members.sort(byPath)).sort((a, b) => Math.min(...a.map((unit) => unit.risk)) - Math.min(...b.map((unit) => unit.risk)) || byPath(a[0], b[0]));
+    }
+    function shardPack(entries) {
+      const blocks = entries.map(({ unit, hunks: selected }) => unit.prefix + selected.map((hunk) => hunk.text).join("\n"));
+      const coverage = entries.map(({ unit, hunks: selected }) => ({
+        file: unit.file.filename,
+        status: unit.file.status,
+        supplied_hunks: selected.length,
+        total_hunks: unit.all.length,
+        patch_available: Boolean(unit.file.patch) || typeof unit.file.after_image === "string",
+        mode: typeof unit.file.after_image === "string" ? "head_source" : "patch",
+        ranges: selected.flatMap((hunk) => hunk.ranges),
+        old_ranges: selected.flatMap((hunk) => hunk.old_ranges),
+        hunks: selected.map(({ text: text2, ...evidence }) => evidence),
+        code: selected.flatMap((hunk) => hunk.code)
+      }));
+      const text = blocks.join(SEPARATOR);
+      return {
+        text,
+        kept: blocks.length,
+        packedChars: text.length,
+        omitted: 0,
+        omittedHunks: coverage.reduce((sum, file) => sum + file.total_hunks - file.supplied_hunks, 0),
+        coverage,
+        manifest: coverage.map(({ code, ranges, old_ranges, hunks: _, ...metadata }) => metadata)
+      };
+    }
+    function mergeShardPacks2(files, packs) {
+      const supplied = /* @__PURE__ */ new Map();
+      for (const pack of packs) {
+        for (const file of pack.coverage) {
+          const earlier = supplied.get(file.file);
+          supplied.set(file.file, earlier ? {
+            ...earlier,
+            supplied_hunks: earlier.supplied_hunks + file.supplied_hunks,
+            ranges: [...earlier.ranges, ...file.ranges],
+            old_ranges: [...earlier.old_ranges, ...file.old_ranges],
+            hunks: [...earlier.hunks, ...file.hunks],
+            code: [...earlier.code, ...file.code]
+          } : file);
+        }
+      }
+      const ordered = [...files].sort((a, b) => riskOrder2(a.filename) - riskOrder2(b.filename));
+      const coverage = ordered.map((file) => supplied.get(file.filename) ?? {
+        file: file.filename,
+        status: file.status,
+        supplied_hunks: 0,
+        total_hunks: hunks(file).length,
+        patch_available: Boolean(file.patch),
+        mode: typeof file.after_image === "string" ? "head_source" : "patch",
+        ranges: [],
+        old_ranges: [],
+        hunks: [],
+        code: []
+      });
+      const kept = coverage.filter((file) => file.supplied_hunks).length;
+      return {
+        text: "",
+        kept,
+        packedChars: packs.reduce((sum, pack) => sum + pack.packedChars, 0),
+        omitted: coverage.length - kept,
+        omittedHunks: coverage.reduce((sum, file) => sum + file.total_hunks - file.supplied_hunks, 0),
+        coverage,
+        manifest: coverage.map(({ code, ranges, old_ranges, hunks: _, ...metadata }) => metadata)
+      };
+    }
+    function packShards2(files, { perShard, maxShards, totalBudget = Infinity }) {
+      const units = files.map((file) => {
+        const all = hunks(file);
+        return {
+          file,
+          all,
+          risk: riskOrder2(file.filename),
+          selected: [],
+          prefix: `File: ${file.filename}
+Status: ${file.status}; +${file.additions} -${file.deletions}
+`
+        };
+      });
+      const ordered = [...units].sort((a, b) => a.risk - b.risk);
+      const sizeOf = (unit, hunk, first) => (first ? unit.prefix.length + SEPARATOR.length + MANIFEST_ALLOWANCE : 1) + hunk.text.length;
+      let total = Math.floor(Math.min(totalBudget, perShard * maxShards * 0.9));
+      let parts = [];
+      for (let attempt = 0; attempt < 6; attempt++, total = Math.floor(total * 0.9)) {
+        let used = 0;
+        for (const unit of ordered) {
+          unit.selected = [];
+          for (const hunk of unit.all) {
+            if (hunk.complete === false || !unit.file.patch && typeof unit.file.after_image !== "string") continue;
+            const cost = sizeOf(unit, hunk, !unit.selected.length);
+            if (sizeOf(unit, hunk, true) > perShard || used + cost > total) continue;
+            unit.selected.push(hunk);
+            used += cost;
+          }
+        }
+        parts = [];
+        const open = (size = 0) => {
+          const part = { size, entries: [] };
+          parts.push(part);
+          return part;
+        };
+        const place = (part, unit, selected) => {
+          part.entries.push({ unit, hunks: selected });
+          part.size += selected.reduce((sum, hunk, index) => sum + sizeOf(unit, hunk, index === 0), 0);
+        };
+        const unitSize = (unit, selected = unit.selected) => selected.reduce((sum, hunk, index) => sum + sizeOf(unit, hunk, index === 0), 0);
+        for (const group of shardGroups(units)) {
+          const groupSize = group.reduce((sum, unit) => sum + unitSize(unit), 0);
+          const fit = groupSize <= perShard && parts.find((part2) => part2.size + groupSize <= perShard);
+          if (fit || groupSize <= perShard) {
+            const part2 = fit || open();
+            for (const unit of group) place(part2, unit, unit.selected);
+            continue;
+          }
+          let part = open();
+          for (const unit of group) {
+            if (unitSize(unit) <= perShard) {
+              if (part.size + unitSize(unit) > perShard) part = open();
+              place(part, unit, unit.selected);
+              continue;
+            }
+            let chunk = [];
+            for (const hunk of unit.selected) {
+              if (chunk.length && part.size + unitSize(unit, [...chunk, hunk]) > perShard) {
+                place(part, unit, chunk);
+                part = open();
+                chunk = [];
+              } else if (!chunk.length && part.size + sizeOf(unit, hunk, true) > perShard) {
+                part = open();
+              }
+              chunk.push(hunk);
+            }
+            if (chunk.length) place(part, unit, chunk);
+          }
+        }
+        parts = parts.filter((part) => part.entries.length);
+        if (parts.length <= maxShards) break;
+      }
+      const overflow = parts.slice(maxShards);
+      const kept = parts.slice(0, maxShards);
+      const shards = kept.map((part) => shardPack(part.entries));
+      return {
+        shards,
+        union: mergeShardPacks2(files, shards),
+        overflow: {
+          files: [...new Set(overflow.flatMap((part) => part.entries.map(({ unit }) => unit.file.filename)))],
+          hunks: overflow.reduce((sum, part) => sum + part.entries.reduce((count, entry) => count + entry.hunks.length, 0), 0)
+        }
+      };
+    }
+    function shardManifest2(files, shards, limit = 2e4) {
+      const partsOf = /* @__PURE__ */ new Map();
+      shards.forEach((pack, index) => {
+        for (const file of pack.coverage) partsOf.set(file.file, [...partsOf.get(file.file) ?? [], index + 1]);
+      });
+      const headers = (file) => (file.patch || "").split("\n").filter((line2) => line2.startsWith("@@")).map((line2) => line2.slice(0, 160));
+      const line = (file, count) => {
+        const parts = partsOf.get(file.filename);
+        const where = parts ? `part ${parts.join("+")}` : "not supplied (over the review budget)";
+        const shown = headers(file).slice(0, count);
+        return `- ${file.filename} (${file.status}, +${file.additions} -${file.deletions}) \xB7 ${where}${shown.length ? ` \xB7 ${shown.join(" ; ")}` : ""}`;
+      };
+      const ordered = [...files].sort((a, b) => a.filename < b.filename ? -1 : a.filename > b.filename ? 1 : 0);
+      for (const count of [5, 2, 0]) {
+        const text = ordered.map((file) => line(file, count)).join("\n");
+        if (text.length <= limit) return text;
+      }
+      const lines = [];
+      let used = 0;
+      for (const file of ordered) {
+        const next = line(file, 0);
+        if (used + next.length + 1 > limit - 80) break;
+        lines.push(next);
+        used += next.length + 1;
+      }
+      return `${lines.join("\n")}
+- \u2026 and ${ordered.length - lines.length} more files (list cut at ${limit} characters)`;
+    }
     function fullTextHunk(file) {
       const code = file.full_text.split("\n");
       return {
@@ -626,7 +897,26 @@ Status: ${file.status}; +${file.additions} -${file.deletions} (its complete PR c
       }
       return { text: blocks.join(""), manifest, omitted_references: Math.max(0, all.length - numbers.length) };
     }
-    module2.exports = { packDiff: packDiff2, packIncremental: packIncremental2, packIncrementalExtras: packIncrementalExtras2, riskOrder: riskOrder2, collectIssues: collectIssues2, excerpt: excerpt2, hunks, enrichWorkflows: enrichWorkflows2 };
+    var CJK = /[⺀-鿿豈-﫿＀-￯　-〿]/g;
+    function estimateTokens2(text) {
+      const value = String(text ?? "");
+      const cjk = value.match(CJK)?.length ?? 0;
+      return Math.ceil(1.2 * cjk + 0.4 * (value.length - cjk)) + 3e3;
+    }
+    module2.exports = {
+      packDiff: packDiff2,
+      packIncremental: packIncremental2,
+      packIncrementalExtras: packIncrementalExtras2,
+      packShards: packShards2,
+      mergeShardPacks: mergeShardPacks2,
+      shardManifest: shardManifest2,
+      riskOrder: riskOrder2,
+      collectIssues: collectIssues2,
+      excerpt: excerpt2,
+      hunks,
+      enrichWorkflows: enrichWorkflows2,
+      estimateTokens: estimateTokens2
+    };
   }
 });
 
@@ -1113,7 +1403,7 @@ var require_review_report = __commonJS({
 ${text}
 ${delimiter}`;
     };
-    var formatFileList = (files) => files.slice(0, 15).map((file) => code(file, { compact: true })).join("\u3001") + (files.length > 15 ? " \u7B49" : "");
+    var formatFileList2 = (files) => files.slice(0, 15).map((file) => code(file, { compact: true })).join("\u3001") + (files.length > 15 ? " \u7B49" : "");
     var token = (value, pattern) => "`" + String(value).replace(pattern, "") + "`";
     var idTag = (id) => token(id, /[^A-Za-z0-9]/g);
     var shaTag = (sha) => token(String(sha).slice(0, 7), /[^0-9a-f]/g);
@@ -1241,7 +1531,7 @@ ${delimiter}`;
         const { since, changedFiles, unchangedFiles, reviewedBefore } = incremental;
         const scope = `\u589E\u91CF\u5BA1\u6838\uFF1A\u672C\u8F6E\u63D0\u4F9B\u81EA\u63D0\u4EA4 ${shaTag(since)} \u4EE5\u6765 PR \u81EA\u8EAB\u6539\u52A8\u7684 ${changedFiles} \u4E2A\u6587\u4EF6\uFF1B\u5176\u4F59 ${unchangedFiles} \u4E2A\u6587\u4EF6\u6B64\u540E\u6CA1\u6709\u6539\u52A8`;
         lines.push(reviewedBefore === void 0 ? `${scope}\uFF0C\u672C\u8F6E\u672A\u518D\u63D0\u4F9B\uFF0C\u672C\u8DEF\u6B64\u524D\u5BA1\u8FC7\u5176\u4E2D\u54EA\u4E9B\u6CA1\u6709\u8BB0\u5F55\u3002` : `${scope}\uFF0C\u5176\u4E2D ${reviewedBefore} \u4E2A\u672C\u8DEF\u6B64\u524D\u5BA1\u8FC7\uFF0C${unchangedFiles - reviewedBefore} \u4E2A\u672C\u8DEF\u6B64\u524D\u6CA1\u6709\u5BA1\u8FC7\u3002`);
-        if (context.extraFiles?.size) lines.push(`\u53E6\u8865\u5145\u4E86 ${context.extraFiles.size} \u4E2A\u672C\u8DEF\u6B64\u524D\u6CA1\u62FF\u5230\u7684\u6587\u4EF6\u7684 PR \u6539\u52A8\uFF1A${formatFileList([...context.extraFiles])}\u3002`);
+        if (context.extraFiles?.size) lines.push(`\u53E6\u8865\u5145\u4E86 ${context.extraFiles.size} \u4E2A\u672C\u8DEF\u6B64\u524D\u6CA1\u62FF\u5230\u7684\u6587\u4EF6\u7684 PR \u6539\u52A8\uFF1A${formatFileList2([...context.extraFiles])}\u3002`);
       }
       lines.push(`\u6A21\u578B\u62A5\u544A\u5BA1\u67E5 ${report.reviewed_files.length} \u4E2A\u6587\u4EF6\uFF1B\u63D0\u4F9B ${context.kept}/${context.coverage.length} \u4E2A\u6587\u4EF6\u7684\u6587\u672C\u6750\u6599\uFF1B\u7701\u7565 ${context.omittedHunks} \u4E2A\u5B8C\u6574 hunk\u3002`);
       const notReviewed = context.coverage.filter((file) => !reviewed.has(file.file));
@@ -1305,7 +1595,7 @@ ${delimiter}`;
       renderReview: renderReview2,
       renderPartialReview: renderPartialReview2,
       compareFindingPriority,
-      formatFileList,
+      formatFileList: formatFileList2,
       reconcileFullReview: reconcileFullReview2
     };
   }
@@ -1315,7 +1605,7 @@ ${delimiter}`;
 var require_review_status = __commonJS({
   "review-action/src/review-status.js"(exports2, module2) {
     "use strict";
-    var { formatFileList } = require_review_report();
+    var { formatFileList: formatFileList2 } = require_review_report();
     var MARKER = "<!-- ai-pr-review-status:v1 -->";
     var labels = {
       running: "\u4E3B\u6A21\u578B\u8FD0\u884C\u4E2D",
@@ -1339,6 +1629,26 @@ var require_review_status = __commonJS({
     function quorumOutcome2({ valid, quotaOnly, total, min }) {
       const degraded = valid < min && valid >= 1 && valid + quotaOnly === total;
       return { met: valid >= min || degraded, degraded };
+    }
+    var PRIORITIES = ["P0", "P1", "P2", "P3"];
+    var HOT_FILE_HEADS = 3;
+    function tallyFindings2(record, previousNext = 1) {
+      if (!record || !Array.isArray(record.findings)) return null;
+      const number = (id) => Number(/^[A-Z](\d+)$/.exec(id ?? "")?.[1] ?? 0);
+      const fresh = record.findings.filter((finding) => finding.status === "open" && number(finding.id) >= previousNext);
+      const byFile = /* @__PURE__ */ new Map();
+      for (const finding of record.findings) {
+        if (!finding.file || !finding.head) continue;
+        if (!byFile.has(finding.file)) byFile.set(finding.file, /* @__PURE__ */ new Set());
+        byFile.get(finding.file).add(finding.head);
+      }
+      const hot = [...new Set(fresh.map((finding) => finding.file))].map((file) => ({ file, heads: byFile.get(file)?.size ?? 0 })).filter((entry) => entry.heads >= HOT_FILE_HEADS);
+      return {
+        fresh: Object.fromEntries(PRIORITIES.map((priority) => [priority, fresh.filter((finding) => finding.priority === priority).length]).filter(([, count]) => count)),
+        freshCount: fresh.length,
+        notReported: record.findings.filter((finding) => finding.status === "open" && finding.note === "\u5B8C\u6574\u5BA1\u6838\u6CA1\u6709\u518D\u6B21\u62A5\u544A").length,
+        hot
+      };
     }
     function createStatusPublisher2({
       github,
@@ -1365,7 +1675,8 @@ var require_review_status = __commonJS({
           state: first.state ?? "running",
           served: first.served ?? null,
           detail: first.detail ?? null,
-          coverage: first.coverage ?? null
+          coverage: first.coverage ?? null,
+          findings: null
         }];
       }));
       const summaries = comments.filter((item) => item.user?.login === "github-actions[bot]" && item.body?.split(/\r?\n/, 1)[0] === MARKER);
@@ -1384,11 +1695,27 @@ var require_review_status = __commonJS({
         const unknown = valid.filter(([, row]) => !row.coverage).map(([id]) => id);
         if (unknown.length === valid.length) return ["", "\u8986\u76D6\uFF1A\u672C\u8F6E\u6709\u6548\u7684\u5404\u8DEF\u90FD\u8FD8\u6CA1\u6709\u8986\u76D6\u8BB0\u5F55\uFF0C\u6682\u4E0D\u7EDF\u8BA1\u3002", ""];
         const missing = textFiles.filter((file) => !valid.some(([, row]) => row.coverage?.reviewed.has(file)));
-        const summary = missing.length ? `\u8986\u76D6\uFF1A\u6709\u6587\u672C\u6539\u52A8\u7684 ${textFiles.length} \u4E2A\u6587\u4EF6\u4E2D\uFF0C${missing.length} \u4E2A\u6CA1\u6709\u4EFB\u4F55\u4E00\u8DEF\u58F0\u660E\u5BA1\u8FC7\uFF1A${formatFileList(missing)}` : `\u8986\u76D6\uFF1A\u6709\u6587\u672C\u6539\u52A8\u7684 ${textFiles.length} \u4E2A\u6587\u4EF6\u90FD\u81F3\u5C11\u6709\u4E00\u8DEF\u58F0\u660E\u5BA1\u8FC7`;
+        const summary = missing.length ? `\u8986\u76D6\uFF1A\u6709\u6587\u672C\u6539\u52A8\u7684 ${textFiles.length} \u4E2A\u6587\u4EF6\u4E2D\uFF0C${missing.length} \u4E2A\u6CA1\u6709\u4EFB\u4F55\u4E00\u8DEF\u58F0\u660E\u5BA1\u8FC7\uFF1A${formatFileList2(missing)}` : `\u8986\u76D6\uFF1A\u6709\u6587\u672C\u6539\u52A8\u7684 ${textFiles.length} \u4E2A\u6587\u4EF6\u90FD\u81F3\u5C11\u6709\u4E00\u8DEF\u58F0\u660E\u5BA1\u8FC7`;
         return [
           "",
           `${summary}${unknown.length ? `\uFF08Lane ${unknown.join("\u3001")} \u7684\u8986\u76D6\u6CA1\u6709\u8BB0\u5F55\uFF0C\u672A\u8BA1\u5165\uFF09` : ""}\u3002`,
           "\u58F0\u660E\u5BA1\u8FC7\u662F\u6A21\u578B\u81EA\u62A5\uFF1A\u6587\u4EF6\u63D0\u4F9B\u7ED9\u4E86\u6A21\u578B\uFF0C\u4E14\u6A21\u578B\u8BF4\u5BA1\u8FC7\u6216\u6709\u901A\u8FC7\u6821\u9A8C\u7684\u53D1\u73B0\u843D\u5728\u5176\u4E2D\uFF1B\u4E0D\u4EE3\u8868\u9010\u884C\u770B\u8FC7\u3002",
+          ""
+        ];
+      }
+      function findingsParagraph(valid) {
+        const tallied = valid.filter(([, row]) => row.state === "complete" && row.findings);
+        if (!tallied.length) return [];
+        const lane = ([id, { findings }]) => `Lane ${id} \u65B0\u589E ${findings.freshCount} \u6761` + (findings.freshCount ? `\uFF08${Object.entries(findings.fresh).map(([priority, count]) => `${priority} ${count}`).join("\u3001")}\uFF09` : "") + (findings.notReported ? `\uFF0C\u6B64\u524D\u62A5\u544A\u3001\u672C\u8F6E\u6CA1\u6709\u518D\u62A5\u544A ${findings.notReported} \u6761` : "");
+        const hot = /* @__PURE__ */ new Map();
+        for (const [, { findings }] of tallied) {
+          for (const { file, heads } of findings.hot) hot.set(file, Math.max(hot.get(file) ?? 0, heads));
+        }
+        const hotFiles = [...hot].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 3);
+        return [
+          "",
+          `\u672C\u8F6E\u53D1\u73B0\uFF1A${tallied.map(lane).join("\uFF1B")}\u3002\u5404\u6761\u8BE6\u89C1\u5BF9\u5E94 Lane \u7684\u8BC4\u8BBA\u3002`,
+          ...hotFiles.length ? [`${hotFiles.map(([file, heads]) => `\`${cell(file)}\`\uFF08${heads} \u4E2A\u63D0\u4EA4\uFF09`).join("\u3001")} \u5728\u591A\u4E2A\u63D0\u4EA4\u4E0A\u90FD\u51FA\u73B0\u4E86\u65B0\u53D1\u73B0\u3002\u5982\u679C\u662F\u4FEE\u4E00\u5904\u53C8\u5E26\u51FA\u4E00\u5904\uFF0C\u5148\u6574\u4F53\u590D\u6838\u8FD9\u90E8\u5206\u8BBE\u8BA1\uFF0C\u4E00\u6B21\u6539\u6389\u540C\u4E00\u7C7B\u95EE\u9898\uFF0C\u518D\u63A8\u9001\u3002`] : [],
           ""
         ];
       }
@@ -1415,6 +1742,7 @@ var require_review_status = __commonJS({
             `\u6709\u6548\u53D1\u5E03\uFF1A${valid.length}/${lanes.length}${quorum ? `\uFF1B\u81F3\u5C11\u9700\u8981 ${quorum} \u8DEF` : ""}\u3002`,
             ...degraded ? [`\u989D\u5EA6\u964D\u7EA7\u653E\u884C\uFF1A\u5176\u4F59 Lane \u5747\u56E0\u989D\u5EA6\u6216\u4F59\u989D\u7528\u5B8C\u672A\u751F\u6210\uFF0C\u672C\u8F6E ${valid.length} \u8DEF\u6709\u6548\u5373\u53EF\uFF08\u95E8\u69DB ${quorum}\uFF09\u3002`] : [],
             ...coverageParagraph(valid),
+            ...findingsParagraph(valid),
             "quorum \u8868\u793A\u672C\u6B21\u5BA1\u6838\u8BC1\u636E\u5DF2\u751F\u6210\uFF0C\u4E0D\u8868\u793A\u6A21\u578B\u7ED3\u8BBA\u6B63\u786E\u6216\u4EBA\u5DE5\u6279\u51C6\u3002"
           ],
           "\u5C1A\u672A\u5B8C\u6210\u7684 Lane \u53EF\u80FD\u4ECD\u663E\u793A\u5386\u53F2\u63D0\u4EA4\u7684\u8BC4\u8BBA\uFF1B\u4EE5\u672C\u8868\u7684\u5B8C\u6574\u63D0\u4EA4 SHA \u548C\u672C\u8F6E\u8FD0\u884C\u94FE\u63A5\u4E3A\u51C6\u3002",
@@ -1443,9 +1771,9 @@ var require_review_status = __commonJS({
         }).catch(() => logger.log("Current-head status summary could not be published; lane evidence remains independent."));
         return queue;
       }
-      return { publish, update(lane, state, served = null, detail = null, coverage = null) {
+      return { publish, update(lane, state, served = null, detail = null, coverage = null, findings = null) {
         if (!rows.has(lane) || !Object.hasOwn(labels, state)) throw new Error("Unknown lane/status transition.");
-        rows.set(lane, { ...rows.get(lane), state, served, detail, coverage });
+        rows.set(lane, { ...rows.get(lane), state, served, detail, coverage, findings });
         return publish();
       }, skip() {
         skipped = true;
@@ -1453,7 +1781,7 @@ var require_review_status = __commonJS({
         return publish();
       } };
     }
-    module2.exports = { createStatusPublisher: createStatusPublisher2, quorumOutcome: quorumOutcome2, MARKER };
+    module2.exports = { createStatusPublisher: createStatusPublisher2, quorumOutcome: quorumOutcome2, tallyFindings: tallyFindings2, MARKER };
   }
 });
 
@@ -1461,7 +1789,7 @@ var require_review_status = __commonJS({
 var require_review_incremental = __commonJS({
   "review-action/src/review-incremental.js"(exports2, module2) {
     "use strict";
-    var { createHash } = require("node:crypto");
+    var { createHash: createHash2 } = require("node:crypto");
     var { compareFindingPriority } = require_review_report();
     var STATE_VERSION = 1;
     var STATE_LINE = /^<!-- ai-pr-review-state:v1 (\{.*\}) -->$/;
@@ -1476,7 +1804,7 @@ var require_review_incremental = __commonJS({
     var COMPACT_LIMITS = { title: 120, trigger: 160, impact: 160, evidence: 240, suggestion: 160, note: 200 };
     var MEMBER_ROLES = /* @__PURE__ */ new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
     var UNSAFE_IN_COMMENT = new RegExp(`[<>${String.fromCharCode(8232, 8233)}]`, "g");
-    var digest = (text) => createHash("sha256").update(text).digest();
+    var digest = (text) => createHash2("sha256").update(text).digest();
     var clip = (text, limit) => String(text ?? "").slice(0, limit);
     function fileIdentity(file) {
       const patch = typeof file.patch === "string" ? file.patch.split("\n").filter((line) => !line.startsWith("@@")).join("\n") : null;
@@ -1818,11 +2146,33 @@ var require_review_incremental = __commonJS({
 });
 
 // review-action/src/review-runner.js
+var { createHash } = require("node:crypto");
 var { validateConfig, keySlotFor } = require_index();
 var { readCredentials } = require_review_credentials();
-var { packDiff, packIncremental, packIncrementalExtras, riskOrder, collectIssues, excerpt, enrichWorkflows } = require_review_context();
-var { PROMPT_VERSION, buildSystemPrompt, reviewJsonSchema, parseReview, renderReview, renderPartialReview, reconcileFullReview } = require_review_report();
-var { createStatusPublisher, quorumOutcome } = require_review_status();
+var {
+  packDiff,
+  packIncremental,
+  packIncrementalExtras,
+  packShards,
+  mergeShardPacks,
+  shardManifest,
+  riskOrder,
+  collectIssues,
+  excerpt,
+  estimateTokens,
+  enrichWorkflows
+} = require_review_context();
+var {
+  PROMPT_VERSION,
+  buildSystemPrompt,
+  reviewJsonSchema,
+  parseReview,
+  renderReview,
+  renderPartialReview,
+  reconcileFullReview,
+  formatFileList
+} = require_review_report();
+var { createStatusPublisher, quorumOutcome, tallyFindings } = require_review_status();
 var {
   diffIdentity,
   changedSince,
@@ -1845,6 +2195,9 @@ var LUNA_CACHE_GATEWAYS = /* @__PURE__ */ new Set(["opencode-go", "command-code"
 var CLAUDE_CACHE_MODELS = /* @__PURE__ */ new Set(["claude-sonnet-5-5", "claude-haiku-5-5"]);
 var CLAUDE_CACHE_PROVIDERS = /* @__PURE__ */ new Set(["anthropic", "opencode-go", "command-code"]);
 var MIN_RESEND_WINDOW_MS = 6e4;
+var FIRST_PASS_HOLD_MS = 6 * 36e5;
+var COST_RECORD = "AI_REVIEW_COST";
+var SHARD_START_LIMIT_MS = 35 * 6e4;
 var QUOTA_WINDOWS = { "5h": ["5-hour", "5 \u5C0F\u65F6"], weekly: ["weekly", "\u5468"], monthly: ["monthly", "\u6708"], daily: ["daily", "\u65E5"] };
 function reportedQuota(error) {
   if (error?.quotaExhausted !== true) return null;
@@ -1948,7 +2301,7 @@ async function runReview({
   const FIRST_PASS_END = "<!-- /ai-pr-review-first-pass:v1 -->";
   const firstPassPattern = /<!-- ai-pr-review-first-pass:v1 lane=([A-C]) head=([0-9a-f]{40}) model=([A-Za-z0-9._/-]{1,120}) -->\n([\s\S]*?)\n<!-- \/ai-pr-review-first-pass:v1 -->/;
   const firstPassBegin = (laneId, head, modelId) => `<!-- ai-pr-review-first-pass:v1 lane=${laneId} head=${head} model=${modelId} -->`;
-  const withoutFirstPassMarkers = (text) => String(text).replace(/<!-- \/?ai-pr-review-first-pass:v1[^>]*-->/g, "");
+  const withoutFirstPassMarkers = (text) => String(text).replace(/<!-- \/?ai-pr-review-first-pass(?:-held)?:v1[^>]*-->/g, "");
   function priorFirstPass(lane) {
     if (!lane.first_pass && !lane.routes.some((route) => route.first_pass)) return null;
     const marker = `<!-- ai-pr-review-bot:lane-${lane.id} -->`;
@@ -1956,6 +2309,22 @@ async function runReview({
     const match = comment && firstPassPattern.exec(comment.body || "");
     return match && match[1] === lane.id ? { head: match[2], model: match[3], review: match[4] } : null;
   }
+  const firstPassHeldPattern = /<!-- ai-pr-review-first-pass-held:v1 lane=([A-C]) head=([0-9a-f]{40}) at=(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z) -->/;
+  const firstPassHeldMark = (laneId, head, at) => `<!-- ai-pr-review-first-pass-held:v1 lane=${laneId} head=${head} at=${at} -->`;
+  function heldFirstPass(lane) {
+    if (!lane.first_pass) return null;
+    const marker = `<!-- ai-pr-review-bot:lane-${lane.id} -->`;
+    const comment = existingComments.filter((item) => item.user?.login === "github-actions[bot]" && item.body?.startsWith(marker + "\n")).at(-1);
+    const match = comment && firstPassHeldPattern.exec(comment.body || "");
+    if (!match || match[1] !== lane.id) return null;
+    const at = Date.parse(match[3]);
+    return Number.isFinite(at) && at <= Date.now() + 6e4 ? { head: match[2], at: match[3], ageMs: Date.now() - at } : null;
+  }
+  const firstPassHeld = (lane) => {
+    if (context.eventName === "issue_comment") return null;
+    const held = heldFirstPass(lane);
+    return held && held.ageMs < FIRST_PASS_HOLD_MS ? held : null;
+  };
   const isManualReview = context.eventName === "issue_comment";
   const allSameHeadReusable = !isManualReview && lanes.every((lane) => reusableLaneIds.has(lane.id));
   let files = null;
@@ -2043,7 +2412,7 @@ async function runReview({
       fingerprint: identity.fingerprint,
       promptVersion: PROMPT_VERSION,
       manual: isManualReview,
-      firstPassDue: Boolean(lane.first_pass) && !priorFirstPass(lane)
+      firstPassDue: Boolean(lane.first_pass) && !priorFirstPass(lane) && !firstPassHeld(lane)
     }));
   }
   const skipReason = (state) => {
@@ -2146,6 +2515,13 @@ ${reportingCalibration}` : text;
       referencedIssues(options.issueText ?? issueContext),
       "",
       ...options.fileList ? ["All changed file names:", options.fileList, ""] : [],
+      ...options.shard ? [
+        `Review part ${options.shard.index} of ${options.shard.count}: this pull request is too large for one request, so this lane reviews its changed files in ${options.shard.count} parts, each in its own request. This part supplies only the files under "Changed files and patches" below; the other parts review the rest. Report findings only on files supplied in this part. When a change here relies on a file another part reviews, use the change manifest; name a cross-part risk you cannot verify from this part in limitations, with the file names.`,
+        "",
+        "Change manifest (untrusted metadata: every file this pull request changes, the part that reviews it, and up to five of its hunk headers):",
+        options.shard.manifest,
+        ""
+      ] : [],
       "Coverage manifest (untrusted metadata; omitted material was not inspected):",
       JSON.stringify({ ...contextManifest, files: pack.manifest, description: suppliedDescription.coverage }),
       "",
@@ -2312,7 +2688,7 @@ ${reportingCalibration}` : text;
     `End of supplied material. Reply with only the single JSON object defined by ${PROMPT_VERSION} in the system message, including previous_findings; a Markdown review cannot be accepted.`
   ].join("\n");
   function incrementalPackFor(incremental, model, laneId) {
-    const budget = budgetOf(model);
+    const budget = model.shard && incremental.requestBudget ? incremental.requestBudget : budgetOf(model);
     if (!incremental.packs.has(budget)) {
       const core = packIncremental(incremental.since.changes, budget);
       const pack = incremental.extras.length ? packIncrementalExtras(core, incremental.extras, budget, fullPackFor(model).packedChars) : core;
@@ -2324,10 +2700,12 @@ ${reportingCalibration}` : text;
     return incremental.packs.get(budget);
   }
   function incrementalFor(model, laneId = model.review_lane_id) {
+    if (model.review_shard) return void 0;
     const incremental = laneId === void 0 ? void 0 : incrementalContexts.get(laneId);
     return incremental && incrementalPackFor(incremental, model, laneId).fits ? incremental : void 0;
   }
-  function contextFor(model, laneId = model.review_lane_id) {
+  function contextFor(model, laneId = model.review_lane_id, shard = model.review_shard ?? null) {
+    if (shard) return shard;
     const incremental = incrementalFor(model, laneId);
     return incremental ? incrementalPackFor(incremental, model, laneId) : fullContextFor(model);
   }
@@ -2377,7 +2755,10 @@ ${reportingCalibration}` : text;
       const fullPack = fullPackFor(lane.model);
       const sincePatchChars = since.changes ? since.sinceChars : 0;
       if (since.changes?.length && sincePatchChars <= INCREMENTAL_SHARE_LIMIT * fullPatchChars) await (since.texts ??= fetchTexts(since));
-      const sincePack = since.changes ? packIncremental(since.changes, budgetOf(lane.model)) : null;
+      const fixedText = lane.model.shard ? buildSystemPrompt(calibrated(lane.model, system), lane.id, { incremental: true }) + fullDescription.text + issueContext + previousJson + repliesJson : "";
+      const fixedChars = lane.model.shard ? fixedText.length + 8e3 : 0;
+      const requestBudget = lane.model.shard ? Math.min(budgetOf(lane.model), Math.max(4e3, lane.model.shard.request_chars - fixedChars)) : void 0;
+      const sincePack = since.changes ? packIncremental(since.changes, requestBudget ?? budgetOf(lane.model)) : null;
       const missingText = since.changes ? since.changes.filter((change) => change.status !== "removed" && typeof change.patch === "string" && change.patch && typeof change.full_text !== "string").length : 0;
       const decision = !since.changes ? { incremental: false, reason: since.reason } : chooseIncremental({
         changedFiles: since.changes.length,
@@ -2389,6 +2770,9 @@ ${reportingCalibration}` : text;
         fullMaterialChars: fullPack.packedChars
       });
       if (decision.incremental && !hasMaterial(sincePack)) Object.assign(decision, { incremental: false, reason: "no-material" });
+      if (decision.incremental && lane.model.shard && estimateTokens(fixedText + sincePack.text) + 3200 > lane.model.shard.request_tokens) {
+        Object.assign(decision, { incremental: false, reason: "over-budget" });
+      }
       console.log(`[Lane ${lane.id}] plan=${decision.incremental ? "incremental" : "full"} reason=${decision.reason ?? "changed"} reviewed=${state.head.slice(0, 7)}${since.changes ? ` files=${since.changes.length}/${files.length} kind=${since.kind} since_patch_chars=${sincePatchChars}/${fullPatchChars} material_chars=${sincePack.packedChars}/${fullPack.packedChars} missing_text=${missingText}` : ""} previous_findings=${state.findings.length} replies=${replies.items.length}`);
       if (decision.incremental) {
         const coverage = previousCoverage(state, identity);
@@ -2399,7 +2783,19 @@ ${reportingCalibration}` : text;
         const unchanged = new Set(since.unchanged);
         const extras = coverage ? files.filter(({ filename, patch }) => unchanged.has(filename) && coverage.unchanged.has(filename) && !coverage.supplied.has(filename) && typeof patch === "string" && patch.trim() && riskOrder(filename) <= 2 && !/(^|\/)(docs?|documentation)\/|\.(md|txt)$/i.test(filename)) : [];
         const replyIds = new Set(replies.items.map((reply) => reply.id));
-        incrementalContexts.set(lane.id, { state, since, replies, replyIds, previousJson, repliesJson, coverage, unchangedReview, extras, packs: /* @__PURE__ */ new Map() });
+        incrementalContexts.set(lane.id, {
+          state,
+          since,
+          replies,
+          replyIds,
+          previousJson,
+          repliesJson,
+          coverage,
+          unchangedReview,
+          extras,
+          requestBudget,
+          packs: /* @__PURE__ */ new Map()
+        });
         initialStatus.set(lane.id, { state: "incremental", detail: `\u81EA ${state.head.slice(0, 7)}` });
       } else {
         plans.set(lane.id, { mode: "full", reason: decision.reason });
@@ -2430,6 +2826,53 @@ ${reportingCalibration}` : text;
         ""
       ];
     }
+  }
+  const shardPlans = /* @__PURE__ */ new Map();
+  const firstPassOutcomes = /* @__PURE__ */ new Map();
+  for (const lane of lanes) {
+    const shard = lane.model.shard;
+    if (!shard || plans.get(lane.id).mode !== "full") continue;
+    const systemText = buildSystemPrompt(calibrated(lane.model, system), lane.id, { incremental: false });
+    const systemChars = systemText.length;
+    const singleUser = fullContextFor(lane.model).user;
+    const singleChars = systemChars + singleUser.length;
+    const singleTokens = estimateTokens(systemText + singleUser);
+    if (singleTokens <= shard.request_tokens) continue;
+    const draftManifest = shardManifest(material, [fullPackFor(lane.model)]);
+    const fixedChars = systemChars + buildUser(
+      { manifest: [], text: "" },
+      { shard: { index: shard.max_shards, count: shard.max_shards, manifest: draftManifest } }
+    ).length;
+    let perShard = shard.request_chars - fixedChars - 1e3;
+    let packed = null;
+    let users = [];
+    for (let attempt = 0; attempt < 3 && perShard >= 4e3; attempt++) {
+      packed = packShards(material, { perShard, maxShards: shard.max_shards, totalBudget: budgetOf(lane.model) });
+      const manifest = shardManifest(material, packed.shards);
+      users = packed.shards.map((pack, index) => buildUser(pack, { shard: { index: index + 1, count: packed.shards.length, manifest } }));
+      const largest = systemChars + Math.max(0, ...users.map((user) => user.length));
+      const largestTokens = Math.max(0, ...users.map((user) => estimateTokens(systemText + user)));
+      if (largest <= shard.request_chars && largestTokens <= shard.request_tokens) break;
+      perShard -= Math.max(
+        largest - shard.request_chars,
+        Math.ceil(largest * (1 - shard.request_tokens / largestTokens))
+      ) + 1e3;
+    }
+    if (!packed || packed.shards.length < 2) {
+      console.log(`[Lane ${lane.id}] single request is ${singleChars} characters, about ${singleTokens} tokens, over ${shard.request_tokens}, but the material does not split into parts; reviewing it in one request.`);
+      continue;
+    }
+    const count = packed.shards.length;
+    const parts = packed.shards.map((pack, index) => ({
+      index: index + 1,
+      count,
+      pack,
+      user: users[index],
+      id: createHash("sha256").update(pack.manifest.map((file) => `${file.file}:${file.supplied_hunks}/${file.total_hunks}`).join("\n")).digest("hex").slice(0, 12)
+    }));
+    shardPlans.set(lane.id, { parts, union: packed.union, overflow: packed.overflow, singleChars });
+    console.log(`[Lane ${lane.id}] plan=full sharded parts=${count} single_request_chars=${singleChars} single_request_tokens~${singleTokens} limit=${shard.request_tokens} tokens/${shard.request_chars} chars part_chars=${parts.map((part) => systemChars + part.user.length).join(",")} part_tokens~${parts.map((part) => estimateTokens(systemText + part.user)).join(",")} files=${packed.union.kept}/${files.length} omitted_hunks=${packed.union.omittedHunks} overflow_files=${packed.overflow.files.length} overflow_hunks=${packed.overflow.hunks}`);
+    initialStatus.set(lane.id, { state: "running", detail: `\u5206 ${count} \u7247\u5BA1\u6838` });
   }
   const lanesToReview = lanes.filter((lane) => ["full", "incremental"].includes(plans.get(lane.id).mode));
   statusPublisher = publisherFor();
@@ -2580,6 +3023,7 @@ ${requestError || ""}`;
     let slowChars = null;
     let quota = null;
     let legacy = false;
+    let requestChars = null;
     try {
       const credentials = credentialsFor(route.credentialLane, route.provider);
       const apiKey = credentials.keys[route.keyIndex ?? 0];
@@ -2634,6 +3078,9 @@ ${requestError || ""}`;
       }
       const protocol = protocolOf(lane, model);
       legacy = legacyGoogle(lane, model) && !proxyUrl;
+      const legacyBody = legacy ? JSON.stringify(googlePayload({ ...model, review_lane_id: lane.id })) : null;
+      const payload = legacy ? null : sdkPayload(lane, model, route);
+      requestChars = legacy ? legacyBody.length : JSON.stringify(payload).length;
       response = legacy ? await fetch(`${credentials.baseUrl}/models/${encodeURIComponent(model.id)}:generateContent`, {
         method: "POST",
         redirect: "error",
@@ -2644,14 +3091,14 @@ ${requestError || ""}`;
           accept: "application/json",
           "user-agent": "GitHubActions-AI-PR-Review"
         },
-        body: JSON.stringify(googlePayload({ ...model, review_lane_id: lane.id }))
+        body: legacyBody
       }) : await requestChatCompletion({
         apiKey,
         baseURL: protocol === "google-generate-content" ? goGoogleBase(credentials.baseUrl) : credentials.baseUrl,
         protocol,
         proxyUrl,
         sessionId: goRoute ? `${owner}-${repo}-pr-${pullNumber}-lane-${lane.id}${sessionSuffix}` : void 0,
-        payload: sdkPayload(lane, model, route),
+        payload,
         signal: controller.signal,
         timeoutMs: windowMs,
         ...slowStream ? { slowStream } : {},
@@ -2705,8 +3152,63 @@ ${requestError || ""}`;
       quota: usable ? null : quota,
       windowMs,
       slowChars: usable ? null : slowChars,
-      legacy
+      legacy,
+      requestChars,
+      startedAt
     };
+  }
+  let costSequence = 0;
+  function recordCost({ lane, shard, purpose, mode, route, via, resend, served, outcome, verdict }) {
+    let usage = null;
+    let contentChars = null;
+    let reasoningChars = null;
+    try {
+      const body = JSON.parse(outcome.responseText);
+      usage = body?.usage ?? body?.usageMetadata ?? null;
+      const message = body?.choices?.[0]?.message;
+      if (message) {
+        contentChars = typeof message.content === "string" ? message.content.length : 0;
+        reasoningChars = Number.isFinite(body.reasoning_chars) ? body.reasoning_chars : typeof message.reasoning_content === "string" ? message.reasoning_content.length : 0;
+      } else if (Array.isArray(body?.candidates)) {
+        const parts = body.candidates[0]?.content?.parts ?? [];
+        contentChars = parts.filter((part) => part?.thought !== true).reduce((sum, part) => sum + (part?.text?.length ?? 0), 0);
+        reasoningChars = parts.filter((part) => part?.thought === true).reduce((sum, part) => sum + (part?.text?.length ?? 0), 0);
+      }
+    } catch {
+    }
+    if (usage !== null && JSON.stringify(usage).length > 4e3) usage = { truncated: true };
+    console.log(`${COST_RECORD} ${JSON.stringify({
+      v: 1,
+      id: `${context.runId}-${lane.id}-${++costSequence}`,
+      at: new Date(outcome.startedAt ?? Date.now()).toISOString(),
+      repo: `${owner}/${repo}`,
+      pr: pullNumber,
+      run: context.runId,
+      head: reviewHeadSha.slice(0, 7),
+      lane: lane.id,
+      purpose,
+      mode,
+      shard: shard ? `${shard.index}/${shard.count}` : null,
+      shard_id: shard?.id ?? null,
+      model: route.modelId,
+      lane_model: lane.model.id,
+      provider: route.provider,
+      key: (route.keyIndex ?? 0) + 1,
+      route: via ? "cross" : resend ? "resend" : "own",
+      request_chars: outcome.requestChars ?? null,
+      status: outcome.httpStatus ?? null,
+      outcome: verdict,
+      elapsed_ms: outcome.elapsedMs,
+      content_chars: contentChars,
+      reasoning_chars: reasoningChars,
+      usage,
+      usage_source: usage ? "provider" : "none",
+      effort: served.reasoning_effort ?? served.effort ?? served.thinking_level ?? null,
+      error_code: outcome.errorCode || null,
+      // A spent plan or balance, as the SDK client verified it: which window and when it resets, never provider text.
+      quota: outcome.quota ? { kind: outcome.quota.credit ? "credit" : "plan", window: outcome.quota.window ?? null, reset_at: outcome.quota.resetAt ?? null } : null,
+      tier: null
+    })}`);
   }
   function laterRoute(lane, model, route) {
     const via = routeTo(lane, route.model ?? model, route);
@@ -2721,6 +3223,7 @@ ${requestError || ""}`;
   function validateAndRender(lane, text, model, complete, finishReason) {
     const supplied = contextFor(model, lane.id).pack;
     if (!complete) return { text: renderPartialReview(text, { ...supplied, textPatchFiles, issues: issues.manifest, finishReason }) };
+    if (model.review_shard) return { report: parseReview(text, supplied, {}) };
     const incremental = incrementalFor(model, lane.id);
     const report = parseReview(text, supplied, incremental ? { previous: incremental.state.findings, replyIds: incremental.replyIds, removedFiles } : {});
     const state = laneRecords.get(lane.id)?.state;
@@ -2766,7 +3269,7 @@ ${requestError || ""}`;
       console.log(`[Lane ${lane.id}/${model.id}] api=generateContent finish_reason=${finishReason2} contentLen=${content2.length} thoughtTokens=${reasoningUnit ? reasoningLength2 : "not-reported"} usage=${JSON.stringify(usage2)}`);
       const complete2 = normalizedFinishReason2 === "stop";
       const rendered2 = content2 ? validateAndRender(lane, content2, model, complete2, normalizedFinishReason2) : null;
-      return { review: rendered2?.text ?? "", record: rendered2?.record, reasoningLength: reasoningLength2, reasoningUnit, complete: complete2, finishReason: normalizedFinishReason2 || "missing" };
+      return { review: rendered2?.text ?? "", record: rendered2?.record, report: rendered2?.report, reasoningLength: reasoningLength2, reasoningUnit, complete: complete2, finishReason: normalizedFinishReason2 || "missing" };
     }
     const choice = payload?.choices?.[0];
     const message = choice?.message;
@@ -2793,6 +3296,7 @@ ${requestError || ""}`;
       return {
         review: rendered?.text ?? "",
         record: rendered?.record,
+        report: rendered?.report,
         reasoningLength: reasoningTokens,
         reasoningUnit: "tokens",
         complete,
@@ -2802,24 +3306,35 @@ ${requestError || ""}`;
     return {
       review: rendered?.text ?? "",
       record: rendered?.record,
+      report: rendered?.report,
       reasoningLength,
       reasoningUnit: reasoningLength ? "chars" : null,
       complete,
       finishReason: normalizedFinishReason || "missing"
     };
   }
-  async function requestReview(lane) {
+  async function requestReview(lane, shard = null) {
     const model = lane.model;
-    const firstPass = lane.first_pass && !priorFirstPass(lane) ? lane.first_pass : null;
+    const firstPass = !shard && lane.first_pass && !priorFirstPass(lane) && !firstPassHeld(lane) ? lane.first_pass : null;
     if (firstPass) {
       console.log(`[Lane ${lane.id}] this PR has no first-pass review yet; ${firstPass.id} leads, and later commits go to ${model.id}.`);
+    } else if (!shard && lane.first_pass && !priorFirstPass(lane)) {
+      const held = firstPassHeld(lane);
+      console.log(`[Lane ${lane.id}] the first pass failed only for a spent quota or balance at ${held.at}; automatic rounds do not ask it again for ${FIRST_PASS_HOLD_MS / 36e5} h (a manual /review does).`);
     }
+    const update = (laneId, state, served = null, detail = null) => statusPublisher.update(
+      laneId,
+      state,
+      served,
+      shard ? [`\u7B2C ${shard.index}/${shard.count} \u7247`, detail].filter(Boolean).join("\uFF1A") : detail
+    );
+    const withShard = (current) => shard ? { ...current, review_shard: shard } : current;
     const chain = [...firstPass ? [firstPass] : [], model];
     const [first, ...rest] = lane.routes;
     const later = rest.filter((route) => !route.when);
     const paid = rest.find((route) => route.when === "plans_spent");
     const credentials = credentialsFor(lane.id, reviewConfig.key_slots[lane.id][0]);
-    if (!chain.some((current) => hasMaterial(contextFor(current, lane.id).pack))) {
+    if (!chain.some((current) => hasMaterial(contextFor(current, lane.id, shard).pack))) {
       return {
         lane,
         servedBy: null,
@@ -2888,7 +3403,7 @@ ${requestError || ""}`;
     }
     if (!own) noteUnprovisioned(first);
     async function attemptModel(model2, stage) {
-      const supplied = contextFor(model2, lane.id).pack;
+      const supplied = contextFor(model2, lane.id, shard).pack;
       if (!supplied.coverage.some((file) => file.patch_available && file.supplied_hunks)) {
         onlyQuota = false;
         if (!stage.lastResort) primaryNonQuota = true;
@@ -2918,9 +3433,9 @@ ${requestError || ""}`;
         }
         if (via) {
           console.log(`[Lane ${lane.id}/${model2.id}] no usable review from ${first.provider}; sending the same request once to ${via.modelId} on ${via.provider} through the Lane ${via.credentialLane} secret slot.`);
-          await statusPublisher.update(lane.id, via.label ? "cross_model" : "cross", `${via.modelId} @ ${via.provider}`, ownQuota?.status);
+          await update(lane.id, via.label ? "cross_model" : "cross", `${via.modelId} @ ${via.provider}`, ownQuota?.status);
         }
-        if (from) await statusPublisher.update(lane.id, "account", `${model2.id} @ key ${key + 1}`);
+        if (from) await update(lane.id, "account", `${model2.id} @ key ${key + 1}`);
         const route = via ?? stage.route(model2, key);
         const servedKey = !via && stage.keyCount > 1 ? { index: key, count: stage.keyCount, from } : null;
         const servedVia = via ?? (stage.lastResort ? { ...route, lastResort: true } : null);
@@ -2929,7 +3444,9 @@ ${requestError || ""}`;
         const checkSlow = !via && !stage.lastResort && !resend && slowResendsLeft > 0;
         const resendWindowMs = resend ? Math.max(1, resend.endsAt - Date.now()) : void 0;
         const served = via?.model ?? model2;
-        const outcome2 = await callModel(lane, served, {
+        const purpose = model2 === stage.firstPass ? "first-pass" : "review";
+        const mode = !shard && incrementalFor(served, lane.id) ? "incremental" : "full";
+        const outcome2 = await callModel(lane, withShard(served), {
           route,
           ...resend ? { windowMs: resendWindowMs, spentMs: resend.totalMs - resendWindowMs, sessionSuffix: "-resend" } : {},
           ...checkSlow ? { slowStream: { afterMs: first.slow_resend.after_ms, minCharsPerSecond: first.slow_resend.min_chars_per_second } } : {}
@@ -2950,8 +3467,9 @@ ${requestError || ""}`;
         if (quotaNote && !quotaNotes.some((note) => note.key === quotaKey)) quotaNotes.push({ key: quotaKey, provider: route.provider, ...quotaNote });
         if (response2?.ok && !requestError2 && failureKind2 !== "gateway-blocked") {
           try {
-            const { review: review2, record, reasoningLength, reasoningUnit, complete, finishReason } = extractReview(lane, served, responseText2, outcome2.legacy);
-            if (review2 && complete) {
+            const { review: review2, record, report, reasoningLength, reasoningUnit, complete, finishReason } = extractReview(lane, withShard(served), responseText2, outcome2.legacy);
+            if ((review2 || report) && complete) {
+              recordCost({ lane, shard, purpose, mode, route, via, resend, served, outcome: outcome2, verdict: "valid" });
               return {
                 lane,
                 servedBy: model2,
@@ -2970,6 +3488,8 @@ ${requestError || ""}`;
                 reasoningUnit,
                 firstPass: model2 === stage.firstPass,
                 record,
+                // One part's evidence-checked report, merged with the other parts' (requestShardedReview).
+                report,
                 status: "valid"
               };
             }
@@ -2996,6 +3516,18 @@ ${requestError || ""}`;
             console.log(`[Lane ${lane.id}/${route.modelId}] report rejected: ${error?.message?.startsWith("Review contract:") ? error.message : "invalid report envelope"}`);
           }
         }
+        recordCost({
+          lane,
+          shard,
+          purpose,
+          mode,
+          route,
+          via,
+          resend,
+          served,
+          outcome: outcome2,
+          verdict: outcome2.quota ? "quota" : lastFailureKind === "report-invalid" ? "invalid" : lastOutcome ? "incomplete" : outcome2.slowChars !== null ? "slow" : "failed"
+        });
         const slowText = outcome2.slowChars !== null ? `stream too slow (${outcome2.slowChars} chars/s over the first ${Math.round(first.slow_resend.after_ms / 1e3)} s), stopped after ${Math.round(outcome2.elapsedMs / 1e3)} s` : "";
         const remainingMs = outcome2.windowMs - outcome2.elapsedMs;
         if (checkSlow && outcome2.slowChars !== null && remainingMs >= MIN_RESEND_WINDOW_MS) {
@@ -3003,7 +3535,7 @@ ${requestError || ""}`;
           slowResendsLeft -= 1;
           tried.push(`${attemptLabel} -> ${slowText} (${attempts ?? 0} attempt(s))`);
           console.log(`[Lane ${lane.id}/${model2.id}] ${route.provider} streamed ${outcome2.slowChars} chars/s over the first ${Math.round(first.slow_resend.after_ms / 1e3)} s, below ${first.slow_resend.min_chars_per_second}; sending the same request once more to ${route.provider} with the remaining ${Math.round(remainingMs / 1e3)} s.`);
-          await statusPublisher.update(lane.id, "slow_resend", `${model2.id} @ ${route.provider}`);
+          await update(lane.id, "slow_resend", `${model2.id} @ ${route.provider}`);
           steps.push({ key, resend: { endsAt, totalMs: outcome2.windowMs, slow: { charsPerSecond: outcome2.slowChars, provider: route.provider } } });
           continue;
         }
@@ -3057,9 +3589,10 @@ ${requestError || ""}`;
       creditSpent: /* @__PURE__ */ new Set()
     };
     for (const current of chain) {
-      if (current !== chain[0]) await statusPublisher.update(lane.id, "running", current.id);
+      if (current !== chain[0]) await update(lane.id, "running", current.id);
       const served = await attemptModel(current, ownStage);
       if (served) return served;
+      if (current === firstPass) firstPassOutcomes.set(lane.id, primaryHadQuota && !primaryNonQuota && !bestPartial ? "quota" : "tried");
     }
     const plans2 = [first, ...later].map((route) => route.provider);
     if (paid && !bestPartial && onlyQuota && plans2.every((provider2) => quotaProviders.has(provider2))) {
@@ -3084,7 +3617,7 @@ ${requestError || ""}`;
         };
         for (const current of [lastFirst, paid.model ?? model].filter(Boolean)) {
           console.log(`[Lane ${lane.id}] ${plans2.join(" and ")} all report a spent quota; the last resort sends the review to ${current.id} on ${paid.provider} through the Lane ${resort.credentialLane} secret slot${current === lastFirst ? " as this PR's first pass" : ""}.`);
-          await statusPublisher.update(lane.id, "last_resort", `${current.id} @ ${paid.provider}`);
+          await update(lane.id, "last_resort", `${current.id} @ ${paid.provider}`);
           const served = await attemptModel(current, resortStage);
           if (served) return served;
         }
@@ -3152,6 +3685,133 @@ ${fence}
       onlyQuota: allQuota && !unprovisioned
     };
   }
+  async function requestShardedReview(lane, sharded) {
+    const { parts, overflow } = sharded;
+    const count = parts.length;
+    const results = new Array(count);
+    let next = 0;
+    const startedAt = Date.now();
+    const worker = async () => {
+      while (next < count) {
+        const index = next++;
+        if (Date.now() - startedAt > SHARD_START_LIMIT_MS) {
+          console.log(`[Lane ${lane.id}] part ${index + 1}/${count} not sent: ${SHARD_START_LIMIT_MS / 6e4} minutes have passed since the first part.`);
+          results[index] = {
+            lane,
+            servedBy: null,
+            status: "diagnostic",
+            reasoningLength: 0,
+            routeDetail: "\u65F6\u95F4\u4E0D\u591F\uFF0C\u672A\u53D1\u9001",
+            review: `> \u672C\u7247\u6CA1\u6709\u53D1\u9001\uFF1A\u8DDD\u7B2C\u4E00\u7247\u5F00\u59CB\u5DF2\u8D85\u8FC7 ${SHARD_START_LIMIT_MS / 6e4} \u5206\u949F\uFF0C\u518D\u53D1\u4F1A\u8D85\u8FC7\u4F5C\u4E1A\u65F6\u9650\u3002`
+          };
+          continue;
+        }
+        try {
+          results[index] = await requestReview(lane, parts[index]);
+        } catch (error) {
+          console.log(`[Lane ${lane.id}] part ${index + 1}/${count} threw: ${String(error?.message || error).slice(0, 300)}`);
+          results[index] = {
+            lane,
+            servedBy: null,
+            status: "diagnostic",
+            reasoningLength: 0,
+            routeDetail: "\u8FD0\u884C\u51FA\u9519",
+            review: "> \u672C\u7247\u5BA1\u6838\u8FD0\u884C\u51FA\u9519\uFF0C\u89C1\u672C\u6B21\u8FD0\u884C\u65E5\u5FD7\u3002"
+          };
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(lane.model.shard.concurrency, count) }, worker));
+    const valid = parts.map((part, index) => ({ part, result: results[index] })).filter(({ result }) => result.status === "valid" && result.report);
+    const failed = parts.map((part, index) => ({ part, result: results[index] })).filter(({ result }) => !(result.status === "valid" && result.report));
+    const filesOf = (part) => part.pack.coverage.filter((file) => file.supplied_hunks).map((file) => file.file);
+    const why = (result) => result.status === "partial" ? "\u8F93\u51FA\u4E0D\u5B8C\u6574" : result.routeDetail || "\u672A\u4EA7\u751F\u53EF\u7528\u5BA1\u6838";
+    const shardInfo = { count, overflow };
+    if (!valid.length) {
+      const routeDetail = [...new Set(results.map((result) => result.routeDetail).filter(Boolean))].join("\uFF1B");
+      const review = [
+        "> AI review was not generated.",
+        "",
+        `\u672C\u8F6E\u6309\u76EE\u5F55\u548C\u4F9D\u8D56\u5206\u6210 ${count} \u7247\u5BA1\u6838\uFF0C\u6CA1\u6709\u4E00\u7247\u4EA7\u751F\u53EF\u7528\u5BA1\u6838\u3002`,
+        ...parts.flatMap((part, index) => [
+          "",
+          `### \u7B2C ${part.index}/${count} \u7247\uFF08${formatFileList(filesOf(part))}\uFF09`,
+          "",
+          withoutFirstPassMarkers(results[index].review || "")
+        ])
+      ].join("\n");
+      return {
+        lane,
+        servedBy: null,
+        review,
+        reasoningLength: 0,
+        status: "diagnostic",
+        sharded: shardInfo,
+        routeDetail: `${count} \u7247\u5747\u672A\u751F\u6210${routeDetail ? `\uFF1A${routeDetail}` : ""}`,
+        onlyQuota: results.every((result) => result.status === "diagnostic" && result.onlyQuota === true)
+      };
+    }
+    const label = (part) => `\u7B2C ${part.index} \u7247`;
+    const merged = {
+      summary: valid.map(({ part, result }) => `${label(part)}\uFF1A${result.report.summary}`).join(" "),
+      reviewed_files: [...new Set(valid.flatMap(({ result }) => result.report.reviewed_files))],
+      findings: valid.flatMap(({ result }) => result.report.findings),
+      limitations: [
+        ...valid.flatMap(({ part, result }) => result.report.limitations.map((item) => `${label(part)}\uFF1A${item}`)),
+        ...overflow.files.length ? [`\u5206\u7247\u6570\u5DF2\u5230\u4E0A\u9650\uFF0C${overflow.files.length} \u4E2A\u6587\u4EF6\u7684 ${overflow.hunks} \u4E2A hunk \u672A\u63D0\u4F9B\u7ED9\u4EFB\u4F55\u4E00\u7247\uFF1A${overflow.files.slice(0, 20).join("\u3001")}${overflow.files.length > 20 ? " \u7B49" : ""}\u3002`] : []
+      ],
+      unverified_findings: valid.flatMap(({ result }) => result.report.unverified_findings),
+      unverified_count: valid.reduce((sum, { result }) => sum + result.report.unverified_count, 0)
+    };
+    const supplied = mergeShardPacks(material, valid.map(({ part }) => part.pack));
+    const thinking = /* @__PURE__ */ new Map();
+    for (const { result } of valid) if (result.reasoningUnit) thinking.set(result.reasoningUnit, (thinking.get(result.reasoningUnit) ?? 0) + result.reasoningLength);
+    const thinkingText = thinking.size ? [...thinking].map(([unit, length]) => `${length} ${unit}`).join(" + ") : null;
+    const notes = valid.flatMap(({ part, result }) => {
+      if (result.servedVia) {
+        return [`${label(part)}\u5728 \`${ownProvider(lane)}\` \u4E0A\u672A\u4EA7\u751F\u53EF\u7528\u5BA1\u6838${result.ownQuota ? `\uFF08${result.ownQuota.banner}\uFF09` : ""}\uFF0C\u7531${result.servedVia.label ? `\u515C\u5E95\u6A21\u578B \`${result.servedVia.label}\`` : "\u540C\u4E00\u6A21\u578B"}\u7ECF \`${result.servedVia.provider}\`\uFF08Lane ${result.servedVia.credentialLane} \u7684\u56FA\u5B9A Secret \u69FD\u4F4D\uFF09\u751F\u6210`];
+      }
+      if (result.servedKey?.from) {
+        return [`${label(part)}\u7684\u7B2C ${result.servedKey.from.index + 1} \u628A key \u672A\u80FD\u670D\u52A1\uFF08${result.servedKey.from.reason}\uFF09\uFF0C\u7531\u540C\u4E00 Secret \u69FD\u4F4D\u7684\u7B2C ${result.servedKey.index + 1} \u628A key \u751F\u6210`];
+      }
+      return result.slowResend ? [`${label(part)}\u7684\u9996\u6B21\u8BF7\u6C42\u5728 \`${result.slowResend.provider}\` \u4E0A\u8F93\u51FA\u8FC7\u6162\uFF0C\u7531\u540C\u4E00\u6A21\u578B\u7684\u4E00\u6B21\u91CD\u53D1\u751F\u6210`] : [];
+    });
+    const first = valid[0].result;
+    const sameRoute = valid.every(({ result }) => result.servedVia?.provider === first.servedVia?.provider && result.servedVia?.modelId === first.servedVia?.modelId);
+    const common = {
+      lane,
+      servedBy: lane.model,
+      servedVia: sameRoute ? first.servedVia : null,
+      servedModel: sameRoute ? first.servedModel : lane.model,
+      reasoningLength: 0,
+      reasoningUnit: null,
+      thinkingText,
+      sharded: { ...shardInfo, valid: valid.length, notes }
+    };
+    if (failed.length) {
+      const review = [
+        `> \u26A0\uFE0F \u672C\u8F6E\u6309\u76EE\u5F55\u548C\u4F9D\u8D56\u5206\u6210 ${count} \u7247\u5BA1\u6838\uFF0C\u5176\u4E2D ${failed.length} \u7247\u672A\u4EA7\u751F\u53EF\u7528\u5BA1\u6838\uFF1B\u4E0B\u9762\u53EA\u662F\u5176\u4F59 ${valid.length} \u7247\u7684\u7ED3\u8BBA\uFF0C\u4E0D\u8BA1\u5165 quorum\uFF0C\u4E5F\u4E0D\u4F5C\u4E3A\u4E0B\u4E00\u8F6E\u7684\u6BD4\u8F83\u57FA\u51C6\u3002`,
+        "",
+        renderReview(merged, { ...supplied, textPatchFiles, issues: issues.manifest }),
+        "",
+        "### \u672A\u5B8C\u6210\u7684\u5206\u7247",
+        "",
+        ...failed.map(({ part, result }) => `- \u7B2C ${part.index}/${count} \u7247\uFF1A${why(result)}\u3002\u6587\u4EF6\uFF1A${formatFileList(filesOf(part))}`)
+      ].join("\n");
+      return { ...common, review, status: "partial" };
+    }
+    const state = laneRecords.get(lane.id)?.state;
+    let previous = [];
+    if (runsRecordedModel(lane, state)) {
+      const reconciled = reconcileFullReview(merged.findings, state.findings, fileStatuses);
+      previous = reconciled.previous;
+      merged.carriedOpen = reconciled.carriedOpen;
+      merged.droppedIds = reconciled.droppedIds;
+    }
+    const record = nextFindings({ previous, statuses: [], fresh: merged.findings, laneId: lane.id, next: state?.next ?? 1, head: reviewHeadSha });
+    record.coverage = reviewCoverage(identity, supplied, merged.reviewed_files, void 0);
+    return { ...common, review: renderReview(merged, { ...supplied, textPatchFiles, issues: issues.manifest }), record, status: "valid" };
+  }
   await statusPublisher.publish();
   const { data: latestPull } = await github.rest.pulls.get({
     owner,
@@ -3169,7 +3829,8 @@ ${fence}
   const quotaLaneIds = /* @__PURE__ */ new Set();
   async function reviewAndPublish(lane) {
     const laneModel = lane.model;
-    const result = await requestReview(lane);
+    const sharded = shardPlans.get(lane.id);
+    const result = sharded ? await requestShardedReview(lane, sharded) : await requestReview(lane);
     const { data: publishPull } = await github.rest.pulls.get({ owner, repo, pull_number: pullNumber });
     if (publishPull.head.sha !== reviewHeadSha || publishPull.state !== "open") {
       staleReview = true;
@@ -3184,12 +3845,25 @@ ${fence}
     const viaText = servedVia?.lastResort ? ` via ${servedVia.provider} (last resort: plan quotas spent)${keyText}` : servedVia ? ` via ${servedVia.provider} ${servedVia.modelId} (${ownProvider(lane)} unavailable)` : keyText;
     const isFirstPass = firstPass === true && status === "valid";
     const prior = isFirstPass ? null : priorFirstPass(lane);
-    const modelLine = crossLabel ? `Lane ${lane.id}: ${servedModelId} via ${servedVia.provider} (${servedBy.id} on ${ownProvider(lane)} unavailable)` : `Lane ${lane.id}: ${servedBy?.id ?? laneModel.id}${isFirstPass ? " (first pass)" : ""}${viaText}`;
+    const parts = result.sharded;
+    const modelLine = (crossLabel ? `Lane ${lane.id}: ${servedModelId} via ${servedVia.provider} (${servedBy.id} on ${ownProvider(lane)} unavailable)` : `Lane ${lane.id}: ${servedBy?.id ?? laneModel.id}${isFirstPass ? " (first pass)" : ""}${viaText}`) + (parts ? ` \xB7 ${parts.count} parts` : "");
+    const firstPassOutcome = firstPassOutcomes.get(lane.id);
+    const heldBefore = lane.first_pass && firstPassOutcome === void 0 && !isFirstPass && !prior ? heldFirstPass(lane) : null;
+    const heldLine = !lane.first_pass || isFirstPass || prior ? [] : firstPassOutcome === "quota" ? [firstPassHeldMark(lane.id, reviewHeadSha, reviewedAt)] : heldBefore ? [firstPassHeldMark(lane.id, heldBefore.head, heldBefore.at)] : [];
+    const holdHours = FIRST_PASS_HOLD_MS / 36e5;
     const banner = [
-      ...servedVia?.lastResort ? [`> \u2139\uFE0F Lane ${lane.id} \u7684\u4E24\u5BB6\u5957\u9910\u989D\u5EA6\u90FD\u5DF2\u7528\u5B8C\uFF08${result.lastResortReason}\uFF09\uFF0C\u672C\u6761 review \u7531\u6700\u540E\u515C\u5E95 \`${servedBy.label}\` \u7ECF \`${servedVia.provider}\`\uFF08Lane ${servedVia.credentialLane} \u7684\u56FA\u5B9A Secret \u69FD\u4F4D\uFF09\u751F\u6210\u3002`] : servedVia ? [`> \u2139\uFE0F Lane ${lane.id} \u7684 \`${servedBy.label}\` \u5728 \`${ownProvider(lane)}\` \u4E0A\u672A\u4EA7\u751F\u53EF\u7528\u5BA1\u6838${result.ownQuota ? `\uFF08${result.ownQuota.banner}\uFF09` : ""}\uFF0C\u672C\u6761 review \u7531${crossLabel ? `\u515C\u5E95\u6A21\u578B \`${crossLabel}\` ` : "\u540C\u4E00\u6A21\u578B"}\u7ECF \`${servedVia.provider}\`\uFF08Lane ${servedVia.credentialLane} \u7684\u56FA\u5B9A Secret \u69FD\u4F4D\uFF09\u751F\u6210\u3002`] : [],
+      ...parts && status !== "diagnostic" ? [
+        `> \u2139\uFE0F \u672C PR \u7684\u6539\u52A8\u8D85\u8FC7\u5355\u6B21\u8BF7\u6C42\u7684\u4E0A\u9650\uFF0C\u672C\u8F6E\u6309\u76EE\u5F55\u548C\u4F9D\u8D56\u5206\u6210 ${parts.count} \u7247\u5BA1\u6838\uFF0C\u6BCF\u7247\u5355\u72EC\u8BF7\u6C42\uFF0C\u7ED3\u8BBA\u5408\u5E76\u5728\u4E0B\u9762\u3002`,
+        ...parts.notes.map((note) => `> \u2139\uFE0F ${note}\u3002`)
+      ] : parts ? [] : servedVia?.lastResort ? [`> \u2139\uFE0F Lane ${lane.id} \u7684\u4E24\u5BB6\u5957\u9910\u989D\u5EA6\u90FD\u5DF2\u7528\u5B8C\uFF08${result.lastResortReason}\uFF09\uFF0C\u672C\u6761 review \u7531\u6700\u540E\u515C\u5E95 \`${servedBy.label}\` \u7ECF \`${servedVia.provider}\`\uFF08Lane ${servedVia.credentialLane} \u7684\u56FA\u5B9A Secret \u69FD\u4F4D\uFF09\u751F\u6210\u3002`] : servedVia ? [`> \u2139\uFE0F Lane ${lane.id} \u7684 \`${servedBy.label}\` \u5728 \`${ownProvider(lane)}\` \u4E0A\u672A\u4EA7\u751F\u53EF\u7528\u5BA1\u6838${result.ownQuota ? `\uFF08${result.ownQuota.banner}\uFF09` : ""}\uFF0C\u672C\u6761 review \u7531${crossLabel ? `\u515C\u5E95\u6A21\u578B \`${crossLabel}\` ` : "\u540C\u4E00\u6A21\u578B"}\u7ECF \`${servedVia.provider}\`\uFF08Lane ${servedVia.credentialLane} \u7684\u56FA\u5B9A Secret \u69FD\u4F4D\uFF09\u751F\u6210\u3002`] : [],
       ...servedKey?.from ? [`> \u2139\uFE0F Lane ${lane.id} \u7684\u7B2C ${servedKey.from.index + 1} \u628A key \u672A\u80FD\u670D\u52A1\uFF08${servedKey.from.reason}\uFF09\uFF0C\u672C\u6761 review \u7531\u540C\u4E00\u6A21\u578B\u7ECF\u540C\u4E00 Secret \u69FD\u4F4D\u7684\u7B2C ${servedKey.index + 1} \u628A key \u751F\u6210\u3002`] : [],
       ...result.slowResend ? [`> \u2139\uFE0F Lane ${lane.id} \u7B2C\u4E00\u6B21\u8BF7\u6C42\u5728 \`${result.slowResend.provider}\` \u4E0A\u8F93\u51FA\u8FC7\u6162\uFF08${result.slowResend.charsPerSecond} \u5B57\u7B26/\u79D2\uFF09\uFF0C\u5DF2\u4E2D\u6B62\uFF1B\u672C\u6761 review \u6765\u81EA\u540C\u4E00\u6A21\u578B\u5728\u540C\u4E00\u4F9B\u5E94\u5546\u4E0A\u7684\u4E00\u6B21\u91CD\u53D1\u3002`] : []
     ];
+    if (firstPassOutcome === "quota" && !isFirstPass) {
+      banner.push(`> \u2139\uFE0F \u9996\u5BA1\u6A21\u578B \`${lane.first_pass.label}\` \u56E0\u989D\u5EA6\u6216\u4F59\u989D\u7528\u5B8C\u672A\u80FD\u5B8C\u6210\uFF1B${holdHours} \u5C0F\u65F6\u5185\u7684\u81EA\u52A8\u8F6E\u6B21\u4E0D\u518D\u8BF7\u6C42\u9996\u5BA1\uFF0C\u6309\u5E38\u89C4\u8BA1\u5212\u5BA1\u6838\uFF0C\u8BC4\u8BBA \`/review\` \u53EF\u968F\u65F6\u91CD\u8BD5\u3002`);
+    } else if (heldBefore && firstPassHeld(lane)) {
+      banner.push(`> \u2139\uFE0F \u9996\u5BA1\u6A21\u578B \`${lane.first_pass.label}\` \u4E8E \`${heldBefore.at}\` \u56E0\u989D\u5EA6\u6216\u4F59\u989D\u7528\u5B8C\u672A\u80FD\u5B8C\u6210\uFF0C\u672C\u8F6E\u6309\u5E38\u89C4\u8BA1\u5212\u5BA1\u6838\uFF1B${holdHours} \u5C0F\u65F6\u540E\u7684\u81EA\u52A8\u8F6E\u6B21\u4F1A\u518D\u8BD5\uFF0C\u8BC4\u8BBA \`/review\` \u53EF\u968F\u65F6\u91CD\u8BD5\u3002`);
+    }
     if (isFirstPass) {
       banner.push(`> \u2139\uFE0F \u8FD9\u662F\u672C PR \u7684\u9996\u6B21\u5BA1\u6838\uFF0C\u7531 \`${servedBy.label}\` \u5B8C\u6210\uFF1B\u540E\u7EED\u63D0\u4EA4\u7531 \`${laneModel.label}\` \u5BA1\u6838\uFF0C\u672C\u6761\u9996\u5BA1\u4F1A\u6298\u53E0\u4FDD\u7559\u5728\u8BC4\u8BBA\u5E95\u90E8\u3002`);
     }
@@ -3223,7 +3897,7 @@ ${fence}
       ...result.record.lossy ? { lossy: true } : {}
     } : laneRecords.get(lane.id)?.state ?? null;
     const recordLine = record ? [encodeState(record)] : [];
-    const servedLabel = servedBy && servedVia ? `${servedModelId} via ${servedVia.provider}` : servedModelId;
+    const servedLabel = (servedBy && servedVia ? `${servedModelId} via ${servedVia.provider}` : servedModelId) + (parts && servedBy ? ` \xB7 ${parts.count} \u7247${parts.notes.length ? `\uFF08${parts.notes.length} \u7247\u53E6\u884C\u670D\u52A1\uFF09` : ""}` : "");
     const priorLabel = prior && ([lane.first_pass, ...lane.routes.map((route) => route.first_pass)].find((model) => model?.id === prior.model)?.label ?? prior.model);
     const carried = (content) => prior ? [
       "",
@@ -3239,15 +3913,16 @@ ${fence}
     const compose = (main, carriedContent) => [
       `<!-- ai-pr-review-bot:lane-${lane.id} -->`,
       `<!-- ai-pr-review-evidence:v2 lane=${lane.id} head=${reviewHeadSha} workflow=${workflowSha} status=${status} -->`,
+      ...heldLine,
       ...recordLine,
-      `## AI PR Review \xB7 Lane ${lane.id} \xB7 ${crossLabel ?? servedBy?.label ?? laneModel.label}${isFirstPass ? " \xB7 \u9996\u5BA1" : ""}${incremental ? " \xB7 \u589E\u91CF" : ""}`,
+      `## AI PR Review \xB7 Lane ${lane.id} \xB7 ${crossLabel ?? servedBy?.label ?? laneModel.label}${isFirstPass ? " \xB7 \u9996\u5BA1" : ""}${incremental ? " \xB7 \u589E\u91CF" : ""}${parts ? ` \xB7 \u5206 ${parts.count} \u7247` : ""}`,
       "",
       `> \u5BA1\u6838\u63D0\u4EA4\uFF1A\`${reviewedHeadShortSha}\` \xB7 \u66F4\u65B0\u65F6\u95F4\uFF1A\`${reviewedAt}\` \xB7 \u6B64\u8BC4\u8BBA\u4F1A\u968F PR \u65B0\u63D0\u4EA4\u539F\u5730\u66F4\u65B0 \xB7 [Run](${runUrl})`,
       "",
       ...banner,
       ...isFirstPass ? [firstPassBegin(lane.id, reviewHeadSha, servedBy.id), main, FIRST_PASS_END] : [main],
       "",
-      `<sub>${modelLine} \xB7 Thinking: ${reasoningUnit ? `${reasoningLength} ${reasoningUnit}` : "not reported"} \xB7 Commit: ${reviewedHeadShortSha} \xB7 [Run](${runUrl})</sub>`,
+      `<sub>${modelLine} \xB7 Thinking: ${result.thinkingText ?? (reasoningUnit ? `${reasoningLength} ${reasoningUnit}` : "not reported")} \xB7 Commit: ${reviewedHeadShortSha} \xB7 [Run](${runUrl})</sub>`,
       ...carried(carriedContent)
     ].join("\n");
     const foldedNote = "> \u9996\u5BA1\u5185\u5BB9\u8FC7\u957F\uFF0C\u672C\u6B21\u66F4\u65B0\u672A\u5C55\u5F00\uFF1B\u53EF\u5728\u672C\u8BC4\u8BBA\u7684\u7F16\u8F91\u5386\u53F2\u4E2D\u67E5\u770B\u3002";
@@ -3293,8 +3968,9 @@ ${fence}
         lane.id,
         status === "valid" ? "complete" : status === "partial" ? "partial" : result.onlyQuota ? "quota" : "failed",
         servedLabel,
-        status === "diagnostic" ? result.routeDetail || null : incremental ? `\u589E\u91CF\u5BA1\u6838\uFF0C\u81EA ${incremental.state.head.slice(0, 7)}` : fullInstead ? "\u589E\u91CF\u6750\u6599\u8D85\u51FA\u515C\u5E95\u6A21\u578B\u9884\u7B97\uFF0C\u5B8C\u6574\u5BA1\u6838" : null,
-        statusCoverage(result.record?.coverage)
+        status === "diagnostic" ? result.routeDetail || null : incremental ? `\u589E\u91CF\u5BA1\u6838\uFF0C\u81EA ${incremental.state.head.slice(0, 7)}` : fullInstead ? "\u589E\u91CF\u6750\u6599\u8D85\u51FA\u515C\u5E95\u6A21\u578B\u9884\u7B97\uFF0C\u5B8C\u6574\u5BA1\u6838" : parts ? `\u5206 ${parts.count} \u7247\u5BA1\u6838${status === "partial" ? `\uFF0C${parts.valid}/${parts.count} \u7247\u6709\u6548` : ""}` : null,
+        statusCoverage(result.record?.coverage),
+        status === "valid" ? tallyFindings(result.record, laneRecords.get(lane.id)?.state?.next ?? 1) : null
       );
       console.log(`${currentComment ? "Updated" : "Created"} AI PR Review comment ${publishedComment.id} for Lane ${lane.id} with status=${status}.`);
     } catch (error) {

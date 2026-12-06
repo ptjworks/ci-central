@@ -57,7 +57,13 @@
         "context_profile": "full",
         "max_output_tokens": 120000,
         "effort": "high",
-        "diff_char_budget": 1200000
+        "diff_char_budget": 1200000,
+        "shard": {
+          "request_chars": 120000,
+          "request_tokens": 85000,
+          "max_shards": 16,
+          "concurrency": 3
+        }
       },
       "routes": [
         {

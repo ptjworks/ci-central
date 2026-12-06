@@ -2108,7 +2108,9 @@ check('NebulaLab: an exhausted Anthropic credit sends Haiku once to Command Code
   && crossHaiku?.url === 'https://lane-c.example.test/v1/messages' && crossHaiku.headers['x-api-key'] === 'lane-c-key'
   && crossHaiku.proxy === undefined && !r.captured.some(({ lane, model }) => lane === 'C' && model === 'claude-sonnet-5-5')
   && laneBBody(r).includes('Lane B: claude-haiku-5-5 via command-code claude-haiku-5-5 (anthropic unavailable)')
-  && !laneBBody(r).includes('ai-pr-review-first-pass'));
+  && !laneBBody(r).includes('ai-pr-review-first-pass:v1')
+  // The spent credit also stopped the Sonnet first pass, so it is held for six hours (R1).
+  && laneBBody(r).includes('<!-- ai-pr-review-first-pass-held:v1 lane=B head='));
 for (const [label, error] of [
   ['a 400 "credit balance is too low"', unserved(400, { providerType: 'invalid_request_error', creditExhausted: true })],
   ['an ordinary 400', unserved(400, { providerType: 'invalid_request_error' })],
@@ -3122,6 +3124,10 @@ geminiTools.key_slots.B = ['google'];
 geminiTools.lanes[1].routes = [{ provider: 'opencode-go' }, { provider: 'google', model: structuredClone(HYDROGEN) }];
 const GOOGLE_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const geminiEnv = { PR_REVIEW_CONFIG: JSON.stringify(geminiTools), LANE_B_KEY: 'gemini-test-key', LANE_B_API_BASE: GOOGLE_BASE };
+// The same lanes with Lane B's Haiku in one request (no `shard`), for the checks of a single request's plan.
+const wholeGeminiTools = structuredClone(geminiTools);
+delete wholeGeminiTools.lanes[1].model.shard;
+const wholeGeminiEnv = { ...geminiEnv, PR_REVIEW_CONFIG: JSON.stringify(wholeGeminiTools) };
 const toolsContext = { ...context, repo: { owner: 'ptjworks', repo: 'tools' } };
 const onTools = (extra = {}) => ({ ...extra, context: { ...(extra.context || context), repo: toolsContext.repo } });
 const isHydrogen = (call) => call.model === 'gemini-4-hydrogen';
@@ -3222,15 +3228,16 @@ check('an unprovisioned route keeps the lane out of quota-only', r.captured.filt
   && !unprovisionedRow.includes('供应商额度用尽') && unprovisionedRow.includes('opencode-go 所用的 Lane A 槽位未配置'));
 // The lane's own model plans the incremental round (ci-central #104 final review, option a): a change that fits
 // Haiku's 1,200,000 characters but not Hydrogen's 260,000 stays incremental on Go, so the Go quota is not spent
-// on a full review Gemini never takes part in. The file stays under the 200,000-byte full-text cap.
+// on a full review Gemini never takes part in. The file stays under the 200,000-byte full-text cap. These run
+// Haiku in one request; a Haiku that reviews in parts caps its incremental request too (R1, checked below).
 const bigSince = { filename: 'src/a.ts', status: 'modified', additions: 25000, deletions: 1,
   patch: ['@@ -1,1 +1,25000 @@', '-old();', ...Array.from({ length: 25000 }, (_, i) => `+w${i};`)].join('\n') };
 const bigSinceText = Array.from({ length: 25000 }, (_, i) => `w${i};`).join('\n');
-r = await scenario(healthy, geminiEnv, onTools(atHead(H1, { files: [srcFile(), testFile(), hydrogenBigFile] })));
+r = await scenario(healthy, wholeGeminiEnv, onTools(atHead(H1, { files: [srcFile(), testFile(), hydrogenBigFile] })));
 const bigRound = ['A', 'B', 'C'].map((lane) => ({ body: laneComment(r, lane) }));
 const bigH2 = (comments) => onTools(atHead(H2, { files: [bigSince, testFile(), hydrogenBigFile], commits: linearTo(H2),
   compare: { [`${H1}...${H2}`]: linearCompare(H1, H2, [bigSince]) }, contents: { 'src/a.ts': bigSinceText }, comments }));
-r = await scenario(healthy, geminiEnv, bigH2(bigRound));
+r = await scenario(healthy, wholeGeminiEnv, bigH2(bigRound));
 const bigHaiku = r.captured.find((call) => call.model === 'claude-haiku-5-5');
 check('a change past the gemini route budget stays incremental for the lane model', readState(bigRound[1].body, 'B')?.head === H1
   && r.logs.some((line) => line.startsWith('[Lane B] plan=incremental'))
@@ -3238,7 +3245,7 @@ check('a change past the gemini route budget stays incremental for the lane mode
   && readState(laneBBody(r), 'B')?.mode === 'incremental');
 // When Go cannot serve that round, Hydrogen takes it in full within its own budget instead of a cut-down
 // incremental pack; the record and the comment say full, so the next round compares against what it saw.
-r = await scenario(haikuSpent(healthy), geminiEnv, bigH2(bigRound));
+r = await scenario(haikuSpent(healthy), wholeGeminiEnv, bigH2(bigRound));
 const bigHydrogen = r.captured.find(isHydrogen);
 const bigHydrogenRow = r.statusUpdates.at(-1)?.split('\n').find((line) => line.startsWith('| B |')) || '';
 check('gemini reviews in full when the incremental change exceeds its budget', !r.error
@@ -3257,5 +3264,174 @@ const smallHydrogen = r.captured.find(isHydrogen);
 check('gemini reviews incrementally when the change fits its budget', !r.error && smallHydrogen && isIncremental(smallHydrogen)
   && laneBBody(r).includes('status=valid') && laneBBody(r).includes('♻️ 增量审核')
   && readState(laneBBody(r), 'B')?.mode === 'incremental' && readState(laneBBody(r), 'B')?.served_model === 'gemini-4-hydrogen');
+
+// ---------------------------------------------------------------------------------------------
+// Reviews in parts (R1, 2026-12-06). Haiku on Go reviews a change whose single request would pass 120,000
+// characters in parts of at most that size, so no request reaches Go's 5x long-context price tier. Each part
+// goes through Lane B's whole route chain on its own; the parts' checked reports become one review.
+const COVERAGE_LINE = 'Coverage manifest (untrusted metadata; omitted material was not inspected):';
+const suppliedIn = (call) => {
+  const lines = (userText(call.body) || '').split('\n');
+  const at = lines.indexOf(COVERAGE_LINE);
+  return at < 0 ? [] : JSON.parse(lines[at + 1]).files.filter((file) => file.supplied_hunks).map((file) => file.file);
+};
+const partOf = (call) => Number(/Review part (\d+) of \d+/.exec(userText(call.body) || '')?.[1] ?? 0);
+// A healthy reviewer that names exactly the files it was given.
+const reviewing = (call) => {
+  const content = JSON.stringify({ summary: `review ${call.model}`, reviewed_files: suppliedIn(call), findings: [], limitations: [] });
+  return reply(200, call.body.contents
+    ? JSON.stringify({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: content }] } }],
+      usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5, totalTokenCount: 15 } })
+    : JSON.stringify({ model: `provider/${call.model}`, usage: { prompt_tokens: 10, completion_tokens: 5 },
+      choices: [{ finish_reason: 'stop', message: { content, reasoning_content: 'thinking' } }] }));
+};
+const partFile = (name, lines, tag = 'v1') => ({ filename: name, status: 'added', additions: lines, deletions: 0,
+  patch: [`@@ -0,0 +1,${lines} @@`, ...Array.from({ length: lines }, (_, i) => `+export const ${tag}_${i} = compute${i}(input, ${i});`)].join('\n') });
+// Five files of about 64,000 characters in five directories: no two fit one part.
+const partFiles = ['pkg/alpha/a.ts', 'pkg/beta/b.ts', 'svc/gamma/c.ts', 'svc/delta/d.ts', 'lib/epsilon/e.ts'].map((name) => partFile(name, 1300));
+const toolsHead = (sha, extra = {}) => onTools(atHead(sha, extra));
+const haikuCalls = (result) => result.captured.filter((call) => call.model === 'claude-haiku-5-5');
+const costLines = (result) => result.logs.filter((line) => line.startsWith('AI_REVIEW_COST ')).map((line) => JSON.parse(line.slice('AI_REVIEW_COST '.length)));
+const requestChars = (call) => (systemText(call.body) || '').length + (userText(call.body) || '').length;
+const laneBRow = (result) => result.statusUpdates.at(-1)?.split('\n').find((line) => line.startsWith('| B |')) || '';
+
+r = await scenario(reviewing, geminiEnv, toolsHead(H1, { files: partFiles }));
+const partRound = ['A', 'B', 'C'].map((lane) => ({ body: laneComment(r, lane) }));
+const partCalls = haikuCalls(r);
+const partState = readState(laneBBody(r), 'B');
+const partCosts = costLines(r).filter((line) => line.lane === 'B');
+check('a change past 120,000 characters is reviewed in parts, each request under the limit', !r.error
+  && partCalls.length === 5 && partCalls.map(partOf).sort().join() === '1,2,3,4,5'
+  && partCalls.every((call) => requestChars(call) <= 120000 && userText(call.body).includes('Change manifest (untrusted metadata'))
+  && partCalls.every((call) => systemText(call.body) === systemText(partCalls[0].body))
+  && new Set(partCalls.flatMap(suppliedIn)).size === 5 && partCalls.every((call) => suppliedIn(call).length === 1)
+  && !r.captured.some(isHydrogen) && r.logs.some((line) => line.startsWith('[Lane B] plan=full sharded parts=5')));
+check('the parts make one valid full review with a merged record and coverage', laneBBody(r).includes('status=valid')
+  && laneBBody(r).includes('本轮按目录和依赖分成 5 片审核') && laneBBody(r).includes('## AI PR Review · Lane B · Claude Haiku 5.5 · 分 5 片')
+  && laneBBody(r).includes('Lane B: claude-haiku-5-5 · 5 parts') && laneBBody(r).includes('Thinking: 40 chars')
+  && partState?.mode === 'full' && partState.model === 'claude-haiku-5-5' && partState.served_model === 'claude-haiku-5-5'
+  && laneBRow(r).includes('已生成') && laneBRow(r).includes('分 5 片审核') && laneBRow(r).includes('| 5/5 |'));
+check('every model request leaves one cost line, with its part and no key', costLines(r).length === r.captured.length
+  && partCosts.map((line) => line.shard).sort().join() === '1/5,2/5,3/5,4/5,5/5'
+  && partCosts.every((line) => line.v === 1 && line.provider === 'opencode-go' && line.model === 'claude-haiku-5-5' && line.outcome === 'valid'
+    && line.purpose === 'review' && line.mode === 'full' && line.route === 'own' && line.key === 1 && line.request_chars > 0
+    && line.repo === 'ptjworks/tools' && line.pr === 42 && line.head === H1.slice(0, 7)
+    && /^[0-9a-f]{12}$/.test(line.shard_id) && line.tier === null && line.usage?.prompt_tokens === 10 && line.usage_source === 'provider'
+    && line.content_chars > 0 && line.reasoning_chars === 8 && line.effort === 'high' && line.error_code === null && line.quota === null)
+  && new Set(partCosts.map((line) => line.shard_id)).size === 5 && new Set(costLines(r).map((line) => line.id)).size === r.captured.length
+  && costLines(r).filter((line) => line.lane !== 'B').every((line) => line.shard === null && line.shard_id === null)
+  && !r.logs.some((line) => line.startsWith('AI_REVIEW_COST') && /lane-[abc]-key|gemini-test-key/.test(line)));
+r = await scenario(reviewing, geminiEnv, toolsHead(H1));
+check('a change within the limit is one request, as before', !r.error && haikuCalls(r).length === 1
+  && !userText(haikuCalls(r)[0].body).includes('Review part') && !laneBBody(r).includes('片审核')
+  && costLines(r).every((line) => line.shard === null));
+// The split is decided on estimated tokens, not characters (R1 replay, 2026-12-06): code past 120,000
+// characters is still one request while its estimate is under 85,000 tokens, and CJK-dense material under
+// 120,000 characters is split, each part within both limits.
+const { estimateTokens } = localRequire('../review-action/src/review-context.js');
+const estimated = (call) => estimateTokens((systemText(call.body) || '') + (userText(call.body) || ''));
+const asciiFiles = ['pkg/alpha/a.ts', 'svc/gamma/c.ts', 'lib/epsilon/e.ts'].map((name) => partFile(name, 900));
+r = await scenario(reviewing, geminiEnv, toolsHead(H1, { files: asciiFiles }));
+check('code past 120,000 characters but under the token estimate is one request', !r.error && haikuCalls(r).length === 1
+  && requestChars(haikuCalls(r)[0]) > 120000 && estimated(haikuCalls(r)[0]) <= 85000
+  && !userText(haikuCalls(r)[0].body).includes('Review part') && !laneBBody(r).includes('片审核')
+  && !r.logs.some((line) => line.includes('plan=full sharded')));
+const cjkFile = (name, lines) => ({ filename: name, status: 'added', additions: lines, deletions: 0,
+  patch: [`@@ -0,0 +1,${lines} @@`, ...Array.from({ length: lines }, (_, i) => `+// 第${i}行说明：这一段处理简历字段的读取、校验与回填，确认边界条件和异常路径都按约定执行`)].join('\n') });
+const cjkFiles = ['docs/alpha/a.md', 'docs/beta/b.md', 'docs/gamma/c.md', 'docs/delta/d.md'].map((name) => cjkFile(name, 550));
+r = await scenario(reviewing, geminiEnv, toolsHead(H1, { files: cjkFiles }));
+const cjkCalls = haikuCalls(r);
+check('CJK-dense material under 120,000 characters is split, each part within both limits', !r.error
+  && cjkFiles.reduce((sum, file) => sum + file.patch.length, 0) < 120000 && cjkCalls.length >= 2
+  && cjkCalls.every((call) => requestChars(call) <= 120000 && estimated(call) <= 85000 && /Review part \d+ of \d+/.test(userText(call.body)))
+  && new Set(cjkCalls.flatMap(suppliedIn)).size === 4 && laneBBody(r).includes('status=valid')
+  && r.logs.some((line) => line.startsWith('[Lane B] plan=full sharded') && line.includes('limit=85000 tokens/120000 chars')));
+r = await scenario((call) => partOf(call) === 2 ? reply(503, 'unavailable') : reviewing(call), geminiEnv, toolsHead(H1, { files: partFiles }));
+check('a part no route could serve leaves a partial review that counts for nothing', !r.error
+  && haikuCalls(r).length === 5 && r.captured.filter(isHydrogen).length === 1 && partOf(r.captured.find(isHydrogen)) === 2
+  && laneBBody(r).includes('status=partial') && laneBBody(r).includes('### 未完成的分片') && laneBBody(r).includes('- 第 2/5 片：')
+  && !readState(laneBBody(r), 'B') && laneBRow(r).includes('不计入 quorum') && laneBRow(r).includes('4/5 片有效')
+  && r.logs.some((line) => line.includes('Quorum gate: 2/3')));
+const partsSpent = (call) => isHydrogen(call) ? reply(402, '{"error":{"code":402,"status":"FAILED_PRECONDITION","message":"prepay balance is empty"}}')
+  : ['claude-haiku-5-5', 'step-5'].includes(call.model) ? goQuotaReply() : reviewing(call);
+r = await scenario(partsSpent, geminiEnv, toolsHead(H1, { files: partFiles }));
+check('parts that all ran out of quota make Lane B quota-only, so the degraded gate can pass', !r.error
+  && haikuCalls(r).length === 5 && r.captured.filter(isHydrogen).length === 5
+  && laneBBody(r).includes('status=diagnostic') && laneBBody(r).includes('没有一片产生可用审核')
+  && laneBRow(r).includes('供应商额度用尽') && r.logs.some((line) => line.includes('Quorum gate: degraded')));
+r = await scenario((call) => partOf(call) === 4 && isHydrogen(call) ? reply(503, 'unavailable') : partsSpent(call), geminiEnv, toolsHead(H1, { files: partFiles }));
+check('one part failing for another reason keeps Lane B out of quota-only', /Only 1 of 3 lanes/.test(r.error?.message || '')
+  && laneBBody(r).includes('status=diagnostic') && !laneBRow(r).includes('供应商额度用尽')
+  && !r.logs.some((line) => line.includes('Quorum gate: degraded')));
+r = await scenario((call) => partOf(call) === 3 && call.model === 'claude-haiku-5-5' ? goQuotaReply() : reviewing(call), geminiEnv, toolsHead(H1, { files: partFiles }));
+check('a part Go could not serve goes to Gemini on its own, named in the comment', !r.error
+  && r.captured.filter(isHydrogen).length === 1 && partOf(r.captured.find(isHydrogen)) === 3
+  && laneBBody(r).includes('status=valid') && laneBBody(r).includes('第 3 片在 `opencode-go` 上未产生可用审核')
+  && laneBBody(r).includes('兜底模型 `Gemini 4 Hydrogen`') && readState(laneBBody(r), 'B')?.served_model === 'claude-haiku-5-5'
+  && costLines(r).some((line) => line.shard === '3/5' && line.provider === 'google' && line.route === 'cross' && line.outcome === 'valid')
+  && costLines(r).some((line) => line.shard === '3/5' && line.provider === 'opencode-go' && line.outcome === 'quota' && line.quota?.kind === 'plan')
+  && costLines(r).some((line) => line.shard === '3/5' && line.provider === 'google' && line.effort === 'high'));
+// An incremental round whose material does not fit one part's request is a full review in parts.
+const partFilesH2 = partFiles.map((file, index) => index < 2 ? partFile(file.filename, 2400, 'v2') : file);
+const partTexts = Object.fromEntries(partFilesH2.slice(0, 2).map((file) => [file.filename, file.patch.split('\n').slice(1).map((line) => line.slice(1)).join('\n')]));
+r = await scenario(reviewing, geminiEnv, toolsHead(H2, { files: partFilesH2, commits: linearTo(H2),
+  compare: { [`${H1}...${H2}`]: linearCompare(H1, H2, partFilesH2.slice(0, 2)) }, contents: partTexts, comments: partRound }));
+check('an incremental round past the part limit becomes a full review in parts', !r.error
+  && r.logs.some((line) => line.startsWith('[Lane B] plan=full reason=') && line.includes('reviewed='))
+  && r.logs.some((line) => line.startsWith('[Lane B] plan=full sharded parts='))
+  && haikuCalls(r).length >= 2 && haikuCalls(r).every((call) => !isIncremental(call) && requestChars(call) <= 120000)
+  && readState(laneBBody(r), 'B')?.mode === 'full');
+// An incremental round within the character budget but dense in CJK text is over the token estimate, so the
+// lane reviews in full, in parts.
+const cjkH2 = cjkFile('docs/notes/guide.md', 850);
+const cjkH2Text = { [cjkH2.filename]: cjkH2.patch.split('\n').slice(1).map((line) => line.slice(1)).join('\n') };
+r = await scenario(reviewing, geminiEnv, toolsHead(H2, { files: [...partFiles, cjkH2], commits: linearTo(H2),
+  compare: { [`${H1}...${H2}`]: linearCompare(H1, H2, [cjkH2]) }, contents: cjkH2Text, comments: partRound }));
+check('an incremental round over the token estimate becomes a full review in parts', !r.error
+  && (cjkH2.patch.length + cjkH2Text[cjkH2.filename].length) < 100000
+  && r.logs.some((line) => line.startsWith('[Lane B] plan=full reason=over-budget') && line.includes('reviewed='))
+  && r.logs.some((line) => line.startsWith('[Lane B] plan=full sharded parts='))
+  && haikuCalls(r).length >= 2 && haikuCalls(r).every((call) => !isIncremental(call) && estimated(call) <= 85000)
+  && readState(laneBBody(r), 'B')?.mode === 'full');
+
+// A first pass that failed only because its quota or balance ran out is held for six hours (R1): the lane
+// comment carries a mark, and automatic rounds review on the lane's normal plan until then.
+const sonnetCalls = (result) => result.captured.filter((call) => call.model === 'claude-sonnet-5-5');
+const heldMark = (body) => /<!-- ai-pr-review-first-pass-held:v1 lane=B head=([0-9a-f]{40}) at=(\S+) -->/.exec(body || '');
+const heldFiles = () => [srcFile(), testFile(), otherFile()];
+const anthropicBilling = () => reply(402, '{"type":"error","error":{"type":"billing_error","message":"insufficient credit"}}');
+r = await scenario((call) => call.url.startsWith('https://lane-b.anthropic.') ? anthropicBilling() : healthy(call), nebulaGeminiEnv,
+  atHead(H1, { files: heldFiles() }));
+const heldRound = ['A', 'B', 'C'].map((lane) => ({ body: laneComment(r, lane) }));
+const firstHeld = heldMark(heldRound[1].body);
+const sonnetCost = costLines(r).find((line) => line.model === 'claude-sonnet-5-5');
+check('a first pass that ran out of quota leaves a held mark, and Haiku reviews the round', !r.error
+  && sonnetCalls(r).length === 1 && firstHeld?.[1] === H1 && laneBBody(r).includes('status=valid')
+  && laneBBody(r).includes('首审模型 `Claude Sonnet 5.5` 因额度或余额用完未能完成')
+  && !laneBBody(r).includes('ai-pr-review-first-pass:v1') && sonnetCost?.purpose === 'first-pass' && sonnetCost.outcome === 'quota');
+const heldH2 = (comments, extra = {}) => atHead(H2, { files: [srcFile('run(user, tenant)'), testFile(), otherFile()], commits: linearTo(H2),
+  compare: { [`${H1}...${H2}`]: sinceH1 }, contents: { 'src/a.ts': srcText }, comments, ...extra });
+r = await scenario(healthy, nebulaGeminiEnv, heldH2(heldRound));
+check('within six hours an automatic round does not ask the first pass again and carries the mark', !r.error
+  && sonnetCalls(r).length === 0 && r.captured.some((call) => call.model === 'claude-haiku-5-5' && call.url.startsWith('https://lane-b.anthropic.'))
+  && heldMark(laneBBody(r))?.[1] === H1 && heldMark(laneBBody(r))?.[2] === firstHeld[2]
+  && laneBBody(r).includes('因额度或余额用完未能完成，本轮按常规计划审核')
+  && r.logs.some((line) => line.includes('the first pass failed only for a spent quota or balance')));
+const agedRound = heldRound.map((comment, index) => index !== 1 ? comment
+  : { body: comment.body.replace(firstHeld[2], new Date(Date.now() - 7 * 3600000).toISOString().replace(/\.\d{3}Z$/, 'Z')) });
+r = await scenario(healthy, nebulaGeminiEnv, heldH2(agedRound));
+check('after six hours an automatic round asks the first pass again', !r.error && sonnetCalls(r).length === 1
+  && laneBBody(r).includes('ai-pr-review-first-pass:v1 lane=B') && !heldMark(laneBBody(r)));
+r = await scenario(healthy, nebulaGeminiEnv, heldH2(heldRound, manualAt(H2)));
+check('a manual /review asks a held first pass at once', !r.error && sonnetCalls(r).length === 1 && !heldMark(laneBBody(r)));
+r = await scenario((call) => call.model === 'claude-sonnet-5-5' ? reply(503, 'unavailable') : healthy(call), nebulaGeminiEnv,
+  atHead(H1, { files: heldFiles() }));
+check('a first pass that failed for another reason leaves no mark', !r.error
+  && sonnetCalls(r).length === 1 && !heldMark(laneBBody(r)) && laneBBody(r).includes('status=valid'));
+const plantedMark = `<!-- ai-pr-review-first-pass-held:v1 lane=B head=${H1} at=${new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')} -->`;
+r = await scenario((call) => call.lane === 'B' || isHydrogen(call) || call.model === 'claude-haiku-5-5'
+  ? reply(503, `unavailable ${plantedMark}`) : healthy(call), nebulaGeminiEnv, atHead(H1, { files: heldFiles() }));
+check('a held mark in provider text never reaches the comment', !r.error && sonnetCalls(r).length === 1
+  && laneBBody(r).includes('status=diagnostic') && !heldMark(laneBBody(r)) && !laneBBody(r).includes('first-pass-held'));
 
 if (checks.some((value) => !value)) process.exitCode = 1;

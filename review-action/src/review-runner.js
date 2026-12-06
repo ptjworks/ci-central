@@ -1,10 +1,13 @@
 'use strict';
 
+const { createHash } = require('node:crypto');
 const { validateConfig, keySlotFor } = require('./index.js');
 const { readCredentials } = require('./review-credentials.js');
-const { packDiff, packIncremental, packIncrementalExtras, riskOrder, collectIssues, excerpt, enrichWorkflows } = require('./review-context.js');
-const { PROMPT_VERSION, buildSystemPrompt, reviewJsonSchema, parseReview, renderReview, renderPartialReview, reconcileFullReview } = require('./review-report.js');
-const { createStatusPublisher, quorumOutcome } = require('./review-status.js');
+const { packDiff, packIncremental, packIncrementalExtras, packShards, mergeShardPacks, shardManifest, riskOrder, collectIssues, excerpt, estimateTokens,
+  enrichWorkflows } = require('./review-context.js');
+const { PROMPT_VERSION, buildSystemPrompt, reviewJsonSchema, parseReview, renderReview, renderPartialReview, reconcileFullReview,
+  formatFileList } = require('./review-report.js');
+const { createStatusPublisher, quorumOutcome, tallyFindings } = require('./review-status.js');
 const { diffIdentity, changedSince, sinceReviewScope, encodeState, readState, collectReplies, runsRecordedModel, planLane,
   chooseIncremental, nextFindings, sinceLines, previousCoverage, reviewCoverage, INCREMENTAL_SHARE_LIMIT } = require('./review-incremental.js');
 
@@ -20,6 +23,15 @@ const CLAUDE_CACHE_MODELS = new Set(['claude-sonnet-5-5', 'claude-haiku-5-5']);
 const CLAUDE_CACHE_PROVIDERS = new Set(['anthropic', 'opencode-go', 'command-code']);
 // A slow stream is sent once more only when this much of its window is left; less cannot finish a review.
 const MIN_RESEND_WINDOW_MS = 60000;
+// A first pass that failed only because its quota or balance ran out is not asked again on every
+// commit (it fails the same way and forces a full review each time); an automatic round asks again
+// once this long has passed, and a manual /review at any time.
+const FIRST_PASS_HOLD_MS = 6 * 3600000;
+// The machine-readable record of one model request, read by the usage ledger (R1, 2026-12-06).
+const COST_RECORD = 'AI_REVIEW_COST';
+// A review in parts starts no new part this long after its first: the job stops at 70 minutes, and a part
+// started later could not finish its own window and a later route's before then. Unsent parts fail the round.
+const SHARD_START_LIMIT_MS = 35 * 60000;
 
 // A spent plan quota as the SDK client reports it, checked again here: only a known window and
 // an exact UTC timestamp ever reach a comment, never provider text.
@@ -145,7 +157,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
   const FIRST_PASS_END = '<!-- /ai-pr-review-first-pass:v1 -->';
   const firstPassPattern = /<!-- ai-pr-review-first-pass:v1 lane=([A-C]) head=([0-9a-f]{40}) model=([A-Za-z0-9._/-]{1,120}) -->\n([\s\S]*?)\n<!-- \/ai-pr-review-first-pass:v1 -->/;
   const firstPassBegin = (laneId, head, modelId) => `<!-- ai-pr-review-first-pass:v1 lane=${laneId} head=${head} model=${modelId} -->`;
-  const withoutFirstPassMarkers = (text) => String(text).replace(/<!-- \/?ai-pr-review-first-pass:v1[^>]*-->/g, '');
+  const withoutFirstPassMarkers = (text) => String(text).replace(/<!-- \/?ai-pr-review-first-pass(?:-held)?:v1[^>]*-->/g, '');
   function priorFirstPass(lane) {
     if (!lane.first_pass && !lane.routes.some((route) => route.first_pass)) return null;
     const marker = `<!-- ai-pr-review-bot:lane-${lane.id} -->`;
@@ -154,6 +166,26 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     const match = comment && firstPassPattern.exec(comment.body || '');
     return match && match[1] === lane.id ? { head: match[2], model: match[3], review: match[4] } : null;
   }
+  // A first pass that failed only for a spent quota or balance leaves this mark; for FIRST_PASS_HOLD_MS
+  // automatic rounds do not ask it again and review on the lane's normal plan.
+  const firstPassHeldPattern = /<!-- ai-pr-review-first-pass-held:v1 lane=([A-C]) head=([0-9a-f]{40}) at=(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z) -->/;
+  const firstPassHeldMark = (laneId, head, at) => `<!-- ai-pr-review-first-pass-held:v1 lane=${laneId} head=${head} at=${at} -->`;
+  function heldFirstPass(lane) {
+    if (!lane.first_pass) return null;
+    const marker = `<!-- ai-pr-review-bot:lane-${lane.id} -->`;
+    const comment = existingComments.filter((item) =>
+      item.user?.login === 'github-actions[bot]' && item.body?.startsWith(marker + '\n')).at(-1);
+    const match = comment && firstPassHeldPattern.exec(comment.body || '');
+    if (!match || match[1] !== lane.id) return null;
+    const at = Date.parse(match[3]);
+    // A mark from the future (clock skew, an edited comment) holds nothing.
+    return Number.isFinite(at) && at <= Date.now() + 60000 ? { head: match[2], at: match[3], ageMs: Date.now() - at } : null;
+  }
+  const firstPassHeld = (lane) => {
+    if (context.eventName === 'issue_comment') return null;
+    const held = heldFirstPass(lane);
+    return held && held.ageMs < FIRST_PASS_HOLD_MS ? held : null;
+  };
   // A review someone asks for by hand ("/review") is always a full review of every lane on the
   // current version: no reuse, no skip and no incremental round (Peter, 2026-10-19).
   const isManualReview = context.eventName === 'issue_comment';
@@ -221,7 +253,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     }
     const record = laneRecords.get(lane.id);
     plans.set(lane.id, planLane({ lane, state: record?.state ?? null, evidence: record?.evidence ?? null, base: pull.base.ref, fingerprint: identity.fingerprint,
-      promptVersion: PROMPT_VERSION, manual: isManualReview, firstPassDue: Boolean(lane.first_pass) && !priorFirstPass(lane) }));
+      promptVersion: PROMPT_VERSION, manual: isManualReview, firstPassDue: Boolean(lane.first_pass) && !priorFirstPass(lane) && !firstPassHeld(lane) }));
   }
   const skipReason = (state) => {
     const scope = sinceReviewScope({ commits: prCommits, reviewedHead: state.head });
@@ -314,6 +346,13 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       referencedIssues(options.issueText ?? issueContext),
       '',
       ...(options.fileList ? ['All changed file names:', options.fileList, ''] : []),
+      ...(options.shard ? [
+        `Review part ${options.shard.index} of ${options.shard.count}: this pull request is too large for one request, so this lane reviews its changed files in ${options.shard.count} parts, each in its own request. This part supplies only the files under "Changed files and patches" below; the other parts review the rest. Report findings only on files supplied in this part. When a change here relies on a file another part reviews, use the change manifest; name a cross-part risk you cannot verify from this part in limitations, with the file names.`,
+        '',
+        'Change manifest (untrusted metadata: every file this pull request changes, the part that reviews it, and up to five of its hunk headers):',
+        options.shard.manifest,
+        '',
+      ] : []),
       'Coverage manifest (untrusted metadata; omitted material was not inspected):',
       JSON.stringify({ ...contextManifest, files: pack.manifest, description: suppliedDescription.coverage }),
       '',
@@ -484,7 +523,8 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
   // the review and the current text of its files fit that budget whole; files added only because the
   // lane never reviewed them may still be cut.
   function incrementalPackFor(incremental, model, laneId) {
-    const budget = budgetOf(model);
+    // A model that reviews in parts sends no single request over its limit (planned with the lane).
+    const budget = model.shard && incremental.requestBudget ? incremental.requestBudget : budgetOf(model);
     if (!incremental.packs.has(budget)) {
       const core = packIncremental(incremental.since.changes, budget);
       const pack = incremental.extras.length ? packIncrementalExtras(core, incremental.extras, budget, fullPackFor(model).packedChars) : core;
@@ -500,11 +540,15 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
   // the round in full within its own budget instead of a cut-down incremental pack; its record says full
   // (ci-central #104 final review, option a).
   function incrementalFor(model, laneId = model.review_lane_id) {
+    // One part of a review in parts is always a full review of that part.
+    if (model.review_shard) return undefined;
     const incremental = laneId === undefined ? undefined : incrementalContexts.get(laneId);
     return incremental && incrementalPackFor(incremental, model, laneId).fits ? incremental : undefined;
   }
-  // Material for one lane and model: that lane's incremental review, or the full review.
-  function contextFor(model, laneId = model.review_lane_id) {
+  // Material for one lane and model: one part of a review in parts, that lane's incremental review, or
+  // the full review.
+  function contextFor(model, laneId = model.review_lane_id, shard = model.review_shard ?? null) {
+    if (shard) return shard;
     const incremental = incrementalFor(model, laneId);
     return incremental ? incrementalPackFor(incremental, model, laneId) : fullContextFor(model);
   }
@@ -545,7 +589,15 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       // route's own model with a smaller budget does not decide the plan: it reviews in full when it is
       // asked and the material does not fit it (incrementalFor), so a round it never serves keeps the
       // cheaper incremental review (ci-central #104 final review).
-      const sincePack = since.changes ? packIncremental(since.changes, budgetOf(lane.model)) : null;
+      // A model that reviews large changes in parts takes an incremental round only when it fits one
+      // request under its limit, with what every request carries besides the patches; otherwise the
+      // lane reviews in full, in parts (R1).
+      const fixedText = lane.model.shard ? buildSystemPrompt(calibrated(lane.model, system), lane.id, { incremental: true })
+        + fullDescription.text + issueContext + previousJson + repliesJson : '';
+      const fixedChars = lane.model.shard ? fixedText.length + 8000 : 0;
+      const requestBudget = lane.model.shard
+        ? Math.min(budgetOf(lane.model), Math.max(4000, lane.model.shard.request_chars - fixedChars)) : undefined;
+      const sincePack = since.changes ? packIncremental(since.changes, requestBudget ?? budgetOf(lane.model)) : null;
       const missingText = since.changes ? since.changes.filter((change) => change.status !== 'removed'
         && typeof change.patch === 'string' && change.patch && typeof change.full_text !== 'string').length : 0;
       const decision = !since.changes ? { incremental: false, reason: since.reason }
@@ -553,6 +605,11 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
           omitted: sincePack.omittedHunks, materialChars: sincePack.packedChars, fullMaterialChars: fullPack.packedChars });
       // Nothing inspectable changed (a binary file, say): the full review is the honest one.
       if (decision.incremental && !hasMaterial(sincePack)) Object.assign(decision, { incremental: false, reason: 'no-material' });
+      // The token limit binds too: material dense in CJK text is over it well within the character budget.
+      if (decision.incremental && lane.model.shard
+          && estimateTokens(fixedText + sincePack.text) + 3200 > lane.model.shard.request_tokens) {
+        Object.assign(decision, { incremental: false, reason: 'over-budget' });
+      }
       console.log(`[Lane ${lane.id}] plan=${decision.incremental ? 'incremental' : 'full'} reason=${decision.reason ?? 'changed'} reviewed=${state.head.slice(0, 7)}`
         + `${since.changes ? ` files=${since.changes.length}/${files.length} kind=${since.kind} since_patch_chars=${sincePatchChars}/${fullPatchChars}`
           + ` material_chars=${sincePack.packedChars}/${fullPack.packedChars} missing_text=${missingText}` : ''}`
@@ -568,7 +625,8 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
           && !coverage.supplied.has(filename) && typeof patch === 'string' && patch.trim() && riskOrder(filename) <= 2
           && !/(^|\/)(docs?|documentation)\/|\.(md|txt)$/i.test(filename)) : [];
         const replyIds = new Set(replies.items.map((reply) => reply.id));
-        incrementalContexts.set(lane.id, { state, since, replies, replyIds, previousJson, repliesJson, coverage, unchangedReview, extras, packs: new Map() });
+        incrementalContexts.set(lane.id, { state, since, replies, replyIds, previousJson, repliesJson, coverage, unchangedReview, extras,
+          requestBudget, packs: new Map() });
         initialStatus.set(lane.id, { state: 'incremental', detail: `自 ${state.head.slice(0, 7)}` });
       } else {
         plans.set(lane.id, { mode: 'full', reason: decision.reason });
@@ -594,6 +652,61 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
         JSON.stringify(items), '',
       ];
     }
+  }
+  // Reviews in parts (R1, 2026-12-06): a full review whose single request (system and user message)
+  // would be over the lane model's `shard.request_tokens` estimated tokens (estimateTokens) is split into
+  // parts by directory and dependency (packShards), each a request of its own through the lane's whole
+  // route chain, so no request reaches a provider's long-context price tier. A request under that estimate
+  // stays one request whatever its length in characters: the R1 replay split resume #656, about 91,500
+  // tokens in one request, into four parts that cost three times as much. Every part carries the same system prompt,
+  // PR description, issues and replies, a note naming its part and a manifest of every changed file.
+  const shardPlans = new Map();
+  // Lanes whose first pass was asked in this run: 'quota' when it failed only for a spent quota or balance.
+  const firstPassOutcomes = new Map();
+  for (const lane of lanes) {
+    const shard = lane.model.shard;
+    if (!shard || plans.get(lane.id).mode !== 'full') continue;
+    const systemText = buildSystemPrompt(calibrated(lane.model, system), lane.id, { incremental: false });
+    const systemChars = systemText.length;
+    const singleUser = fullContextFor(lane.model).user;
+    const singleChars = systemChars + singleUser.length;
+    const singleTokens = estimateTokens(systemText + singleUser);
+    if (singleTokens <= shard.request_tokens) continue;
+    // What every part's request carries besides its patches, with a manifest as long as the final one
+    // (part numbers aside); packShards counts each file's coverage entry itself.
+    const draftManifest = shardManifest(material, [fullPackFor(lane.model)]);
+    const fixedChars = systemChars + buildUser({ manifest: [], text: '' },
+      { shard: { index: shard.max_shards, count: shard.max_shards, manifest: draftManifest } }).length;
+    let perShard = shard.request_chars - fixedChars - 1000;
+    let packed = null;
+    let users = [];
+    for (let attempt = 0; attempt < 3 && perShard >= 4000; attempt++) {
+      packed = packShards(material, { perShard, maxShards: shard.max_shards, totalBudget: budgetOf(lane.model) });
+      const manifest = shardManifest(material, packed.shards);
+      users = packed.shards.map((pack, index) => buildUser(pack, { shard: { index: index + 1, count: packed.shards.length, manifest } }));
+      // A part must stay within both limits; a part dense in CJK text is over the token estimate long
+      // before it reaches the character limit, so the part budget shrinks by whichever is further over.
+      const largest = systemChars + Math.max(0, ...users.map((user) => user.length));
+      const largestTokens = Math.max(0, ...users.map((user) => estimateTokens(systemText + user)));
+      if (largest <= shard.request_chars && largestTokens <= shard.request_tokens) break;
+      perShard -= Math.max(largest - shard.request_chars,
+        Math.ceil(largest * (1 - shard.request_tokens / largestTokens))) + 1000;
+    }
+    // One part is the single request again; nothing to gain from a part note.
+    if (!packed || packed.shards.length < 2) {
+      console.log(`[Lane ${lane.id}] single request is ${singleChars} characters, about ${singleTokens} tokens, over ${shard.request_tokens}, but the material does not split into parts; reviewing it in one request.`);
+      continue;
+    }
+    const count = packed.shards.length;
+    const parts = packed.shards.map((pack, index) => ({ index: index + 1, count, pack, user: users[index],
+      id: createHash('sha256').update(pack.manifest.map((file) => `${file.file}:${file.supplied_hunks}/${file.total_hunks}`).join('\n')).digest('hex').slice(0, 12) }));
+    shardPlans.set(lane.id, { parts, union: packed.union, overflow: packed.overflow, singleChars });
+    console.log(`[Lane ${lane.id}] plan=full sharded parts=${count} single_request_chars=${singleChars} single_request_tokens~${singleTokens}`
+      + ` limit=${shard.request_tokens} tokens/${shard.request_chars} chars`
+      + ` part_chars=${parts.map((part) => systemChars + part.user.length).join(',')}`
+      + ` part_tokens~${parts.map((part) => estimateTokens(systemText + part.user)).join(',')} files=${packed.union.kept}/${files.length}`
+      + ` omitted_hunks=${packed.union.omittedHunks} overflow_files=${packed.overflow.files.length} overflow_hunks=${packed.overflow.hunks}`);
+    initialStatus.set(lane.id, { state: 'running', detail: `分 ${count} 片审核` });
   }
   const lanesToReview = lanes.filter((lane) => ['full', 'incremental'].includes(plans.get(lane.id).mode));
   statusPublisher = publisherFor();
@@ -807,6 +920,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     let slowChars = null;
     let quota = null;
     let legacy = false;
+    let requestChars = null;
     try {
       const credentials = credentialsFor(route.credentialLane, route.provider);
       const apiKey = credentials.keys[route.keyIndex ?? 0];
@@ -873,6 +987,9 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       const protocol = protocolOf(lane, model);
       // The direct generateContent request cannot use a proxy, so a proxied Google request streams instead.
       legacy = legacyGoogle(lane, model) && !proxyUrl;
+      const legacyBody = legacy ? JSON.stringify(googlePayload({ ...model, review_lane_id: lane.id })) : null;
+      const payload = legacy ? null : sdkPayload(lane, model, route);
+      requestChars = legacy ? legacyBody.length : JSON.stringify(payload).length;
       response = legacy ? await fetch(`${credentials.baseUrl}/models/${encodeURIComponent(model.id)}:generateContent`, {
         method: 'POST',
         redirect: 'error',
@@ -883,7 +1000,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
           accept: 'application/json',
           'user-agent': 'GitHubActions-AI-PR-Review',
         },
-        body: JSON.stringify(googlePayload({ ...model, review_lane_id: lane.id })),
+        body: legacyBody,
       }) : await requestChatCompletion({
         apiKey,
         baseURL: protocol === 'google-generate-content' ? goGoogleBase(credentials.baseUrl) : credentials.baseUrl,
@@ -891,7 +1008,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
         proxyUrl,
         sessionId: goRoute
           ? `${owner}-${repo}-pr-${pullNumber}-lane-${lane.id}${sessionSuffix}` : undefined,
-        payload: sdkPayload(lane, model, route),
+        payload,
         signal: controller.signal,
         timeoutMs: windowMs,
         ...(slowStream ? { slowStream } : {}),
@@ -936,7 +1053,44 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     }
     return { response, responseText, requestError, attempts: attempt, failureKind: usable ? '' : failure.kind,
       unserved: !usable && unserved, httpStatus: response?.status ?? httpStatus, retryAfterMs, localDeadline, elapsedMs, errorCode,
-      quota: usable ? null : quota, windowMs, slowChars: usable ? null : slowChars, legacy };
+      quota: usable ? null : quota, windowMs, slowChars: usable ? null : slowChars, legacy, requestChars, startedAt };
+  }
+
+  // One line per model request for the usage ledger (R1): who was asked, for what, how large the request
+  // was and what came back. It carries no key, prompt or review text; `usage` is the provider's own
+  // object (Go's includes its allowance), capped in size. Step 5 on Go reports no usage, so the ledger
+  // estimates it from request_chars, content_chars and reasoning_chars.
+  let costSequence = 0;
+  function recordCost({ lane, shard, purpose, mode, route, via, resend, served, outcome, verdict }) {
+    let usage = null;
+    let contentChars = null;
+    let reasoningChars = null;
+    try {
+      const body = JSON.parse(outcome.responseText);
+      usage = body?.usage ?? body?.usageMetadata ?? null;
+      const message = body?.choices?.[0]?.message;
+      if (message) {
+        contentChars = typeof message.content === 'string' ? message.content.length : 0;
+        reasoningChars = Number.isFinite(body.reasoning_chars) ? body.reasoning_chars
+          : typeof message.reasoning_content === 'string' ? message.reasoning_content.length : 0;
+      } else if (Array.isArray(body?.candidates)) {
+        const parts = body.candidates[0]?.content?.parts ?? [];
+        contentChars = parts.filter((part) => part?.thought !== true).reduce((sum, part) => sum + (part?.text?.length ?? 0), 0);
+        reasoningChars = parts.filter((part) => part?.thought === true).reduce((sum, part) => sum + (part?.text?.length ?? 0), 0);
+      }
+    } catch { /* No JSON body: the request failed before a response. */ }
+    if (usage !== null && JSON.stringify(usage).length > 4000) usage = { truncated: true };
+    console.log(`${COST_RECORD} ${JSON.stringify({ v: 1, id: `${context.runId}-${lane.id}-${++costSequence}`,
+      at: new Date(outcome.startedAt ?? Date.now()).toISOString(), repo: `${owner}/${repo}`, pr: pullNumber, run: context.runId,
+      head: reviewHeadSha.slice(0, 7), lane: lane.id, purpose, mode, shard: shard ? `${shard.index}/${shard.count}` : null,
+      shard_id: shard?.id ?? null, model: route.modelId, lane_model: lane.model.id, provider: route.provider,
+      key: (route.keyIndex ?? 0) + 1, route: via ? 'cross' : resend ? 'resend' : 'own', request_chars: outcome.requestChars ?? null,
+      status: outcome.httpStatus ?? null, outcome: verdict, elapsed_ms: outcome.elapsedMs, content_chars: contentChars,
+      reasoning_chars: reasoningChars, usage, usage_source: usage ? 'provider' : 'none',
+      effort: served.reasoning_effort ?? served.effort ?? served.thinking_level ?? null, error_code: outcome.errorCode || null,
+      // A spent plan or balance, as the SDK client verified it: which window and when it resets, never provider text.
+      quota: outcome.quota ? { kind: outcome.quota.credit ? 'credit' : 'plan', window: outcome.quota.window ?? null, reset_at: outcome.quota.resetAt ?? null } : null,
+      tier: null })}`);
   }
 
   // A later route of the lane: the same model on another provider, through the slot that holds
@@ -961,6 +1115,9 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
   function validateAndRender(lane, text, model, complete, finishReason) {
     const supplied = contextFor(model, lane.id).pack;
     if (!complete) return { text: renderPartialReview(text, { ...supplied, textPatchFiles, issues: issues.manifest, finishReason }) };
+    // One part of a review in parts is checked against exactly its own pack; the parts are merged,
+    // numbered and rendered together once all have answered (requestShardedReview).
+    if (model.review_shard) return { report: parseReview(text, supplied, {}) };
     const incremental = incrementalFor(model, lane.id);
     const report = parseReview(text, supplied, incremental ? { previous: incremental.state.findings, replyIds: incremental.replyIds, removedFiles } : {});
     const state = laneRecords.get(lane.id)?.state;
@@ -1003,7 +1160,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       console.log(`[Lane ${lane.id}/${model.id}] api=generateContent finish_reason=${finishReason} contentLen=${content.length} thoughtTokens=${reasoningUnit ? reasoningLength : 'not-reported'} usage=${JSON.stringify(usage)}`);
       const complete = normalizedFinishReason === 'stop';
       const rendered = content ? validateAndRender(lane, content, model, complete, normalizedFinishReason) : null;
-      return { review: rendered?.text ?? '', record: rendered?.record, reasoningLength, reasoningUnit, complete, finishReason: normalizedFinishReason || 'missing' };
+      return { review: rendered?.text ?? '', record: rendered?.record, report: rendered?.report, reasoningLength, reasoningUnit, complete, finishReason: normalizedFinishReason || 'missing' };
     }
     const choice = payload?.choices?.[0];
     const message = choice?.message;
@@ -1028,10 +1185,10 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     const rendered = review ? validateAndRender(lane, review, model, complete, normalizedFinishReason) : null;
     // A zero count next to streamed thinking text is a missing count, not "no thinking".
     if (reasoningTokens !== undefined && (reasoningTokens > 0 || !reasoningLength)) {
-      return { review: rendered?.text ?? '', record: rendered?.record, reasoningLength: reasoningTokens,
+      return { review: rendered?.text ?? '', record: rendered?.record, report: rendered?.report, reasoningLength: reasoningTokens,
         reasoningUnit: 'tokens', complete, finishReason: normalizedFinishReason || 'missing' };
     }
-    return { review: rendered?.text ?? '', record: rendered?.record, reasoningLength,
+    return { review: rendered?.text ?? '', record: rendered?.record, report: rendered?.report, reasoningLength,
       reasoningUnit: reasoningLength ? 'chars' : null, complete, finishReason: normalizedFinishReason || 'missing' };
   }
 
@@ -1043,12 +1200,21 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
   // it reported a spent plan quota. A first route with slow_resend (Go only) stops a stream whose
   // output over its first after_ms is below min_chars_per_second and sends the same request once
   // more to that route, on the same key, with the rest of the window and no second check.
-  async function requestReview(lane) {
+  // `shard` is one part of a review in parts: the same chain of routes, on that part's material only.
+  async function requestReview(lane, shard = null) {
     const model = lane.model;
-    const firstPass = lane.first_pass && !priorFirstPass(lane) ? lane.first_pass : null;
+    const firstPass = !shard && lane.first_pass && !priorFirstPass(lane) && !firstPassHeld(lane) ? lane.first_pass : null;
     if (firstPass) {
       console.log(`[Lane ${lane.id}] this PR has no first-pass review yet; ${firstPass.id} leads, and later commits go to ${model.id}.`);
+    } else if (!shard && lane.first_pass && !priorFirstPass(lane)) {
+      const held = firstPassHeld(lane);
+      console.log(`[Lane ${lane.id}] the first pass failed only for a spent quota or balance at ${held.at}; automatic rounds do not ask it again for ${FIRST_PASS_HOLD_MS / 3600000} h (a manual /review does).`);
     }
+    // Parts of one lane run side by side; each status row names its part.
+    const update = (laneId, state, served = null, detail = null) => statusPublisher.update(laneId, state, served,
+      shard ? [`第 ${shard.index}/${shard.count} 片`, detail].filter(Boolean).join('：') : detail);
+    // The part's material travels with the model object to the payload builders and the evidence check.
+    const withShard = (current) => shard ? { ...current, review_shard: shard } : current;
     const chain = [...(firstPass ? [firstPass] : []), model];
     const [first, ...rest] = lane.routes;
     const later = rest.filter((route) => !route.when);
@@ -1057,7 +1223,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     // stops the lane too, even when an earlier route uses another slot: that slot also holds the
     // lane's later and paid routes, so the lane says so at once instead of losing them unseen.
     const credentials = credentialsFor(lane.id, reviewConfig.key_slots[lane.id][0]);
-    if (!chain.some((current) => hasMaterial(contextFor(current, lane.id).pack))) {
+    if (!chain.some((current) => hasMaterial(contextFor(current, lane.id, shard).pack))) {
       return { lane, servedBy: null, reasoningLength: 0, status: 'diagnostic',
         review: '> AI review was not generated.\n\nNo complete inspectable text patch was supplied. No model request was sent; binary, unavailable or omitted patches cannot establish review evidence.' };
     }
@@ -1145,7 +1311,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     // key of that slot after an account failure, then, for the lane's model on its first route, the
     // later routes.
     async function attemptModel(model, stage) {
-      const supplied = contextFor(model, lane.id).pack;
+      const supplied = contextFor(model, lane.id, shard).pack;
       if (!supplied.coverage.some(file => file.patch_available && file.supplied_hunks)) {
         onlyQuota = false;
         if (!stage.lastResort) primaryNonQuota = true;
@@ -1168,9 +1334,9 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
         }
         if (via) {
           console.log(`[Lane ${lane.id}/${model.id}] no usable review from ${first.provider}; sending the same request once to ${via.modelId} on ${via.provider} through the Lane ${via.credentialLane} secret slot.`);
-          await statusPublisher.update(lane.id, via.label ? 'cross_model' : 'cross', `${via.modelId} @ ${via.provider}`, ownQuota?.status);
+          await update(lane.id, via.label ? 'cross_model' : 'cross', `${via.modelId} @ ${via.provider}`, ownQuota?.status);
         }
-        if (from) await statusPublisher.update(lane.id, 'account', `${model.id} @ key ${key + 1}`);
+        if (from) await update(lane.id, 'account', `${model.id} @ key ${key + 1}`);
         const route = via ?? stage.route(model, key);
         const servedKey = !via && stage.keyCount > 1 ? { index: key, count: stage.keyCount, from } : null;
         const servedVia = via ?? (stage.lastResort ? { ...route, lastResort: true } : null);
@@ -1186,7 +1352,9 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
         const resendWindowMs = resend ? Math.max(1, resend.endsAt - Date.now()) : undefined;
         // The model this request serves: the lane's, or the one a later route brings.
         const served = via?.model ?? model;
-        const outcome = await callModel(lane, served, { route,
+        const purpose = model === stage.firstPass ? 'first-pass' : 'review';
+        const mode = !shard && incrementalFor(served, lane.id) ? 'incremental' : 'full';
+        const outcome = await callModel(lane, withShard(served), { route,
           ...(resend ? { windowMs: resendWindowMs, spentMs: resend.totalMs - resendWindowMs, sessionSuffix: '-resend' } : {}),
           ...(checkSlow ? { slowStream: { afterMs: first.slow_resend.after_ms, minCharsPerSecond: first.slow_resend.min_chars_per_second } } : {}) });
         const attemptLabel = via ? `${model.id} via ${via.provider} ${via.modelId}`
@@ -1212,8 +1380,9 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
         if (quotaNote && !quotaNotes.some((note) => note.key === quotaKey)) quotaNotes.push({ key: quotaKey, provider: route.provider, ...quotaNote });
         if (response?.ok && !requestError && failureKind !== 'gateway-blocked') {
           try {
-            const { review, record, reasoningLength, reasoningUnit, complete, finishReason } = extractReview(lane, served, responseText, outcome.legacy);
-            if (review && complete) {
+            const { review, record, report, reasoningLength, reasoningUnit, complete, finishReason } = extractReview(lane, withShard(served), responseText, outcome.legacy);
+            if ((review || report) && complete) {
+              recordCost({ lane, shard, purpose, mode, route, via, resend, served, outcome, verdict: 'valid' });
               return {
                 lane,
                 servedBy: model,
@@ -1232,6 +1401,8 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
                 reasoningUnit,
                 firstPass: model === stage.firstPass,
                 record,
+                // One part's evidence-checked report, merged with the other parts' (requestShardedReview).
+                report,
                 status: 'valid',
               };
             }
@@ -1260,6 +1431,9 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
             console.log(`[Lane ${lane.id}/${route.modelId}] report rejected: ${error?.message?.startsWith('Review contract:') ? error.message : 'invalid report envelope'}`);
           }
         }
+        recordCost({ lane, shard, purpose, mode, route, via, resend, served, outcome,
+          verdict: outcome.quota ? 'quota' : lastFailureKind === 'report-invalid' ? 'invalid' : lastOutcome ? 'incomplete'
+            : outcome.slowChars !== null ? 'slow' : 'failed' });
         const slowText = outcome.slowChars !== null
           ? `stream too slow (${outcome.slowChars} chars/s over the first ${Math.round(first.slow_resend.after_ms / 1000)} s), stopped after ${Math.round(outcome.elapsedMs / 1000)} s` : '';
         const remainingMs = outcome.windowMs - outcome.elapsedMs;
@@ -1269,7 +1443,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
           slowResendsLeft -= 1;
           tried.push(`${attemptLabel} -> ${slowText} (${attempts ?? 0} attempt(s))`);
           console.log(`[Lane ${lane.id}/${model.id}] ${route.provider} streamed ${outcome.slowChars} chars/s over the first ${Math.round(first.slow_resend.after_ms / 1000)} s, below ${first.slow_resend.min_chars_per_second}; sending the same request once more to ${route.provider} with the remaining ${Math.round(remainingMs / 1000)} s.`);
-          await statusPublisher.update(lane.id, 'slow_resend', `${model.id} @ ${route.provider}`);
+          await update(lane.id, 'slow_resend', `${model.id} @ ${route.provider}`);
           steps.push({ key, resend: { endsAt, totalMs: outcome.windowMs, slow: { charsPerSecond: outcome.slowChars, provider: route.provider } } });
           continue;
         }
@@ -1318,9 +1492,12 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     };
     for (const current of chain) {
       // After a first pass that could not serve, the model is the lane's normal path, not a fallback.
-      if (current !== chain[0]) await statusPublisher.update(lane.id, 'running', current.id);
+      if (current !== chain[0]) await update(lane.id, 'running', current.id);
       const served = await attemptModel(current, ownStage);
       if (served) return served;
+      // A first pass that failed only because its quota or balance ran out is held for a while: the
+      // lane comment carries a mark, and automatic rounds review on the lane's normal plan until then.
+      if (current === firstPass) firstPassOutcomes.set(lane.id, primaryHadQuota && !primaryNonQuota && !bestPartial ? 'quota' : 'tried');
     }
 
     // The paid route (the owner's decision, 2026-11-03): a paid API asked only when every plan
@@ -1345,7 +1522,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
         };
         for (const current of [lastFirst, paid.model ?? model].filter(Boolean)) {
           console.log(`[Lane ${lane.id}] ${plans.join(' and ')} all report a spent quota; the last resort sends the review to ${current.id} on ${paid.provider} through the Lane ${resort.credentialLane} secret slot${current === lastFirst ? ' as this PR\'s first pass' : ''}.`);
-          await statusPublisher.update(lane.id, 'last_resort', `${current.id} @ ${paid.provider}`);
+          await update(lane.id, 'last_resort', `${current.id} @ ${paid.provider}`);
           const served = await attemptModel(current, resortStage);
           if (served) return served;
         }
@@ -1428,6 +1605,112 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       routeDetail: routeNotes.map((note) => note.text).join('；'), onlyQuota: allQuota && !unprovisioned };
   }
 
+  // A review in parts (R1): each part goes through requestReview on its own material, `concurrency` at a
+  // time. All parts valid: their checked reports are merged into one and numbered, reconciled and recorded
+  // as one full review. Some valid: the valid parts are published as a partial review that does not count
+  // for the quorum and records nothing. None valid: a diagnostic, quota-only only when every part failed
+  // only for a spent quota or balance.
+  async function requestShardedReview(lane, sharded) {
+    const { parts, overflow } = sharded;
+    const count = parts.length;
+    const results = new Array(count);
+    let next = 0;
+    const startedAt = Date.now();
+    const worker = async () => {
+      while (next < count) {
+        const index = next++;
+        if (Date.now() - startedAt > SHARD_START_LIMIT_MS) {
+          console.log(`[Lane ${lane.id}] part ${index + 1}/${count} not sent: ${SHARD_START_LIMIT_MS / 60000} minutes have passed since the first part.`);
+          results[index] = { lane, servedBy: null, status: 'diagnostic', reasoningLength: 0, routeDetail: '时间不够，未发送',
+            review: `> 本片没有发送：距第一片开始已超过 ${SHARD_START_LIMIT_MS / 60000} 分钟，再发会超过作业时限。` };
+          continue;
+        }
+        try {
+          results[index] = await requestReview(lane, parts[index]);
+        } catch (error) {
+          console.log(`[Lane ${lane.id}] part ${index + 1}/${count} threw: ${String(error?.message || error).slice(0, 300)}`);
+          results[index] = { lane, servedBy: null, status: 'diagnostic', reasoningLength: 0, routeDetail: '运行出错',
+            review: '> 本片审核运行出错，见本次运行日志。' };
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(lane.model.shard.concurrency, count) }, worker));
+    const valid = parts.map((part, index) => ({ part, result: results[index] })).filter(({ result }) => result.status === 'valid' && result.report);
+    const failed = parts.map((part, index) => ({ part, result: results[index] })).filter(({ result }) => !(result.status === 'valid' && result.report));
+    const filesOf = (part) => part.pack.coverage.filter((file) => file.supplied_hunks).map((file) => file.file);
+    const why = (result) => result.status === 'partial' ? '输出不完整' : result.routeDetail || '未产生可用审核';
+    const shardInfo = { count, overflow };
+    if (!valid.length) {
+      const routeDetail = [...new Set(results.map((result) => result.routeDetail).filter(Boolean))].join('；');
+      const review = [
+        '> AI review was not generated.',
+        '',
+        `本轮按目录和依赖分成 ${count} 片审核，没有一片产生可用审核。`,
+        ...parts.flatMap((part, index) => ['', `### 第 ${part.index}/${count} 片（${formatFileList(filesOf(part))}）`, '',
+          withoutFirstPassMarkers(results[index].review || '')]),
+      ].join('\n');
+      return { lane, servedBy: null, review, reasoningLength: 0, status: 'diagnostic', sharded: shardInfo,
+        routeDetail: `${count} 片均未生成${routeDetail ? `：${routeDetail}` : ''}`,
+        onlyQuota: results.every((result) => result.status === 'diagnostic' && result.onlyQuota === true) };
+    }
+    const label = (part) => `第 ${part.index} 片`;
+    const merged = {
+      summary: valid.map(({ part, result }) => `${label(part)}：${result.report.summary}`).join(' '),
+      reviewed_files: [...new Set(valid.flatMap(({ result }) => result.report.reviewed_files))],
+      findings: valid.flatMap(({ result }) => result.report.findings),
+      limitations: [
+        ...valid.flatMap(({ part, result }) => result.report.limitations.map((item) => `${label(part)}：${item}`)),
+        ...(overflow.files.length ? [`分片数已到上限，${overflow.files.length} 个文件的 ${overflow.hunks} 个 hunk 未提供给任何一片：${overflow.files.slice(0, 20).join('、')}${overflow.files.length > 20 ? ' 等' : ''}。`] : []),
+      ],
+      unverified_findings: valid.flatMap(({ result }) => result.report.unverified_findings),
+      unverified_count: valid.reduce((sum, { result }) => sum + result.report.unverified_count, 0),
+    };
+    const supplied = mergeShardPacks(material, valid.map(({ part }) => part.pack));
+    // Thinking adds up per unit; parts served by different models may report different units.
+    const thinking = new Map();
+    for (const { result } of valid) if (result.reasoningUnit) thinking.set(result.reasoningUnit, (thinking.get(result.reasoningUnit) ?? 0) + result.reasoningLength);
+    const thinkingText = thinking.size ? [...thinking].map(([unit, length]) => `${length} ${unit}`).join(' + ') : null;
+    // Parts that a later route, another key or a resend served are named one by one.
+    const notes = valid.flatMap(({ part, result }) => {
+      if (result.servedVia) {
+        return [`${label(part)}在 \`${ownProvider(lane)}\` 上未产生可用审核${result.ownQuota ? `（${result.ownQuota.banner}）` : ''}，由${result.servedVia.label
+          ? `兜底模型 \`${result.servedVia.label}\`` : '同一模型'}经 \`${result.servedVia.provider}\`（Lane ${result.servedVia.credentialLane} 的固定 Secret 槽位）生成`];
+      }
+      if (result.servedKey?.from) {
+        return [`${label(part)}的第 ${result.servedKey.from.index + 1} 把 key 未能服务（${result.servedKey.from.reason}），由同一 Secret 槽位的第 ${result.servedKey.index + 1} 把 key 生成`];
+      }
+      return result.slowResend ? [`${label(part)}的首次请求在 \`${result.slowResend.provider}\` 上输出过慢，由同一模型的一次重发生成`] : [];
+    });
+    const first = valid[0].result;
+    const sameRoute = valid.every(({ result }) => result.servedVia?.provider === first.servedVia?.provider
+      && result.servedVia?.modelId === first.servedVia?.modelId);
+    const common = { lane, servedBy: lane.model, servedVia: sameRoute ? first.servedVia : null, servedModel: sameRoute ? first.servedModel : lane.model,
+      reasoningLength: 0, reasoningUnit: null, thinkingText, sharded: { ...shardInfo, valid: valid.length, notes } };
+    if (failed.length) {
+      const review = [
+        `> ⚠️ 本轮按目录和依赖分成 ${count} 片审核，其中 ${failed.length} 片未产生可用审核；下面只是其余 ${valid.length} 片的结论，不计入 quorum，也不作为下一轮的比较基准。`,
+        '',
+        renderReview(merged, { ...supplied, textPatchFiles, issues: issues.manifest }),
+        '',
+        '### 未完成的分片',
+        '',
+        ...failed.map(({ part, result }) => `- 第 ${part.index}/${count} 片：${why(result)}。文件：${formatFileList(filesOf(part))}`),
+      ].join('\n');
+      return { ...common, review, status: 'partial' };
+    }
+    const state = laneRecords.get(lane.id)?.state;
+    let previous = [];
+    if (runsRecordedModel(lane, state)) {
+      const reconciled = reconcileFullReview(merged.findings, state.findings, fileStatuses);
+      previous = reconciled.previous;
+      merged.carriedOpen = reconciled.carriedOpen;
+      merged.droppedIds = reconciled.droppedIds;
+    }
+    const record = nextFindings({ previous, statuses: [], fresh: merged.findings, laneId: lane.id, next: state?.next ?? 1, head: reviewHeadSha });
+    record.coverage = reviewCoverage(identity, supplied, merged.reviewed_files, undefined);
+    return { ...common, review: renderReview(merged, { ...supplied, textPatchFiles, issues: issues.manifest }), record, status: 'valid' };
+  }
+
   // Context collection can take long enough for another push to land. Re-read the
   // head immediately before dispatch so neither full-context reviewer spends tokens
   // on a commit that is no longer current.
@@ -1451,7 +1734,8 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
   const quotaLaneIds = new Set();
   async function reviewAndPublish(lane) {
     const laneModel = lane.model;
-    const result = await requestReview(lane);
+    const sharded = shardPlans.get(lane.id);
+    const result = sharded ? await requestShardedReview(lane, sharded) : await requestReview(lane);
     // Each lane validates freshness immediately before its own publication.
     // A slow lane must never delay an already-completed review.
     const { data: publishPull } = await github.rest.pulls.get({ owner, repo, pull_number: pullNumber });
@@ -1470,15 +1754,33 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     // Only a valid first-pass review is marked; later reviews carry it, folded and unchanged.
     const isFirstPass = firstPass === true && status === 'valid';
     const prior = isFirstPass ? null : priorFirstPass(lane);
-    const modelLine = crossLabel
+    const parts = result.sharded;
+    const modelLine = (crossLabel
       ? `Lane ${lane.id}: ${servedModelId} via ${servedVia.provider} (${servedBy.id} on ${ownProvider(lane)} unavailable)`
-      : `Lane ${lane.id}: ${servedBy?.id ?? laneModel.id}${isFirstPass ? ' (first pass)' : ''}${viaText}`;
+      : `Lane ${lane.id}: ${servedBy?.id ?? laneModel.id}${isFirstPass ? ' (first pass)' : ''}${viaText}`)
+      + (parts ? ` · ${parts.count} parts` : '');
+    // A first pass held after a spent quota or balance: this run's failure writes the mark, a run that
+    // did not ask the first pass carries the earlier mark with its time, anything else drops it.
+    const firstPassOutcome = firstPassOutcomes.get(lane.id);
+    const heldBefore = lane.first_pass && firstPassOutcome === undefined && !isFirstPass && !prior ? heldFirstPass(lane) : null;
+    const heldLine = !lane.first_pass || isFirstPass || prior ? []
+      : firstPassOutcome === 'quota' ? [firstPassHeldMark(lane.id, reviewHeadSha, reviewedAt)]
+        : heldBefore ? [firstPassHeldMark(lane.id, heldBefore.head, heldBefore.at)] : [];
+    const holdHours = FIRST_PASS_HOLD_MS / 3600000;
     const banner = [
-      ...(servedVia?.lastResort ? [`> ℹ️ Lane ${lane.id} 的两家套餐额度都已用完（${result.lastResortReason}），本条 review 由最后兜底 \`${servedBy.label}\` 经 \`${servedVia.provider}\`（Lane ${servedVia.credentialLane} 的固定 Secret 槽位）生成。`]
+      ...(parts && status !== 'diagnostic' ? [`> ℹ️ 本 PR 的改动超过单次请求的上限，本轮按目录和依赖分成 ${parts.count} 片审核，每片单独请求，结论合并在下面。`,
+        ...parts.notes.map((note) => `> ℹ️ ${note}。`)]
+      : parts ? []
+      : servedVia?.lastResort ? [`> ℹ️ Lane ${lane.id} 的两家套餐额度都已用完（${result.lastResortReason}），本条 review 由最后兜底 \`${servedBy.label}\` 经 \`${servedVia.provider}\`（Lane ${servedVia.credentialLane} 的固定 Secret 槽位）生成。`]
         : servedVia ? [`> ℹ️ Lane ${lane.id} 的 \`${servedBy.label}\` 在 \`${ownProvider(lane)}\` 上未产生可用审核${result.ownQuota ? `（${result.ownQuota.banner}）` : ''}，本条 review 由${crossLabel ? `兜底模型 \`${crossLabel}\` ` : '同一模型'}经 \`${servedVia.provider}\`（Lane ${servedVia.credentialLane} 的固定 Secret 槽位）生成。`] : []),
       ...(servedKey?.from ? [`> ℹ️ Lane ${lane.id} 的第 ${servedKey.from.index + 1} 把 key 未能服务（${servedKey.from.reason}），本条 review 由同一模型经同一 Secret 槽位的第 ${servedKey.index + 1} 把 key 生成。`] : []),
       ...(result.slowResend ? [`> ℹ️ Lane ${lane.id} 第一次请求在 \`${result.slowResend.provider}\` 上输出过慢（${result.slowResend.charsPerSecond} 字符/秒），已中止；本条 review 来自同一模型在同一供应商上的一次重发。`] : []),
     ];
+    if (firstPassOutcome === 'quota' && !isFirstPass) {
+      banner.push(`> ℹ️ 首审模型 \`${lane.first_pass.label}\` 因额度或余额用完未能完成；${holdHours} 小时内的自动轮次不再请求首审，按常规计划审核，评论 \`/review\` 可随时重试。`);
+    } else if (heldBefore && firstPassHeld(lane)) {
+      banner.push(`> ℹ️ 首审模型 \`${lane.first_pass.label}\` 于 \`${heldBefore.at}\` 因额度或余额用完未能完成，本轮按常规计划审核；${holdHours} 小时后的自动轮次会再试，评论 \`/review\` 可随时重试。`);
+    }
     if (isFirstPass) {
       banner.push(`> ℹ️ 这是本 PR 的首次审核，由 \`${servedBy.label}\` 完成；后续提交由 \`${laneModel.label}\` 审核，本条首审会折叠保留在评论底部。`);
     }
@@ -1506,7 +1808,8 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       ...(result.record.lossy ? { lossy: true } : {}) }
       : laneRecords.get(lane.id)?.state ?? null;
     const recordLine = record ? [encodeState(record)] : [];
-    const servedLabel = servedBy && servedVia ? `${servedModelId} via ${servedVia.provider}` : servedModelId;
+    const servedLabel = (servedBy && servedVia ? `${servedModelId} via ${servedVia.provider}` : servedModelId)
+      + (parts && servedBy ? ` · ${parts.count} 片${parts.notes.length ? `（${parts.notes.length} 片另行服务）` : ''}` : '');
     const priorLabel = prior && ([lane.first_pass, ...lane.routes.map((route) => route.first_pass)].find((model) => model?.id === prior.model)?.label ?? prior.model);
     const carried = (content) => prior ? ['',
       `<details><summary>首审 · ${priorLabel} · 提交 ${prior.head.slice(0, 7)}</summary>`, '',
@@ -1516,15 +1819,16 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     const compose = (main, carriedContent) => [
       `<!-- ai-pr-review-bot:lane-${lane.id} -->`,
       `<!-- ai-pr-review-evidence:v2 lane=${lane.id} head=${reviewHeadSha} workflow=${workflowSha} status=${status} -->`,
+      ...heldLine,
       ...recordLine,
-      `## AI PR Review · Lane ${lane.id} · ${crossLabel ?? servedBy?.label ?? laneModel.label}${isFirstPass ? ' · 首审' : ''}${incremental ? ' · 增量' : ''}`,
+      `## AI PR Review · Lane ${lane.id} · ${crossLabel ?? servedBy?.label ?? laneModel.label}${isFirstPass ? ' · 首审' : ''}${incremental ? ' · 增量' : ''}${parts ? ` · 分 ${parts.count} 片` : ''}`,
       '',
       `> 审核提交：\`${reviewedHeadShortSha}\` · 更新时间：\`${reviewedAt}\` · 此评论会随 PR 新提交原地更新 · [Run](${runUrl})`,
       '',
       ...banner,
       ...(isFirstPass ? [firstPassBegin(lane.id, reviewHeadSha, servedBy.id), main, FIRST_PASS_END] : [main]),
       '',
-      `<sub>${modelLine} · Thinking: ${reasoningUnit ? `${reasoningLength} ${reasoningUnit}` : 'not reported'} · Commit: ${reviewedHeadShortSha} · [Run](${runUrl})</sub>`,
+      `<sub>${modelLine} · Thinking: ${result.thinkingText ?? (reasoningUnit ? `${reasoningLength} ${reasoningUnit}` : 'not reported')} · Commit: ${reviewedHeadShortSha} · [Run](${runUrl})</sub>`,
       ...carried(carriedContent),
     ].join('\n');
     // GitHub rejects comments over 65536 characters. The marker must survive so the PR never
@@ -1571,7 +1875,9 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       await statusPublisher.update(lane.id, status === 'valid' ? 'complete' : status === 'partial' ? 'partial' : result.onlyQuota ? 'quota' : 'failed',
         servedLabel, status === 'diagnostic' ? result.routeDetail || null
           : incremental ? `增量审核，自 ${incremental.state.head.slice(0, 7)}`
-            : fullInstead ? '增量材料超出兜底模型预算，完整审核' : null, statusCoverage(result.record?.coverage));
+            : fullInstead ? '增量材料超出兜底模型预算，完整审核'
+              : parts ? `分 ${parts.count} 片审核${status === 'partial' ? `，${parts.valid}/${parts.count} 片有效` : ''}` : null, statusCoverage(result.record?.coverage),
+        status === 'valid' ? tallyFindings(result.record, laneRecords.get(lane.id)?.state?.next ?? 1) : null);
       console.log(`${currentComment ? 'Updated' : 'Created'} AI PR Review comment ${publishedComment.id} for Lane ${lane.id} with status=${status}.`);
     } catch (error) {
       // One failed comment must not swallow the others.
