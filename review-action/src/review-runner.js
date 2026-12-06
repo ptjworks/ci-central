@@ -222,7 +222,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
   if (!isManualReview && reusableLaneIds.size) {
     for (const id of reusableLaneIds) {
       const { state } = laneRecords.get(id);
-      initialStatus.set(id, { state: 'reused', served: recordedServed(state), coverage: recordedCoverage(state) });
+      initialStatus.set(id, { state: 'reused', served: recordedServed(state), coverage: recordedCoverage(state), record: state });
     }
     console.log(`Reusable valid review evidence for ${reviewHeadSha.slice(0, 7)}: ${[...reusableLaneIds].sort().map((lane) => `Lane ${lane}`).join(', ')}.`);
   }
@@ -276,7 +276,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     const why = skipReason(state);
     const central = `中央版本 ${state.workflow.slice(0, 7)}${state.workflow === workflowSha ? '' : `（当前 ${workflowSha.slice(0, 7)}）`}`;
     initialStatus.set(lane.id, { state: 'unchanged', served: recordedServed(state) ?? state.model,
-      detail: `提交 ${state.head.slice(0, 7)} 的审核，${central}；PR 自身改动未变，${why}`, coverage: recordedCoverage(state) });
+      detail: `提交 ${state.head.slice(0, 7)} 的审核，${central}；PR 自身改动未变，${why}`, coverage: recordedCoverage(state), record: state });
     console.log(`[Lane ${lane.id}] plan=skip reason=unchanged reviewed=${state.head.slice(0, 7)} workflow=${state.workflow.slice(0, 7)} (${why}); the PR's own diff is identical, so no model is called.`);
   }
   if (lanes.every((lane) => ['reuse', 'skip'].includes(plans.get(lane.id).mode))) {
@@ -1907,7 +1907,8 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
           : incremental ? `增量审核，自 ${incremental.state.head.slice(0, 7)}`
             : fullInstead ? '增量材料超出兜底模型预算，完整审核'
               : parts ? `分 ${parts.count} 片审核${status === 'partial' ? `，${parts.valid}/${parts.count} 片有效` : ''}` : null, statusCoverage(result.record?.coverage),
-        status === 'valid' ? tallyFindings(result.record, laneRecords.get(lane.id)?.state?.next ?? 1, { full: !incremental }) : null);
+        status === 'valid' ? tallyFindings(result.record, laneRecords.get(lane.id)?.state?.next ?? 1, { full: !incremental }) : null,
+        status === 'valid' ? result.record : null);
       console.log(`${currentComment ? 'Updated' : 'Created'} AI PR Review comment ${publishedComment.id} for Lane ${lane.id} with status=${status}.`);
     } catch (error) {
       // One failed comment must not swallow the others.

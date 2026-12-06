@@ -2298,6 +2298,21 @@ for (const useBundle of [false, true]) {
 r = await scenario(() => { throw new Error('model should not run'); }, {}, atHead(H1, { files: [srcFile(), testFile(), otherFile()], comments: roundOne }));
 check('same-head reuse reports recorded coverage without calling models', !r.error && r.captured.length === 0
   && r.statusUpdates.at(-1).includes('| A | muse-spark-1.3-contributor | 复用当前提交的有效证据 | muse-spark-1.3-contributor via opencode-go | 2/3 |'));
+// Lanes A and B report the same problem in their own words: the summary merges them, and a later run that
+// reuses the recorded reviews without a model call merges the same records.
+const agreeRoute = (call) => call.lane === 'A' || call.lane === 'B'
+  ? report({ summary: '一处问题', reviewed_files: ['src/a.ts', 'tests/a.test.ts'], limitations: [],
+    findings: [call.lane === 'A' ? runFinding : { ...runFinding, priority: 'P2', title: '运行时没有传入租户' }] }) : healthy(call);
+r = await scenario(agreeRoute, {}, atHead(H1, { files: [srcFile(), testFile(), otherFile()] }));
+const agreed = ['A', 'B', 'C'].map((lane) => ({ body: laneComment(r, lane) }));
+check('the status summary merges the problem two lanes reported and ranks it first', !r.error
+  && r.statusUpdates.at(-1).includes('三路合并：本轮有效的 3 路共有 2 条未关闭的发现，合并为 1 组，其中 1 组是两路以上各自报告的同一个问题')
+  && r.statusUpdates.at(-1).includes('| 2/3 | P1 | `src/a.ts:3` | 运行时缺少租户 | `A1` · `B1`（P2） |')
+  && laneComment(r, 'B').includes('#### P2 · B1 · 运行时没有传入租户'));
+r = await scenario(() => { throw new Error('model should not run'); }, {}, atHead(H2, { files: mergedMainFiles, commits: mergedTo(H2), comments: agreed }));
+check('lanes reused without a model call still feed the merge from their records, naming the commit of the line', !r.error
+  && r.captured.length === 0
+  && r.statusUpdates.at(-1).includes(`| 2/3 | P1 | \`src/a.ts:3\`（提交 ${H1.slice(0, 7)} 的行号） | 运行时缺少租户 | \`A1\` · \`B1\`（P2） |`));
 r = await scenario(() => { throw new Error('model should not run'); }, {}, atHead(H1, { files: [srcFile('different()'), testFile(), otherFile()], comments: roundOne }));
 check('same-head reuse with a different PR fingerprint leaves coverage unknown', !r.error && r.captured.length === 0
   && r.statusUpdates.at(-1).includes('覆盖：本轮有效的各路都还没有覆盖记录，暂不统计。'));
