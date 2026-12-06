@@ -3371,13 +3371,16 @@ check('a part Go could not serve goes to Gemini on its own, named in the comment
   && costLines(r).some((line) => line.shard === '3/5' && line.provider === 'google' && line.route === 'cross' && line.outcome === 'valid')
   && costLines(r).some((line) => line.shard === '3/5' && line.provider === 'opencode-go' && line.outcome === 'quota' && line.quota?.kind === 'plan')
   && costLines(r).some((line) => line.shard === '3/5' && line.provider === 'google' && line.effort === 'high'));
-// An incremental round whose material does not fit one part's request is a full review in parts.
+// An incremental round whose material does not fit one part's request is a full review in parts. The change
+// since the review is small (a few lines per file), so it is the material, each file's complete PR change and
+// current text, that is over the budget, not the share of the PR that changed.
 const partFilesH2 = partFiles.map((file, index) => index < 2 ? partFile(file.filename, 2400, 'v2') : file);
 const partTexts = Object.fromEntries(partFilesH2.slice(0, 2).map((file) => [file.filename, file.patch.split('\n').slice(1).map((line) => line.slice(1)).join('\n')]));
 r = await scenario(reviewing, geminiEnv, toolsHead(H2, { files: partFilesH2, commits: linearTo(H2),
-  compare: { [`${H1}...${H2}`]: linearCompare(H1, H2, partFilesH2.slice(0, 2)) }, contents: partTexts, comments: partRound }));
+  compare: { [`${H1}...${H2}`]: linearCompare(H1, H2, partFilesH2.slice(0, 2).map((file) => partFile(file.filename, 3, 'v2'))) },
+  contents: partTexts, comments: partRound }));
 check('an incremental round past the part limit becomes a full review in parts', !r.error
-  && r.logs.some((line) => line.startsWith('[Lane B] plan=full reason=') && line.includes('reviewed='))
+  && r.logs.some((line) => line.startsWith('[Lane B] plan=full reason=over-budget') && line.includes('reviewed='))
   && r.logs.some((line) => line.startsWith('[Lane B] plan=full sharded parts='))
   && haikuCalls(r).length >= 2 && haikuCalls(r).every((call) => !isIncremental(call) && requestChars(call) <= 120000)
   && readState(laneBBody(r), 'B')?.mode === 'full');
@@ -3393,6 +3396,40 @@ check('an incremental round over the token estimate becomes a full review in par
   && r.logs.some((line) => line.startsWith('[Lane B] plan=full sharded parts='))
   && haikuCalls(r).length >= 2 && haikuCalls(r).every((call) => !isIncremental(call) && estimated(call) <= 85000)
   && readState(laneBBody(r), 'B')?.mode === 'full');
+// The incremental request as built decides, its file lists included (ci-central #106 review): a small change
+// since the review whose list of unchanged files, here long CJK names, takes the estimate past 85,000 tokens
+// is a full review.
+const longCjkFiles = Array.from({ length: 200 }, (_, i) => ({ filename: `文档/${'简历字段读取校验与回填模块目录'.repeat(28)}/第${i}节.md`,
+  status: 'added', additions: 1, deletions: 0, patch: `@@ -0,0 +1,1 @@\n+第${i}节` }));
+r = await scenario(reviewing, geminiEnv, toolsHead(H1, { files: [srcFile(), ...longCjkFiles] }));
+const longRound = ['A', 'B', 'C'].map((lane) => ({ body: laneComment(r, lane) }));
+r = await scenario(reviewing, geminiEnv, toolsHead(H2, { files: [srcFile('run(user, tenant)'), ...longCjkFiles], commits: linearTo(H2),
+  compare: { [`${H1}...${H2}`]: sinceH1 }, contents: { 'src/a.ts': srcText }, comments: longRound }));
+check('an incremental round whose file lists take the estimate past the limit is a full review', !r.error
+  && readState(longRound[1].body, 'B')?.head === H1
+  && r.logs.some((line) => line.startsWith('[Lane B] plan=full reason=over-budget') && line.includes('reviewed='))
+  && haikuCalls(r).length >= 1 && haikuCalls(r).every((call) => !isIncremental(call) && estimated(call) <= 85000)
+  && readState(laneBBody(r), 'B')?.mode === 'full');
+// Parts still over a limit once the part budget stops shrinking are not sent (ci-central #106 review): what
+// every part carries, here a manifest of CJK hunk headers, is itself over a 20,000-token limit, so the lane
+// reviews in one request, with a warning.
+const tightTools = structuredClone(geminiTools);
+tightTools.lanes[1].model.shard = { ...tightTools.lanes[1].model.shard, request_tokens: 20000 };
+const tightEnv = { ...geminiEnv, PR_REVIEW_CONFIG: JSON.stringify(tightTools) };
+const headerFile = (i) => ({ filename: `docs/h${i}/notes.md`, status: 'modified', additions: 150, deletions: 0,
+  patch: Array.from({ length: 5 }, (_, h) => [`@@ -${h * 100 + 1},1 +${h * 100 + 1},31 @@ ${'字段说明'.repeat(40)}`, ' 上下文',
+    ...Array.from({ length: 30 }, (_, k) => `+export const n${i}_${h}_${k} = compute(${k});`)].join('\n')).join('\n') });
+r = await scenario(reviewing, tightEnv, toolsHead(H1, { files: Array.from({ length: 20 }, (_, i) => headerFile(i)) }));
+check('parts still over the limit once the budget stops shrinking are not sent: one request, with a warning', !r.error
+  && haikuCalls(r).length === 1 && !userText(haikuCalls(r)[0].body).includes('Review part')
+  && r.logs.some((line) => line.startsWith('::warning::[Lane B]') && line.includes('its parts would still reach')
+    && line.includes('so the lane reviews it in one request'))
+  && !r.logs.some((line) => line.includes('plan=full sharded')) && laneBBody(r).includes('status=valid'));
+// An attempt refused before its request was built (here an unapproved egress) sent nothing: no cost line.
+r = await scenario(reviewing, { ...geminiEnv, RUNNER_ENVIRONMENT: 'self-hosted', NEBULA_REVIEW_PROXY_URL: 'http://unapproved.example:17890' },
+  toolsHead(H1));
+check('an attempt refused before sending leaves no cost line', costLines(r).length === r.captured.length
+  && r.logs.some((line) => line.includes('requires an approved review proxy')));
 
 // A first pass that failed only because its quota or balance ran out is held for six hours (R1): the lane
 // comment carries a mark, and automatic rounds review on the lane's normal plan until then.
@@ -3408,13 +3445,15 @@ const sonnetCost = costLines(r).find((line) => line.model === 'claude-sonnet-5-5
 check('a first pass that ran out of quota leaves a held mark, and Haiku reviews the round', !r.error
   && sonnetCalls(r).length === 1 && firstHeld?.[1] === H1 && laneBBody(r).includes('status=valid')
   && laneBBody(r).includes('首审模型 `Claude Sonnet 5.5` 因额度或余额用完未能完成')
-  && !laneBBody(r).includes('ai-pr-review-first-pass:v1') && sonnetCost?.purpose === 'first-pass' && sonnetCost.outcome === 'quota');
+  && !laneBBody(r).includes('ai-pr-review-first-pass:v1') && sonnetCost?.purpose === 'first-pass' && sonnetCost.outcome === 'quota'
+  && readState(laneBBody(r), 'B')?.head === H1);
 const heldH2 = (comments, extra = {}) => atHead(H2, { files: [srcFile('run(user, tenant)'), testFile(), otherFile()], commits: linearTo(H2),
   compare: { [`${H1}...${H2}`]: sinceH1 }, contents: { 'src/a.ts': srcText }, comments, ...extra });
 r = await scenario(healthy, nebulaGeminiEnv, heldH2(heldRound));
 check('within six hours an automatic round does not ask the first pass again and carries the mark', !r.error
   && sonnetCalls(r).length === 0 && r.captured.some((call) => call.model === 'claude-haiku-5-5' && call.url.startsWith('https://lane-b.anthropic.'))
   && heldMark(laneBBody(r))?.[1] === H1 && heldMark(laneBBody(r))?.[2] === firstHeld[2]
+  && r.captured.some((call) => call.model === 'claude-haiku-5-5' && isIncremental(call)) && readState(laneBBody(r), 'B')?.mode === 'incremental'
   && laneBBody(r).includes('因额度或余额用完未能完成，本轮按常规计划审核')
   && r.logs.some((line) => line.includes('the first pass failed only for a spent quota or balance')));
 const agedRound = heldRound.map((comment, index) => index !== 1 ? comment

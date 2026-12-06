@@ -29,8 +29,9 @@ const MIN_RESEND_WINDOW_MS = 60000;
 const FIRST_PASS_HOLD_MS = 6 * 3600000;
 // The machine-readable record of one model request, read by the usage ledger (R1, 2026-12-06).
 const COST_RECORD = 'AI_REVIEW_COST';
-// A review in parts starts no new part this long after its first: the job stops at 70 minutes, and a part
-// started later could not finish its own window and a later route's before then. Unsent parts fail the round.
+// A review in parts starts no new part this long after the review run started (its preparation included):
+// the job stops at 70 minutes, and a part started later could not finish its own window and a later route's
+// before then. Unsent parts fail the round.
 const SHARD_START_LIMIT_MS = 35 * 60000;
 
 // A spent plan quota as the SDK client reports it, checked again here: only a known window and
@@ -66,6 +67,7 @@ function quotaWording(provider, { window, resetAt, credit = false }) {
 // Runs only from the trusted central checkout. Runtime injection is used by contract tests.
 async function runReview({ github, context, env = globalThis.process.env, fetch = globalThis.fetch,
   timers = globalThis, logger = globalThis.console, sdk, maskSecret }) {
+  const runStartedAt = Date.now();
   const process = { env };
   const console = logger;
   const { setTimeout, clearTimeout } = timers;
@@ -181,10 +183,16 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     // A mark from the future (clock skew, an edited comment) holds nothing.
     return Number.isFinite(at) && at <= Date.now() + 60000 ? { head: match[2], at: match[3], ageMs: Date.now() - at } : null;
   }
+  // Decided once per run, so the plan, the dispatch and the comment agree even when the hold ends mid-run
+  // (a first pass asked after an incremental plan would get only the incremental material).
+  const heldDecisions = new Map();
   const firstPassHeld = (lane) => {
     if (context.eventName === 'issue_comment') return null;
-    const held = heldFirstPass(lane);
-    return held && held.ageMs < FIRST_PASS_HOLD_MS ? held : null;
+    if (!heldDecisions.has(lane.id)) {
+      const held = heldFirstPass(lane);
+      heldDecisions.set(lane.id, held && held.ageMs < FIRST_PASS_HOLD_MS ? held : null);
+    }
+    return heldDecisions.get(lane.id);
   };
   // A review someone asks for by hand ("/review") is always a full review of every lane on the
   // current version: no reuse, no skip and no incremental round (Peter, 2026-10-19).
@@ -589,12 +597,12 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       // route's own model with a smaller budget does not decide the plan: it reviews in full when it is
       // asked and the material does not fit it (incrementalFor), so a round it never serves keeps the
       // cheaper incremental review (ci-central #104 final review).
-      // A model that reviews large changes in parts takes an incremental round only when it fits one
-      // request under its limit, with what every request carries besides the patches; otherwise the
-      // lane reviews in full, in parts (R1).
-      const fixedText = lane.model.shard ? buildSystemPrompt(calibrated(lane.model, system), lane.id, { incremental: true })
-        + fullDescription.text + issueContext + previousJson + repliesJson : '';
-      const fixedChars = lane.model.shard ? fixedText.length + 8000 : 0;
+      // A model that reviews large changes in parts takes an incremental round only when its patches fit the
+      // character budget left after what every request carries besides them, and its request, as built, is
+      // within the token estimate; otherwise the lane reviews in full, in parts (R1).
+      const incrementalSystem = lane.model.shard ? buildSystemPrompt(calibrated(lane.model, system), lane.id, { incremental: true }) : '';
+      const fixedChars = lane.model.shard
+        ? (incrementalSystem + fullDescription.text + issueContext + previousJson + repliesJson).length + 8000 : 0;
       const requestBudget = lane.model.shard
         ? Math.min(budgetOf(lane.model), Math.max(4000, lane.model.shard.request_chars - fixedChars)) : undefined;
       const sincePack = since.changes ? packIncremental(since.changes, requestBudget ?? budgetOf(lane.model)) : null;
@@ -605,15 +613,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
           omitted: sincePack.omittedHunks, materialChars: sincePack.packedChars, fullMaterialChars: fullPack.packedChars });
       // Nothing inspectable changed (a binary file, say): the full review is the honest one.
       if (decision.incremental && !hasMaterial(sincePack)) Object.assign(decision, { incremental: false, reason: 'no-material' });
-      // The token limit binds too: material dense in CJK text is over it well within the character budget.
-      if (decision.incremental && lane.model.shard
-          && estimateTokens(fixedText + sincePack.text) + 3200 > lane.model.shard.request_tokens) {
-        Object.assign(decision, { incremental: false, reason: 'over-budget' });
-      }
-      console.log(`[Lane ${lane.id}] plan=${decision.incremental ? 'incremental' : 'full'} reason=${decision.reason ?? 'changed'} reviewed=${state.head.slice(0, 7)}`
-        + `${since.changes ? ` files=${since.changes.length}/${files.length} kind=${since.kind} since_patch_chars=${sincePatchChars}/${fullPatchChars}`
-          + ` material_chars=${sincePack.packedChars}/${fullPack.packedChars} missing_text=${missingText}` : ''}`
-        + ` previous_findings=${state.findings.length} replies=${replies.items.length}`);
+      let incremental = null;
       if (decision.incremental) {
         const coverage = previousCoverage(state, identity);
         const unchangedReview = coverage ? {
@@ -625,8 +625,23 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
           && !coverage.supplied.has(filename) && typeof patch === 'string' && patch.trim() && riskOrder(filename) <= 2
           && !/(^|\/)(docs?|documentation)\/|\.(md|txt)$/i.test(filename)) : [];
         const replyIds = new Set(replies.items.map((reply) => reply.id));
-        incrementalContexts.set(lane.id, { state, since, replies, replyIds, previousJson, repliesJson, coverage, unchangedReview, extras,
-          requestBudget, packs: new Map() });
+        incremental = { state, since, replies, replyIds, previousJson, repliesJson, coverage, unchangedReview, extras,
+          requestBudget, packs: new Map() };
+        // The request as built decides, its file lists and manifests included, on estimated tokens as a full
+        // review's single request does: material dense in CJK text is over the estimate well within the
+        // character budget. A full review would be no fewer characters, so characters alone never send a
+        // round to it.
+        if (lane.model.shard
+            && estimateTokens(incrementalSystem + incrementalPackFor(incremental, lane.model, lane.id).user) > lane.model.shard.request_tokens) {
+          Object.assign(decision, { incremental: false, reason: 'over-budget' });
+        }
+      }
+      console.log(`[Lane ${lane.id}] plan=${decision.incremental ? 'incremental' : 'full'} reason=${decision.reason ?? 'changed'} reviewed=${state.head.slice(0, 7)}`
+        + `${since.changes ? ` files=${since.changes.length}/${files.length} kind=${since.kind} since_patch_chars=${sincePatchChars}/${fullPatchChars}`
+          + ` material_chars=${sincePack.packedChars}/${fullPack.packedChars} missing_text=${missingText}` : ''}`
+        + ` previous_findings=${state.findings.length} replies=${replies.items.length}`);
+      if (decision.incremental) {
+        incrementalContexts.set(lane.id, incremental);
         initialStatus.set(lane.id, { state: 'incremental', detail: `自 ${state.head.slice(0, 7)}` });
       } else {
         plans.set(lane.id, { mode: 'full', reason: decision.reason });
@@ -680,21 +695,32 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     let perShard = shard.request_chars - fixedChars - 1000;
     let packed = null;
     let users = [];
-    for (let attempt = 0; attempt < 3 && perShard >= 4000; attempt++) {
+    let fits = false;
+    let largest = 0;
+    let largestTokens = 0;
+    for (let attempt = 0; attempt < 6 && perShard >= 4000; attempt++) {
       packed = packShards(material, { perShard, maxShards: shard.max_shards, totalBudget: budgetOf(lane.model) });
       const manifest = shardManifest(material, packed.shards);
       users = packed.shards.map((pack, index) => buildUser(pack, { shard: { index: index + 1, count: packed.shards.length, manifest } }));
       // A part must stay within both limits; a part dense in CJK text is over the token estimate long
       // before it reaches the character limit, so the part budget shrinks by whichever is further over.
-      const largest = systemChars + Math.max(0, ...users.map((user) => user.length));
-      const largestTokens = Math.max(0, ...users.map((user) => estimateTokens(systemText + user)));
-      if (largest <= shard.request_chars && largestTokens <= shard.request_tokens) break;
+      largest = systemChars + Math.max(0, ...users.map((user) => user.length));
+      largestTokens = Math.max(0, ...users.map((user) => estimateTokens(systemText + user)));
+      fits = largest <= shard.request_chars && largestTokens <= shard.request_tokens;
+      if (fits) break;
       perShard -= Math.max(largest - shard.request_chars,
         Math.ceil(largest * (1 - shard.request_tokens / largestTokens))) + 1000;
     }
     // One part is the single request again; nothing to gain from a part note.
     if (!packed || packed.shards.length < 2) {
-      console.log(`[Lane ${lane.id}] single request is ${singleChars} characters, about ${singleTokens} tokens, over ${shard.request_tokens}, but the material does not split into parts; reviewing it in one request.`);
+      console.log(`::warning::[Lane ${lane.id}] single request is ${singleChars} characters, about ${singleTokens} tokens, over ${shard.request_tokens}, but the material does not split into parts; reviewing it in one request.`);
+      continue;
+    }
+    // Parts still over a limit after the budget stopped shrinking: what every part carries besides its
+    // patches (prompt, description, replies, manifest) is itself near the limit, so each part would be
+    // over it too. One request over the limit costs less than several, and is what the lane sent before R1.
+    if (!fits) {
+      console.log(`::warning::[Lane ${lane.id}] single request is ${singleChars} characters, about ${singleTokens} tokens; its parts would still reach ${largest} characters, about ${largestTokens} tokens, over the limit of ${shard.request_chars} characters and ${shard.request_tokens} tokens, so the lane reviews it in one request.`);
       continue;
     }
     const count = packed.shards.length;
@@ -1431,9 +1457,13 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
             console.log(`[Lane ${lane.id}/${route.modelId}] report rejected: ${error?.message?.startsWith('Review contract:') ? error.message : 'invalid report envelope'}`);
           }
         }
-        recordCost({ lane, shard, purpose, mode, route, via, resend, served, outcome,
-          verdict: outcome.quota ? 'quota' : lastFailureKind === 'report-invalid' ? 'invalid' : lastOutcome ? 'incomplete'
-            : outcome.slowChars !== null ? 'slow' : 'failed' });
+        // An attempt that failed before its request was built (no credentials, a refused egress) sent
+        // nothing and costs nothing: it has no ledger line.
+        if (outcome.requestChars !== null) {
+          recordCost({ lane, shard, purpose, mode, route, via, resend, served, outcome,
+            verdict: outcome.quota ? 'quota' : lastFailureKind === 'report-invalid' ? 'invalid' : lastOutcome ? 'incomplete'
+              : outcome.slowChars !== null ? 'slow' : 'failed' });
+        }
         const slowText = outcome.slowChars !== null
           ? `stream too slow (${outcome.slowChars} chars/s over the first ${Math.round(first.slow_resend.after_ms / 1000)} s), stopped after ${Math.round(outcome.elapsedMs / 1000)} s` : '';
         const remainingMs = outcome.windowMs - outcome.elapsedMs;
@@ -1615,14 +1645,13 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     const count = parts.length;
     const results = new Array(count);
     let next = 0;
-    const startedAt = Date.now();
     const worker = async () => {
       while (next < count) {
         const index = next++;
-        if (Date.now() - startedAt > SHARD_START_LIMIT_MS) {
-          console.log(`[Lane ${lane.id}] part ${index + 1}/${count} not sent: ${SHARD_START_LIMIT_MS / 60000} minutes have passed since the first part.`);
+        if (Date.now() - runStartedAt > SHARD_START_LIMIT_MS) {
+          console.log(`[Lane ${lane.id}] part ${index + 1}/${count} not sent: ${SHARD_START_LIMIT_MS / 60000} minutes have passed since the review run started.`);
           results[index] = { lane, servedBy: null, status: 'diagnostic', reasoningLength: 0, routeDetail: '时间不够，未发送',
-            review: `> 本片没有发送：距第一片开始已超过 ${SHARD_START_LIMIT_MS / 60000} 分钟，再发会超过作业时限。` };
+            review: `> 本片没有发送：距本次审核开始已超过 ${SHARD_START_LIMIT_MS / 60000} 分钟，再发会超过作业时限。` };
           continue;
         }
         try {
@@ -1819,8 +1848,9 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     const compose = (main, carriedContent) => [
       `<!-- ai-pr-review-bot:lane-${lane.id} -->`,
       `<!-- ai-pr-review-evidence:v2 lane=${lane.id} head=${reviewHeadSha} workflow=${workflowSha} status=${status} -->`,
-      ...heldLine,
+      // The state stays on the third line, the only one readState reads; the held mark follows it.
       ...recordLine,
+      ...heldLine,
       `## AI PR Review · Lane ${lane.id} · ${crossLabel ?? servedBy?.label ?? laneModel.label}${isFirstPass ? ' · 首审' : ''}${incremental ? ' · 增量' : ''}${parts ? ` · 分 ${parts.count} 片` : ''}`,
       '',
       `> 审核提交：\`${reviewedHeadShortSha}\` · 更新时间：\`${reviewedAt}\` · 此评论会随 PR 新提交原地更新 · [Run](${runUrl})`,
@@ -1877,7 +1907,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
           : incremental ? `增量审核，自 ${incremental.state.head.slice(0, 7)}`
             : fullInstead ? '增量材料超出兜底模型预算，完整审核'
               : parts ? `分 ${parts.count} 片审核${status === 'partial' ? `，${parts.valid}/${parts.count} 片有效` : ''}` : null, statusCoverage(result.record?.coverage),
-        status === 'valid' ? tallyFindings(result.record, laneRecords.get(lane.id)?.state?.next ?? 1) : null);
+        status === 'valid' ? tallyFindings(result.record, laneRecords.get(lane.id)?.state?.next ?? 1, { full: !incremental }) : null);
       console.log(`${currentComment ? 'Updated' : 'Created'} AI PR Review comment ${publishedComment.id} for Lane ${lane.id} with status=${status}.`);
     } catch (error) {
       // One failed comment must not swallow the others.

@@ -617,7 +617,7 @@ Status: ${file.status}; +${file.additions} -${file.deletions}` + (extra ? " (its
         status: file.status,
         supplied_hunks: 0,
         total_hunks: hunks(file).length,
-        patch_available: Boolean(file.patch),
+        patch_available: Boolean(file.patch) || typeof file.after_image === "string",
         mode: typeof file.after_image === "string" ? "head_source" : "patch",
         ranges: [],
         old_ranges: [],
@@ -897,7 +897,7 @@ Status: ${file.status}; +${file.additions} -${file.deletions} (its complete PR c
       }
       return { text: blocks.join(""), manifest, omitted_references: Math.max(0, all.length - numbers.length) };
     }
-    var CJK = /[⺀-鿿豈-﫿＀-￯　-〿]/g;
+    var CJK = /[ᄀ-ᇿ⺀-鿿가-힯豈-﫿＀-￯　-〿]/g;
     function estimateTokens2(text) {
       const value = String(text ?? "");
       const cjk = value.match(CJK)?.length ?? 0;
@@ -1632,7 +1632,7 @@ var require_review_status = __commonJS({
     }
     var PRIORITIES = ["P0", "P1", "P2", "P3"];
     var HOT_FILE_HEADS = 3;
-    function tallyFindings2(record, previousNext = 1) {
+    function tallyFindings2(record, previousNext = 1, { full = true } = {}) {
       if (!record || !Array.isArray(record.findings)) return null;
       const number = (id) => Number(/^[A-Z](\d+)$/.exec(id ?? "")?.[1] ?? 0);
       const fresh = record.findings.filter((finding) => finding.status === "open" && number(finding.id) >= previousNext);
@@ -1646,7 +1646,9 @@ var require_review_status = __commonJS({
       return {
         fresh: Object.fromEntries(PRIORITIES.map((priority) => [priority, fresh.filter((finding) => finding.priority === priority).length]).filter(([, count]) => count)),
         freshCount: fresh.length,
-        notReported: record.findings.filter((finding) => finding.status === "open" && finding.note === "\u5B8C\u6574\u5BA1\u6838\u6CA1\u6709\u518D\u6B21\u62A5\u544A").length,
+        // Only a full review decides what it did not report again; an incremental round carries the earlier
+        // mark on findings it re-checked and left open, so its count would be stale.
+        notReported: full ? record.findings.filter((finding) => finding.status === "open" && finding.note === "\u5B8C\u6574\u5BA1\u6838\u6CA1\u6709\u518D\u6B21\u62A5\u544A").length : 0,
         hot
       };
     }
@@ -2239,6 +2241,7 @@ async function runReview({
   sdk,
   maskSecret
 }) {
+  const runStartedAt = Date.now();
   const process2 = { env };
   const console = logger;
   const { setTimeout, clearTimeout } = timers;
@@ -2320,10 +2323,14 @@ async function runReview({
     const at = Date.parse(match[3]);
     return Number.isFinite(at) && at <= Date.now() + 6e4 ? { head: match[2], at: match[3], ageMs: Date.now() - at } : null;
   }
+  const heldDecisions = /* @__PURE__ */ new Map();
   const firstPassHeld = (lane) => {
     if (context.eventName === "issue_comment") return null;
-    const held = heldFirstPass(lane);
-    return held && held.ageMs < FIRST_PASS_HOLD_MS ? held : null;
+    if (!heldDecisions.has(lane.id)) {
+      const held = heldFirstPass(lane);
+      heldDecisions.set(lane.id, held && held.ageMs < FIRST_PASS_HOLD_MS ? held : null);
+    }
+    return heldDecisions.get(lane.id);
   };
   const isManualReview = context.eventName === "issue_comment";
   const allSameHeadReusable = !isManualReview && lanes.every((lane) => reusableLaneIds.has(lane.id));
@@ -2755,8 +2762,8 @@ ${reportingCalibration}` : text;
       const fullPack = fullPackFor(lane.model);
       const sincePatchChars = since.changes ? since.sinceChars : 0;
       if (since.changes?.length && sincePatchChars <= INCREMENTAL_SHARE_LIMIT * fullPatchChars) await (since.texts ??= fetchTexts(since));
-      const fixedText = lane.model.shard ? buildSystemPrompt(calibrated(lane.model, system), lane.id, { incremental: true }) + fullDescription.text + issueContext + previousJson + repliesJson : "";
-      const fixedChars = lane.model.shard ? fixedText.length + 8e3 : 0;
+      const incrementalSystem = lane.model.shard ? buildSystemPrompt(calibrated(lane.model, system), lane.id, { incremental: true }) : "";
+      const fixedChars = lane.model.shard ? (incrementalSystem + fullDescription.text + issueContext + previousJson + repliesJson).length + 8e3 : 0;
       const requestBudget = lane.model.shard ? Math.min(budgetOf(lane.model), Math.max(4e3, lane.model.shard.request_chars - fixedChars)) : void 0;
       const sincePack = since.changes ? packIncremental(since.changes, requestBudget ?? budgetOf(lane.model)) : null;
       const missingText = since.changes ? since.changes.filter((change) => change.status !== "removed" && typeof change.patch === "string" && change.patch && typeof change.full_text !== "string").length : 0;
@@ -2770,10 +2777,7 @@ ${reportingCalibration}` : text;
         fullMaterialChars: fullPack.packedChars
       });
       if (decision.incremental && !hasMaterial(sincePack)) Object.assign(decision, { incremental: false, reason: "no-material" });
-      if (decision.incremental && lane.model.shard && estimateTokens(fixedText + sincePack.text) + 3200 > lane.model.shard.request_tokens) {
-        Object.assign(decision, { incremental: false, reason: "over-budget" });
-      }
-      console.log(`[Lane ${lane.id}] plan=${decision.incremental ? "incremental" : "full"} reason=${decision.reason ?? "changed"} reviewed=${state.head.slice(0, 7)}${since.changes ? ` files=${since.changes.length}/${files.length} kind=${since.kind} since_patch_chars=${sincePatchChars}/${fullPatchChars} material_chars=${sincePack.packedChars}/${fullPack.packedChars} missing_text=${missingText}` : ""} previous_findings=${state.findings.length} replies=${replies.items.length}`);
+      let incremental = null;
       if (decision.incremental) {
         const coverage = previousCoverage(state, identity);
         const unchangedReview = coverage ? {
@@ -2783,7 +2787,7 @@ ${reportingCalibration}` : text;
         const unchanged = new Set(since.unchanged);
         const extras = coverage ? files.filter(({ filename, patch }) => unchanged.has(filename) && coverage.unchanged.has(filename) && !coverage.supplied.has(filename) && typeof patch === "string" && patch.trim() && riskOrder(filename) <= 2 && !/(^|\/)(docs?|documentation)\/|\.(md|txt)$/i.test(filename)) : [];
         const replyIds = new Set(replies.items.map((reply) => reply.id));
-        incrementalContexts.set(lane.id, {
+        incremental = {
           state,
           since,
           replies,
@@ -2795,7 +2799,14 @@ ${reportingCalibration}` : text;
           extras,
           requestBudget,
           packs: /* @__PURE__ */ new Map()
-        });
+        };
+        if (lane.model.shard && estimateTokens(incrementalSystem + incrementalPackFor(incremental, lane.model, lane.id).user) > lane.model.shard.request_tokens) {
+          Object.assign(decision, { incremental: false, reason: "over-budget" });
+        }
+      }
+      console.log(`[Lane ${lane.id}] plan=${decision.incremental ? "incremental" : "full"} reason=${decision.reason ?? "changed"} reviewed=${state.head.slice(0, 7)}${since.changes ? ` files=${since.changes.length}/${files.length} kind=${since.kind} since_patch_chars=${sincePatchChars}/${fullPatchChars} material_chars=${sincePack.packedChars}/${fullPack.packedChars} missing_text=${missingText}` : ""} previous_findings=${state.findings.length} replies=${replies.items.length}`);
+      if (decision.incremental) {
+        incrementalContexts.set(lane.id, incremental);
         initialStatus.set(lane.id, { state: "incremental", detail: `\u81EA ${state.head.slice(0, 7)}` });
       } else {
         plans.set(lane.id, { mode: "full", reason: decision.reason });
@@ -2846,20 +2857,28 @@ ${reportingCalibration}` : text;
     let perShard = shard.request_chars - fixedChars - 1e3;
     let packed = null;
     let users = [];
-    for (let attempt = 0; attempt < 3 && perShard >= 4e3; attempt++) {
+    let fits = false;
+    let largest = 0;
+    let largestTokens = 0;
+    for (let attempt = 0; attempt < 6 && perShard >= 4e3; attempt++) {
       packed = packShards(material, { perShard, maxShards: shard.max_shards, totalBudget: budgetOf(lane.model) });
       const manifest = shardManifest(material, packed.shards);
       users = packed.shards.map((pack, index) => buildUser(pack, { shard: { index: index + 1, count: packed.shards.length, manifest } }));
-      const largest = systemChars + Math.max(0, ...users.map((user) => user.length));
-      const largestTokens = Math.max(0, ...users.map((user) => estimateTokens(systemText + user)));
-      if (largest <= shard.request_chars && largestTokens <= shard.request_tokens) break;
+      largest = systemChars + Math.max(0, ...users.map((user) => user.length));
+      largestTokens = Math.max(0, ...users.map((user) => estimateTokens(systemText + user)));
+      fits = largest <= shard.request_chars && largestTokens <= shard.request_tokens;
+      if (fits) break;
       perShard -= Math.max(
         largest - shard.request_chars,
         Math.ceil(largest * (1 - shard.request_tokens / largestTokens))
       ) + 1e3;
     }
     if (!packed || packed.shards.length < 2) {
-      console.log(`[Lane ${lane.id}] single request is ${singleChars} characters, about ${singleTokens} tokens, over ${shard.request_tokens}, but the material does not split into parts; reviewing it in one request.`);
+      console.log(`::warning::[Lane ${lane.id}] single request is ${singleChars} characters, about ${singleTokens} tokens, over ${shard.request_tokens}, but the material does not split into parts; reviewing it in one request.`);
+      continue;
+    }
+    if (!fits) {
+      console.log(`::warning::[Lane ${lane.id}] single request is ${singleChars} characters, about ${singleTokens} tokens; its parts would still reach ${largest} characters, about ${largestTokens} tokens, over the limit of ${shard.request_chars} characters and ${shard.request_tokens} tokens, so the lane reviews it in one request.`);
       continue;
     }
     const count = packed.shards.length;
@@ -3516,18 +3535,20 @@ ${requestError || ""}`;
             console.log(`[Lane ${lane.id}/${route.modelId}] report rejected: ${error?.message?.startsWith("Review contract:") ? error.message : "invalid report envelope"}`);
           }
         }
-        recordCost({
-          lane,
-          shard,
-          purpose,
-          mode,
-          route,
-          via,
-          resend,
-          served,
-          outcome: outcome2,
-          verdict: outcome2.quota ? "quota" : lastFailureKind === "report-invalid" ? "invalid" : lastOutcome ? "incomplete" : outcome2.slowChars !== null ? "slow" : "failed"
-        });
+        if (outcome2.requestChars !== null) {
+          recordCost({
+            lane,
+            shard,
+            purpose,
+            mode,
+            route,
+            via,
+            resend,
+            served,
+            outcome: outcome2,
+            verdict: outcome2.quota ? "quota" : lastFailureKind === "report-invalid" ? "invalid" : lastOutcome ? "incomplete" : outcome2.slowChars !== null ? "slow" : "failed"
+          });
+        }
         const slowText = outcome2.slowChars !== null ? `stream too slow (${outcome2.slowChars} chars/s over the first ${Math.round(first.slow_resend.after_ms / 1e3)} s), stopped after ${Math.round(outcome2.elapsedMs / 1e3)} s` : "";
         const remainingMs = outcome2.windowMs - outcome2.elapsedMs;
         if (checkSlow && outcome2.slowChars !== null && remainingMs >= MIN_RESEND_WINDOW_MS) {
@@ -3690,19 +3711,18 @@ ${fence}
     const count = parts.length;
     const results = new Array(count);
     let next = 0;
-    const startedAt = Date.now();
     const worker = async () => {
       while (next < count) {
         const index = next++;
-        if (Date.now() - startedAt > SHARD_START_LIMIT_MS) {
-          console.log(`[Lane ${lane.id}] part ${index + 1}/${count} not sent: ${SHARD_START_LIMIT_MS / 6e4} minutes have passed since the first part.`);
+        if (Date.now() - runStartedAt > SHARD_START_LIMIT_MS) {
+          console.log(`[Lane ${lane.id}] part ${index + 1}/${count} not sent: ${SHARD_START_LIMIT_MS / 6e4} minutes have passed since the review run started.`);
           results[index] = {
             lane,
             servedBy: null,
             status: "diagnostic",
             reasoningLength: 0,
             routeDetail: "\u65F6\u95F4\u4E0D\u591F\uFF0C\u672A\u53D1\u9001",
-            review: `> \u672C\u7247\u6CA1\u6709\u53D1\u9001\uFF1A\u8DDD\u7B2C\u4E00\u7247\u5F00\u59CB\u5DF2\u8D85\u8FC7 ${SHARD_START_LIMIT_MS / 6e4} \u5206\u949F\uFF0C\u518D\u53D1\u4F1A\u8D85\u8FC7\u4F5C\u4E1A\u65F6\u9650\u3002`
+            review: `> \u672C\u7247\u6CA1\u6709\u53D1\u9001\uFF1A\u8DDD\u672C\u6B21\u5BA1\u6838\u5F00\u59CB\u5DF2\u8D85\u8FC7 ${SHARD_START_LIMIT_MS / 6e4} \u5206\u949F\uFF0C\u518D\u53D1\u4F1A\u8D85\u8FC7\u4F5C\u4E1A\u65F6\u9650\u3002`
           };
           continue;
         }
@@ -3913,8 +3933,9 @@ ${fence}
     const compose = (main, carriedContent) => [
       `<!-- ai-pr-review-bot:lane-${lane.id} -->`,
       `<!-- ai-pr-review-evidence:v2 lane=${lane.id} head=${reviewHeadSha} workflow=${workflowSha} status=${status} -->`,
-      ...heldLine,
+      // The state stays on the third line, the only one readState reads; the held mark follows it.
       ...recordLine,
+      ...heldLine,
       `## AI PR Review \xB7 Lane ${lane.id} \xB7 ${crossLabel ?? servedBy?.label ?? laneModel.label}${isFirstPass ? " \xB7 \u9996\u5BA1" : ""}${incremental ? " \xB7 \u589E\u91CF" : ""}${parts ? ` \xB7 \u5206 ${parts.count} \u7247` : ""}`,
       "",
       `> \u5BA1\u6838\u63D0\u4EA4\uFF1A\`${reviewedHeadShortSha}\` \xB7 \u66F4\u65B0\u65F6\u95F4\uFF1A\`${reviewedAt}\` \xB7 \u6B64\u8BC4\u8BBA\u4F1A\u968F PR \u65B0\u63D0\u4EA4\u539F\u5730\u66F4\u65B0 \xB7 [Run](${runUrl})`,
@@ -3970,7 +3991,7 @@ ${fence}
         servedLabel,
         status === "diagnostic" ? result.routeDetail || null : incremental ? `\u589E\u91CF\u5BA1\u6838\uFF0C\u81EA ${incremental.state.head.slice(0, 7)}` : fullInstead ? "\u589E\u91CF\u6750\u6599\u8D85\u51FA\u515C\u5E95\u6A21\u578B\u9884\u7B97\uFF0C\u5B8C\u6574\u5BA1\u6838" : parts ? `\u5206 ${parts.count} \u7247\u5BA1\u6838${status === "partial" ? `\uFF0C${parts.valid}/${parts.count} \u7247\u6709\u6548` : ""}` : null,
         statusCoverage(result.record?.coverage),
-        status === "valid" ? tallyFindings(result.record, laneRecords.get(lane.id)?.state?.next ?? 1) : null
+        status === "valid" ? tallyFindings(result.record, laneRecords.get(lane.id)?.state?.next ?? 1, { full: !incremental }) : null
       );
       console.log(`${currentComment ? "Updated" : "Created"} AI PR Review comment ${publishedComment.id} for Lane ${lane.id} with status=${status}.`);
     } catch (error) {

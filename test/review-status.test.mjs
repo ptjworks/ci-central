@@ -140,6 +140,8 @@ test('tallyFindings counts new ids by priority, open findings not reported again
   assert.deepEqual(tallyFindings(record, 4), { fresh: { P1: 1, P2: 2 }, freshCount: 3, notReported: 1,
     hot: [{ file: 'src/x.js', heads: 3 }] });
   assert.deepEqual(tallyFindings(record, 7), { fresh: {}, freshCount: 0, notReported: 1, hot: [] });
+  // An incremental round carries the earlier full review's mark, so it counts none.
+  assert.equal(tallyFindings(record, 4, { full: false }).notReported, 0);
   assert.equal(tallyFindings(null, 1), null);
   assert.equal(tallyFindings({ findings: 'broken' }, 1), null);
 });

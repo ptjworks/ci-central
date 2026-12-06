@@ -160,8 +160,8 @@ function mergeShardPacks(files, packs) {
   }
   const ordered = [...files].sort((a, b) => riskOrder(a.filename) - riskOrder(b.filename));
   const coverage = ordered.map((file) => supplied.get(file.filename) ?? { file: file.filename, status: file.status, supplied_hunks: 0,
-    total_hunks: hunks(file).length, patch_available: Boolean(file.patch), mode: typeof file.after_image === 'string' ? 'head_source' : 'patch',
-    ranges: [], old_ranges: [], hunks: [], code: [] });
+    total_hunks: hunks(file).length, patch_available: Boolean(file.patch) || typeof file.after_image === 'string',
+    mode: typeof file.after_image === 'string' ? 'head_source' : 'patch', ranges: [], old_ranges: [], hunks: [], code: [] });
   const kept = coverage.filter((file) => file.supplied_hunks).length;
   return { text: '', kept, packedChars: packs.reduce((sum, pack) => sum + pack.packedChars, 0), omitted: coverage.length - kept,
     omittedHunks: coverage.reduce((sum, file) => sum + file.total_hunks - file.supplied_hunks, 0), coverage,
@@ -402,7 +402,8 @@ async function collectIssues({ github, owner, repo, pull, commits, logger, budge
 // resume-form-assistant-plugin #676, #677 and #656. A CJK character costs about 1.2 tokens and any other
 // character about 0.4; the requests ran 1.25-2.65 characters per token, so characters alone cannot tell a
 // 90,000-token request from a 150,000-token one. The fit was 22% high to 8.5% low on those requests.
-const CJK = /[⺀-鿿豈-﫿＀-￯　-〿]/g;
+// Hangul is counted with CJK (no Korean request was in the fit; a syllable is about one token or more).
+const CJK = /[ᄀ-ᇿ⺀-鿿가-힯豈-﫿＀-￯　-〿]/g;
 function estimateTokens(text) {
   const value = String(text ?? '');
   const cjk = value.match(CJK)?.length ?? 0;

@@ -32,7 +32,7 @@ function quorumOutcome({ valid, quotaOnly, total, min }) {
 // that head, one reported again on this head carries it.
 const PRIORITIES = ['P0', 'P1', 'P2', 'P3'];
 const HOT_FILE_HEADS = 3;
-function tallyFindings(record, previousNext = 1) {
+function tallyFindings(record, previousNext = 1, { full = true } = {}) {
   if (!record || !Array.isArray(record.findings)) return null;
   const number = (id) => Number(/^[A-Z](\d+)$/.exec(id ?? '')?.[1] ?? 0);
   const fresh = record.findings.filter((finding) => finding.status === 'open' && number(finding.id) >= previousNext);
@@ -49,7 +49,9 @@ function tallyFindings(record, previousNext = 1) {
     fresh: Object.fromEntries(PRIORITIES.map((priority) => [priority, fresh.filter((finding) => finding.priority === priority).length])
       .filter(([, count]) => count)),
     freshCount: fresh.length,
-    notReported: record.findings.filter((finding) => finding.status === 'open' && finding.note === '完整审核没有再次报告').length,
+    // Only a full review decides what it did not report again; an incremental round carries the earlier
+    // mark on findings it re-checked and left open, so its count would be stale.
+    notReported: full ? record.findings.filter((finding) => finding.status === 'open' && finding.note === '完整审核没有再次报告').length : 0,
     hot,
   };
 }
