@@ -1610,7 +1610,7 @@ var require_review_merge = __commonJS({
     var PRIORITY_ORDER = { P0: 0, P1: 1, P2: 2, P3: 3 };
     var rank = (priority) => PRIORITY_ORDER[priority] ?? 4;
     var MERGE_RULE = {
-      near: [{ lines: 0, likeness: 0.01 }, { lines: 2, likeness: 0.05 }, { lines: 5, likeness: 0.15 }],
+      near: [{ lines: 0, likeness: Number.MIN_VALUE }, { lines: 2, likeness: 0.05 }, { lines: 5, likeness: 0.15 }],
       titleAlone: 0.5
     };
     var CJK = /[\u3400-\u9fff\uf900-\ufaff]/;
@@ -1668,6 +1668,7 @@ var require_review_merge = __commonJS({
         file: members[0].finding.file,
         line: members[0].finding.line,
         side: members[0].finding.side,
+        head: members[0].finding.head,
         title: members[0].finding.title,
         members: members.toSorted((a, b) => laneOrder.get(a.lane) - laneOrder.get(b.lane)).map(({ lane, finding }) => ({ lane, id: finding.id, priority: finding.priority }))
       })).sort((a, b) => b.members.length - a.members.length || rank(a.priority) - rank(b.priority) || String(a.file).localeCompare(String(b.file)) || (a.line ?? 0) - (b.line ?? 0));
@@ -1731,10 +1732,11 @@ var require_review_status = __commonJS({
     var MERGED_ROWS = 30;
     var SUMMARY_LIMIT = 6e4;
     var openFindings = (record) => Array.isArray(record?.findings) ? record.findings.filter((finding) => finding.status === "open") : null;
-    function mergedRows(groups, lanes) {
-      return groups.map((group) => `| ${group.members.length}/${lanes} | ${cell(group.priority)} | \`${cell(group.file)}:${Number(group.line) || ""}\`${group.side === "old" ? "\uFF08\u5220\u9664\u4FA7\uFF09" : ""} | ${safeText(String(group.title ?? ""))} | ${group.members.map((member) => `${idTag(member.id)}${member.priority === group.priority ? "" : `\uFF08${cell(member.priority)}\uFF09`}`).join(" \xB7 ")} |`);
+    function mergedRows(groups, lanes, head) {
+      const earlier = (group) => typeof group.head === "string" && group.head !== head ? `\uFF08\u63D0\u4EA4 ${group.head.slice(0, 7).replace(/[^0-9a-f]/g, "")} \u7684\u884C\u53F7\uFF09` : "";
+      return groups.map((group) => `| ${group.members.length}/${lanes} | ${cell(group.priority)} | \`${cell(group.file)}:${Number(group.line) || ""}\`${group.side === "old" ? "\uFF08\u5220\u9664\u4FA7\uFF09" : ""}${earlier(group)} | ${safeText(String(group.title ?? ""))} | ${group.members.map((member) => `${idTag(member.id)}${member.priority === group.priority ? "" : `\uFF08${cell(member.priority)}\uFF09`}`).join(" \xB7 ")} |`);
     }
-    function mergedParagraph(valid, { singles = true } = {}) {
+    function mergedParagraph(valid, head, { singles = true } = {}) {
       const reviewed = valid.filter(([, row]) => Array.isArray(row.open));
       if (reviewed.length < 2) return [];
       const groups = mergeFindings(reviewed.map(([id, row]) => ({ id, findings: row.open })));
@@ -1747,13 +1749,13 @@ var require_review_status = __commonJS({
       return [
         "",
         `\u4E09\u8DEF\u5408\u5E76\uFF1A\u672C\u8F6E\u6709\u6548\u7684 ${reviewed.length} \u8DEF\u5171\u6709 ${count} \u6761\u672A\u5173\u95ED\u7684\u53D1\u73B0\uFF0C\u5408\u5E76\u4E3A ${groups.length} \u7EC4\uFF0C` + (agreed.length ? `\u5176\u4E2D ${agreed.length} \u7EC4\u662F\u4E24\u8DEF\u4EE5\u4E0A\u5404\u81EA\u62A5\u544A\u7684\u540C\u4E00\u4E2A\u95EE\u9898\uFF0C\u66F4\u53EF\u80FD\u662F\u771F\u95EE\u9898\uFF0C\u5EFA\u8BAE\u5148\u770B\u3002` : "\u6CA1\u6709\u4E24\u8DEF\u4EE5\u4E0A\u62A5\u544A\u7684\u540C\u4E00\u4E2A\u95EE\u9898\u3002") + "\u540C\u4E00\u6587\u4EF6\u91CC\u884C\u53F7\u76F8\u8FD1\u4E14\u6807\u9898\u76F8\u8FD1\uFF0C\u6216\u6807\u9898\u9AD8\u5EA6\u76F8\u8FD1\uFF0C\u7B97\u4F5C\u540C\u4E00\u4E2A\u95EE\u9898\u3002\u8FD9\u91CC\u53EA\u5408\u5E76\u5C55\u793A\uFF0C\u5404 Lane \u8BC4\u8BBA\u91CC\u7684\u53D1\u73B0\u4E0D\u53D8\uFF1B\u4E00\u7EC4\u7684\u4F18\u5148\u7EA7\u53D6\u5404\u8DEF\u4E2D\u6700\u9AD8\u7684\uFF0C\u62EC\u53F7\u91CC\u662F\u62A5\u5F97\u8F83\u4F4E\u7684\u90A3\u4E00\u8DEF\u3002",
-        ...agreed.length ? ["", ...header, ...mergedRows(agreed.slice(0, MERGED_ROWS), reviewed.length), ...more(MERGED_ROWS, agreed)] : [],
+        ...agreed.length ? ["", ...header, ...mergedRows(agreed.slice(0, MERGED_ROWS), reviewed.length, head), ...more(MERGED_ROWS, agreed)] : [],
         ...alone.length && singles ? [
           "",
           `<details><summary>\u53EA\u6709\u4E00\u8DEF\u62A5\u544A\u7684 ${alone.length} \u7EC4</summary>`,
           "",
           ...header,
-          ...mergedRows(alone.slice(0, MERGED_ROWS), reviewed.length),
+          ...mergedRows(alone.slice(0, MERGED_ROWS), reviewed.length, head),
           "",
           ...more(MERGED_ROWS, alone),
           "</details>"
@@ -1856,7 +1858,7 @@ var require_review_status = __commonJS({
             ...degraded ? [`\u989D\u5EA6\u964D\u7EA7\u653E\u884C\uFF1A\u5176\u4F59 Lane \u5747\u56E0\u989D\u5EA6\u6216\u4F59\u989D\u7528\u5B8C\u672A\u751F\u6210\uFF0C\u672C\u8F6E ${valid.length} \u8DEF\u6709\u6548\u5373\u53EF\uFF08\u95E8\u69DB ${quorum}\uFF09\u3002`] : [],
             ...coverageParagraph(valid),
             ...findingsParagraph(valid),
-            ...mergedParagraph(valid, { singles }),
+            ...mergedParagraph(valid, head, { singles }),
             "quorum \u8868\u793A\u672C\u6B21\u5BA1\u6838\u8BC1\u636E\u5DF2\u751F\u6210\uFF0C\u4E0D\u8868\u793A\u6A21\u578B\u7ED3\u8BBA\u6B63\u786E\u6216\u4EBA\u5DE5\u6279\u51C6\u3002"
           ],
           "\u5C1A\u672A\u5B8C\u6210\u7684 Lane \u53EF\u80FD\u4ECD\u663E\u793A\u5386\u53F2\u63D0\u4EA4\u7684\u8BC4\u8BBA\uFF1B\u4EE5\u672C\u8868\u7684\u5B8C\u6574\u63D0\u4EA4 SHA \u548C\u672C\u8F6E\u8FD0\u884C\u94FE\u63A5\u4E3A\u51C6\u3002",

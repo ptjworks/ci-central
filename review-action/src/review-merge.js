@@ -11,9 +11,10 @@ const PRIORITY_ORDER = { P0: 0, P1: 1, P2: 2, P3: 3 };
 const rank = (priority) => PRIORITY_ORDER[priority] ?? 4;
 // Two findings of different lanes report the same problem when they are in the same file and either sit
 // near each other on the same side with titles alike enough for that distance (the further apart, the
-// more alike: on the same line one shared word is enough), or have titles at least `titleAlone` alike
-// wherever they sit (carried findings keep the line of their own head). Tuned on 11-06..12-05 history.
-const MERGE_RULE = { near: [{ lines: 0, likeness: 0.01 }, { lines: 2, likeness: 0.05 }, { lines: 5, likeness: 0.15 }],
+// more alike: on the same line any shared word is enough, however long the titles), or have titles at
+// least `titleAlone` alike wherever they sit, on either side (one lane may quote the removed line and
+// another the new one; carried findings keep the line of their own head). Tuned on 11-06..12-05 history.
+const MERGE_RULE = { near: [{ lines: 0, likeness: Number.MIN_VALUE }, { lines: 2, likeness: 0.05 }, { lines: 5, likeness: 0.15 }],
   titleAlone: 0.5 };
 
 const CJK = /[\u3400-\u9fff\uf900-\ufaff]/;
@@ -80,6 +81,7 @@ function mergeFindings(lanes, rule = MERGE_RULE) {
     file: members[0].finding.file,
     line: members[0].finding.line,
     side: members[0].finding.side,
+    head: members[0].finding.head,
     title: members[0].finding.title,
     members: members.toSorted((a, b) => laneOrder.get(a.lane) - laneOrder.get(b.lane))
       .map(({ lane, finding }) => ({ lane, id: finding.id, priority: finding.priority })),

@@ -21,6 +21,12 @@ test('on the same line one shared word is enough, and none is not', () => {
     { id: 'B', findings: [finding('B1', '异步关机失败不告警')] }])).sort(), ['A1', 'B1']);
 });
 
+test('on the same line one shared word is enough however long the titles are', () => {
+  const long = (word, filler) => `${word} ${Array.from({ length: 70 }, (_, i) => `${filler}${i}`).join(' ')}`;
+  assert.deepEqual(shape(mergeFindings([{ id: 'A', findings: [finding('A1', long('tenant_id', 'alpha'))] },
+    { id: 'B', findings: [finding('B1', long('tenant_id', 'beta'))] }])), ['A1+B1']);
+});
+
 test('the further apart two findings sit, the more alike their titles must be', () => {
   const near = (line, title) => mergeFindings([{ id: 'A', findings: [finding('A1', '列表就绪判断依赖共享类名')] },
     { id: 'B', findings: [finding('B1', title, { line })] }]);
@@ -39,6 +45,9 @@ test('the same title far apart merges, another file or side never on lines alone
     { id: 'B', findings: [finding('B1', title, { file: 'src/b.ts' })] }]).length, 2);
   assert.equal(mergeFindings([{ id: 'A', findings: [finding('A1', '旧值写回')] },
     { id: 'B', findings: [finding('B1', '旧值丢失', { side: 'old' })] }]).length, 2);
+  // One lane may quote the removed line and another the new one: a title this alike merges across sides.
+  assert.deepEqual(shape(mergeFindings([{ id: 'A', findings: [finding('A1', title)] },
+    { id: 'B', findings: [finding('B1', title, { side: 'old', line: 8 })] }])), ['A1+B1']);
 });
 
 test('a group holds one finding per lane, and a finding must match every member', () => {

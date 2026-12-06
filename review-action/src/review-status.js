@@ -63,12 +63,16 @@ function tallyFindings(record, previousNext = 1, { full = true } = {}) {
 const MERGED_ROWS = 30;
 const SUMMARY_LIMIT = 60000;
 const openFindings = (record) => Array.isArray(record?.findings) ? record.findings.filter((finding) => finding.status === 'open') : null;
-function mergedRows(groups, lanes) {
+// A group's place is its most severe finding's; a finding carried from an earlier commit keeps that
+// commit's line, and the row says which commit.
+function mergedRows(groups, lanes, head) {
+  const earlier = (group) => typeof group.head === 'string' && group.head !== head
+    ? `（提交 ${group.head.slice(0, 7).replace(/[^0-9a-f]/g, '')} 的行号）` : '';
   return groups.map((group) => `| ${group.members.length}/${lanes} | ${cell(group.priority)} | \`${cell(group.file)}:${Number(group.line) || ''}\``
-    + `${group.side === 'old' ? '（删除侧）' : ''} | ${safeText(String(group.title ?? ''))} | `
+    + `${group.side === 'old' ? '（删除侧）' : ''}${earlier(group)} | ${safeText(String(group.title ?? ''))} | `
     + `${group.members.map((member) => `${idTag(member.id)}${member.priority === group.priority ? '' : `（${cell(member.priority)}）`}`).join(' · ')} |`);
 }
-function mergedParagraph(valid, { singles = true } = {}) {
+function mergedParagraph(valid, head, { singles = true } = {}) {
   const reviewed = valid.filter(([, row]) => Array.isArray(row.open));
   if (reviewed.length < 2) return [];
   const groups = mergeFindings(reviewed.map(([id, row]) => ({ id, findings: row.open })));
@@ -81,9 +85,9 @@ function mergedParagraph(valid, { singles = true } = {}) {
   return ['', `三路合并：本轮有效的 ${reviewed.length} 路共有 ${count} 条未关闭的发现，合并为 ${groups.length} 组，`
     + (agreed.length ? `其中 ${agreed.length} 组是两路以上各自报告的同一个问题，更可能是真问题，建议先看。` : '没有两路以上报告的同一个问题。')
     + '同一文件里行号相近且标题相近，或标题高度相近，算作同一个问题。这里只合并展示，各 Lane 评论里的发现不变；一组的优先级取各路中最高的，括号里是报得较低的那一路。',
-  ...(agreed.length ? ['', ...header, ...mergedRows(agreed.slice(0, MERGED_ROWS), reviewed.length), ...more(MERGED_ROWS, agreed)] : []),
+  ...(agreed.length ? ['', ...header, ...mergedRows(agreed.slice(0, MERGED_ROWS), reviewed.length, head), ...more(MERGED_ROWS, agreed)] : []),
   ...(alone.length && singles ? ['', `<details><summary>只有一路报告的 ${alone.length} 组</summary>`, '', ...header,
-    ...mergedRows(alone.slice(0, MERGED_ROWS), reviewed.length), '', ...more(MERGED_ROWS, alone), '</details>'] : []),
+    ...mergedRows(alone.slice(0, MERGED_ROWS), reviewed.length, head), '', ...more(MERGED_ROWS, alone), '</details>'] : []),
   ...(alone.length && !singles ? ['', `只有一路报告的 ${alone.length} 组未列出，见各 Lane 评论。`] : []), ''];
 }
 
@@ -149,7 +153,7 @@ function createStatusPublisher({ github, owner, repo, pullNumber, head, workflow
           ...(degraded ? [`额度降级放行：其余 Lane 均因额度或余额用完未生成，本轮 ${valid.length} 路有效即可（门槛 ${quorum}）。`] : []),
           ...coverageParagraph(valid),
           ...findingsParagraph(valid),
-          ...mergedParagraph(valid, { singles }),
+          ...mergedParagraph(valid, head, { singles }),
           'quorum 表示本次审核证据已生成，不表示模型结论正确或人工批准。']),
       '尚未完成的 Lane 可能仍显示历史提交的评论；以本表的完整提交 SHA 和本轮运行链接为准。',
       '本表记录最后一次观测状态；若运行被取消，最终运行状态以链接为准。',

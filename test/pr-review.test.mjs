@@ -2310,8 +2310,9 @@ check('the status summary merges the problem two lanes reported and ranks it fir
   && r.statusUpdates.at(-1).includes('| 2/3 | P1 | `src/a.ts:3` | 运行时缺少租户 | `A1` · `B1`（P2） |')
   && laneComment(r, 'B').includes('#### P2 · B1 · 运行时没有传入租户'));
 r = await scenario(() => { throw new Error('model should not run'); }, {}, atHead(H2, { files: mergedMainFiles, commits: mergedTo(H2), comments: agreed }));
-check('lanes reused without a model call still feed the merge from their records', !r.error && r.captured.length === 0
-  && r.statusUpdates.at(-1).includes('| 2/3 | P1 | `src/a.ts:3` | 运行时缺少租户 | `A1` · `B1`（P2） |'));
+check('lanes reused without a model call still feed the merge from their records, naming the commit of the line', !r.error
+  && r.captured.length === 0
+  && r.statusUpdates.at(-1).includes(`| 2/3 | P1 | \`src/a.ts:3\`（提交 ${H1.slice(0, 7)} 的行号） | 运行时缺少租户 | \`A1\` · \`B1\`（P2） |`));
 r = await scenario(() => { throw new Error('model should not run'); }, {}, atHead(H1, { files: [srcFile('different()'), testFile(), otherFile()], comments: roundOne }));
 check('same-head reuse with a different PR fingerprint leaves coverage unknown', !r.error && r.captured.length === 0
   && r.statusUpdates.at(-1).includes('覆盖：本轮有效的各路都还没有覆盖记录，暂不统计。'));
