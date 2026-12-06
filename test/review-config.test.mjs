@@ -349,6 +349,43 @@ for (const loader of [source, bundled]) {
   }
 }
 
+// Reviews in parts (R1, 2026-12-06): every open-source Lane B Haiku splits a review whose single request
+// would pass 120,000 characters into up to 16 parts, 3 at a time. NebulaLab's Lane B keeps its Sonnet first
+// pass and reviews in one request. A lane in parts has no first pass, gated route or slow resend, and
+// only a lane's own model may set it.
+for (const loader of [source, bundled]) {
+  const shard = { request_chars: 120000, request_tokens: 85000, max_shards: 16, concurrency: 3 };
+  for (const config of liveConfigs()) {
+    const sharded = config.lanes.filter((lane) => lane.model.shard).map((lane) => lane.id);
+    assert.deepEqual(sharded, config.repository === 'TshyGO/NebulaLab' ? [] : ['B'], `${config.repository} shards only Lane B outside NebulaLab`);
+    if (sharded.length) assert.deepEqual(config.lanes[1].model.shard, shard, `${config.repository} Lane B part settings`);
+  }
+  const tools = source.loadConfig('ptjworks/tools', actionPath);
+  for (const [mutate, message] of [
+    [(config) => { config.lanes[1].model.shard = { ...shard, request_chars: 39999 }; }, /shard\.request_chars must be an integer from 40000 to 1000000/],
+    [(config) => { config.lanes[1].model.shard = { ...shard, request_chars: '175000' }; }, /shard\.request_chars must be an integer from 40000 to 1000000/],
+    [(config) => { config.lanes[1].model.shard = { ...shard, max_shards: 1 }; }, /shard\.max_shards must be an integer from 2 to 16/],
+    [(config) => { config.lanes[1].model.shard = { ...shard, max_shards: 17 }; }, /shard\.max_shards must be an integer from 2 to 16/],
+    [(config) => { config.lanes[1].model.shard = { ...shard, concurrency: 0 }; }, /shard\.concurrency must be an integer from 1 to 4/],
+    [(config) => { config.lanes[1].model.shard = { ...shard, concurrency: 2.5 }; }, /shard\.concurrency must be an integer from 1 to 4/],
+    [(config) => { config.lanes[1].model.shard = { ...shard, request_tokens: 19999 }; }, /shard\.request_tokens must be an integer from 20000 to 1000000/],
+    [(config) => { config.lanes[1].model.shard = { request_chars: 120000, max_shards: 8, concurrency: 3 }; }, /shard must set exactly request_chars, request_tokens, max_shards and concurrency/],
+    [(config) => { config.lanes[1].model.shard = { ...shard, overlap: 1 }; }, /shard must set exactly request_chars, request_tokens, max_shards and concurrency/],
+    [(config) => { config.lanes[1].model.shard = [shard]; }, /shard must set exactly request_chars, request_tokens, max_shards and concurrency/],
+    [(config) => { config.lanes[1].first_pass = { ...structuredClone(config.lanes[1].model), id: 'claude-sonnet-5-5', label: 'Sonnet' }; delete config.lanes[1].first_pass.shard; },
+      /lanes\[1\]\.model\.shard needs a lane without first_pass/],
+    [(config) => { config.lanes[1].routes[0].slow_resend = { after_ms: 60000, min_chars_per_second: 350 }; }, /model\.shard needs a lane without a "when" route or slow_resend/],
+    [(config) => { config.lanes[1].model.context_profile = 'kimi-k3-throttled'; }, /shard is not supported with the kimi-k3-throttled context profile/],
+    [(config) => { config.lanes[1].routes[1].model.shard = shard; }, /routes\[1\]\.model\.shard is only supported on a lane's model/],
+    [(config) => { config.lanes[0].first_pass = { ...structuredClone(config.lanes[0].model), id: 'other', label: 'Other', shard }; },
+      /lanes\[0\]\.first_pass\.shard is only supported on a lane's model/],
+  ]) {
+    const config = structuredClone(tools);
+    mutate(config);
+    assert.throws(() => loader.validateConfig(config, 'ptjworks/tools'), message);
+  }
+}
+
 for (const loader of [source, bundled]) {
   const badAttempts = structuredClone(nebula);
   badAttempts.review_policy.max_attempts = 3;

@@ -151,9 +151,35 @@ function validateSlowResend(route, at) {
   }
 }
 
+// Reviews in parts (R1, 2026-12-06): a lane model whose full review would make a single request (system
+// and user message) of more than request_tokens estimated tokens is reviewed in up to max_shards parts,
+// concurrency at a time, each at most request_chars characters and request_tokens estimated tokens, so no
+// request reaches a provider's long-context price tier. Each part goes through all the lane's routes
+// on its own. A first pass, a gated route or a slow resend would multiply per part, so a lane in parts has none.
+function validateShard(lane, location) {
+  const shard = lane.model.shard;
+  const at = `${location}.model.shard`;
+  if (!shard || typeof shard !== 'object' || Array.isArray(shard)
+      || Object.keys(shard).sort().join(',') !== 'concurrency,max_shards,request_chars,request_tokens') {
+    throw new Error(`${at} must set exactly request_chars, request_tokens, max_shards and concurrency.`);
+  }
+  const ranges = { request_chars: [40000, 1000000], request_tokens: [20000, 1000000], max_shards: [2, 16], concurrency: [1, 4] };
+  for (const [field, [low, high]] of Object.entries(ranges)) {
+    if (!Number.isSafeInteger(shard[field]) || shard[field] < low || shard[field] > high) {
+      throw new Error(`${at}.${field} must be an integer from ${low} to ${high}.`);
+    }
+  }
+  if (lane.model.context_profile === 'kimi-k3-throttled') throw new Error(`${at} is not supported with the kimi-k3-throttled context profile.`);
+  if (lane.first_pass !== undefined) throw new Error(`${at} needs a lane without first_pass.`);
+  if (lane.routes.some((route) => route.when !== undefined || route.slow_resend !== undefined)) {
+    throw new Error(`${at} needs a lane without a "when" route or slow_resend.`);
+  }
+}
+
 // A model a route brings: checked like any model, and it must speak a protocol the route's provider serves.
 function validateRouteModel(config, lane, route, model, location) {
   validateModel(model, location);
+  if (model.shard !== undefined) throw new Error(`${location}.shard is only supported on a lane's model.`);
   // A model inherits the lane's protocol, which belongs to the lane's first provider; another API must speak its own.
   const served = NATIVE_PROTOCOLS[route.provider];
   if (!served?.includes(model.protocol ?? lane.protocol)) {
@@ -290,8 +316,10 @@ function validateConfig(config, repository) {
       validateModel(lane.first_pass, `${location}.first_pass`);
       validateModelOptions(config, lane, lane.first_pass, `${location}.first_pass`);
       if (lane.first_pass.id === lane.model.id) throw new Error(`Lane ${lane.id} contains a duplicate first-pass/model id.`);
+      if (lane.first_pass.shard !== undefined) throw new Error(`${location}.first_pass.shard is only supported on a lane's model.`);
     }
     validateRoutes(config, lane, location);
+    if (lane.model.shard !== undefined) validateShard(lane, location);
   }
   // Advisory lanes never gate a review, so a config where every lane is advisory has no
   // enforcement left at all. Reject it here rather than let it degrade silently.

@@ -122,3 +122,41 @@ test('the status table names a quota-degraded pass', async () => {
   await publisher.update('C', 'failed');
   assert.ok(!writes.at(-1).includes('额度降级放行'));
 });
+// After resume #676 took 15 full rounds in 3 h (2026-12-06): the summary says what each valid lane found
+// new on this head, what stays open without being reported again, and which files keep producing new
+// findings on several commits.
+const { tallyFindings } = require('../review-action/src/review-status.js');
+const finding = (id, priority, file, head, extra = {}) => ({ id, priority, file, head, status: 'open', ...extra });
+const h = (n) => String(n).repeat(40);
+const record = { next: 7, findings: [
+  finding('A1', 'P2', 'src/x.js', h(1)),
+  finding('A2', 'P1', 'src/x.js', h(2), { note: '完整审核没有再次报告' }),
+  finding('A3', 'P2', 'src/y.js', h(2), { status: 'answered' }),
+  finding('A4', 'P1', 'src/x.js', h(3)),
+  finding('A5', 'P2', 'src/y.js', h(3)),
+  finding('A6', 'P2', 'src/x.js', h(3)),
+] };
+test('tallyFindings counts new ids by priority, open findings not reported again and hot files', () => {
+  assert.deepEqual(tallyFindings(record, 4), { fresh: { P1: 1, P2: 2 }, freshCount: 3, notReported: 1,
+    hot: [{ file: 'src/x.js', heads: 3 }] });
+  assert.deepEqual(tallyFindings(record, 7), { fresh: {}, freshCount: 0, notReported: 1, hot: [] });
+  // An incremental round carries the earlier full review's mark, so it counts none.
+  assert.equal(tallyFindings(record, 4, { full: false }).notReported, 0);
+  assert.equal(tallyFindings(null, 1), null);
+  assert.equal(tallyFindings({ findings: 'broken' }, 1), null);
+});
+test('the summary lists new findings per complete lane and a root-cause hint for hot files', async () => {
+  const { publisher, writes } = fixture();
+  await publisher.update('A', 'complete', 'primary-A', null, null, tallyFindings(record, 4));
+  await publisher.update('B', 'complete', 'primary-B', null, null, tallyFindings(record, 7));
+  await publisher.update('C', 'reused');
+  const text = writes.at(-1);
+  assert.ok(text.includes('本轮发现：Lane A 新增 3 条（P1 1、P2 2），此前报告、本轮没有再报告 1 条；Lane B 新增 0 条，此前报告、本轮没有再报告 1 条。'));
+  assert.ok(!text.includes('Lane C 新增'));
+  assert.ok(text.includes('`src/x.js`（3 个提交） 在多个提交上都出现了新发现。'));
+  assert.ok(text.includes('先整体复核这部分设计，一次改掉同一类问题，再推送。'));
+  assert.ok(!/可以合并/.test(text));
+  await publisher.update('A', 'failed');
+  await publisher.update('B', 'complete', 'primary-B', null, null, tallyFindings(record, 7));
+  assert.ok(!writes.at(-1).includes('在多个提交上都出现了新发现'));
+});

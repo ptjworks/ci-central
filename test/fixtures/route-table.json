@@ -728,7 +728,8 @@
     "status": "valid",
     "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
     "banners": [
-     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `anthropic` 上未产生可用审核（API 余额已用完），本条 review 由同一模型经 `opencode-go`（Lane A 的固定 Secret 槽位）生成。"
+     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `anthropic` 上未产生可用审核（API 余额已用完），本条 review 由同一模型经 `opencode-go`（Lane A 的固定 Secret 槽位）生成。",
+     "> ℹ️ 首审模型 `Claude Sonnet 5.5` 因额度或余额用完未能完成；6 小时内的自动轮次不再请求首审，按常规计划审核，评论 `/review` 可随时重试。"
     ],
     "footer": "Lane B: claude-haiku-5-5 via opencode-go claude-haiku-5-5 (anthropic unavailable)",
     "tried": null,
@@ -830,7 +831,8 @@
     "status": "valid",
     "title": "## AI PR Review · Lane C · GPT-6 Luna",
     "banners": [
-     "> ℹ️ Lane C 的 `GPT-6.1 Terra` 在 `openai` 上未产生可用审核（套餐用量上限已用完），本条 review 由兜底模型 `GPT-6 Luna` 经 `opencode-go`（Lane A 的固定 Secret 槽位）生成。"
+     "> ℹ️ Lane C 的 `GPT-6.1 Terra` 在 `openai` 上未产生可用审核（套餐用量上限已用完），本条 review 由兜底模型 `GPT-6 Luna` 经 `opencode-go`（Lane A 的固定 Secret 槽位）生成。",
+     "> ℹ️ 首审模型 `GPT-6.2 Sol` 因额度或余额用完未能完成；6 小时内的自动轮次不再请求首审，按常规计划审核，评论 `/review` 可随时重试。"
     ],
     "footer": "Lane C: gpt-6-luna via opencode-go (gpt-6.1-terra on openai unavailable)",
     "tried": null,
@@ -953,6 +955,7 @@
     "status": "diagnostic",
     "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
     "banners": [
+     "> ℹ️ 首审模型 `Claude Sonnet 5.5` 因额度或余额用完未能完成；6 小时内的自动轮次不再请求首审，按常规计划审核，评论 `/review` 可随时重试。",
      "> ⛔ 额度用尽，不是限流：`anthropic` 的 API 余额已用完（等待下一次赠送额度或充值）；`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
     ],
     "footer": "Lane B: claude-haiku-5-5",
@@ -969,6 +972,7 @@
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · GPT-6.1 Terra",
     "banners": [
+     "> ℹ️ 首审模型 `GPT-6.2 Sol` 因额度或余额用完未能完成；6 小时内的自动轮次不再请求首审，按常规计划审核，评论 `/review` 可随时重试。",
      "> ⛔ 额度用尽，不是限流：`openai` 的套餐用量上限已用完（供应商未给出重置时间）；`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: gpt-6.1-terra",
@@ -1047,6 +1051,7 @@
     "status": "diagnostic",
     "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
     "banners": [
+     "> ℹ️ 首审模型 `Claude Sonnet 5.5` 因额度或余额用完未能完成；6 小时内的自动轮次不再请求首审，按常规计划审核，评论 `/review` 可随时重试。",
      "> ⛔ 额度用尽，不是限流：`anthropic` 的 API 余额已用完（等待下一次赠送额度或充值）；`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
     ],
     "footer": "Lane B: claude-haiku-5-5",

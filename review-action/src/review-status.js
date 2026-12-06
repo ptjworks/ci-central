@@ -25,6 +25,37 @@ function quorumOutcome({ valid, quotaOnly, total, min }) {
   return { met: valid >= min || degraded, degraded };
 }
 
+// What a valid lane's record says about this round (2026-12-06, after resume #676 took 15 rounds in 3 h):
+// how many findings are new on this head and how many earlier ones stay open without being reported
+// again, and which files keep producing new findings round after round. New findings are the ids the
+// round handed out (from the lane's previous `next`); a finding first reported on an earlier head keeps
+// that head, one reported again on this head carries it.
+const PRIORITIES = ['P0', 'P1', 'P2', 'P3'];
+const HOT_FILE_HEADS = 3;
+function tallyFindings(record, previousNext = 1, { full = true } = {}) {
+  if (!record || !Array.isArray(record.findings)) return null;
+  const number = (id) => Number(/^[A-Z](\d+)$/.exec(id ?? '')?.[1] ?? 0);
+  const fresh = record.findings.filter((finding) => finding.status === 'open' && number(finding.id) >= previousNext);
+  const byFile = new Map();
+  for (const finding of record.findings) {
+    if (!finding.file || !finding.head) continue;
+    if (!byFile.has(finding.file)) byFile.set(finding.file, new Set());
+    byFile.get(finding.file).add(finding.head);
+  }
+  const hot = [...new Set(fresh.map((finding) => finding.file))]
+    .map((file) => ({ file, heads: byFile.get(file)?.size ?? 0 }))
+    .filter((entry) => entry.heads >= HOT_FILE_HEADS);
+  return {
+    fresh: Object.fromEntries(PRIORITIES.map((priority) => [priority, fresh.filter((finding) => finding.priority === priority).length])
+      .filter(([, count]) => count)),
+    freshCount: fresh.length,
+    // Only a full review decides what it did not report again; an incremental round carries the earlier
+    // mark on findings it re-checked and left open, so its count would be stale.
+    notReported: full ? record.findings.filter((finding) => finding.status === 'open' && finding.note === '完整审核没有再次报告').length : 0,
+    hot,
+  };
+}
+
 // `initial` sets a lane's first row: a skipped lane shows the earlier review it reuses and why,
 // and a lane reviewing incrementally or in full for a reason says so from the start.
 function createStatusPublisher({ github, owner, repo, pullNumber, head, workflow, runUrl, runId,
@@ -35,7 +66,7 @@ function createStatusPublisher({ github, owner, repo, pullNumber, head, workflow
     const first = initial.get(lane.id) ?? {};
     if (first.state && !Object.hasOwn(labels, first.state)) throw new Error('Unknown lane/status transition.');
     return [lane.id, { primary: lane.model.id, state: first.state ?? 'running', served: first.served ?? null,
-      detail: first.detail ?? null, coverage: first.coverage ?? null }];
+      detail: first.detail ?? null, coverage: first.coverage ?? null, findings: null }];
   }));
   const summaries = comments.filter((item) => item.user?.login === 'github-actions[bot]' && item.body?.split(/\r?\n/, 1)[0] === MARKER);
   let comment = summaries.at(-1);
@@ -59,6 +90,21 @@ function createStatusPublisher({ github, owner, repo, pullNumber, head, workflow
     return ['', `${summary}${unknown.length ? `（Lane ${unknown.join('、')} 的覆盖没有记录，未计入）` : ''}。`,
       '声明审过是模型自报：文件提供给了模型，且模型说审过或有通过校验的发现落在其中；不代表逐行看过。', ''];
   }
+  function findingsParagraph(valid) {
+    const tallied = valid.filter(([, row]) => row.state === 'complete' && row.findings);
+    if (!tallied.length) return [];
+    const lane = ([id, { findings }]) => `Lane ${id} 新增 ${findings.freshCount} 条`
+      + (findings.freshCount ? `（${Object.entries(findings.fresh).map(([priority, count]) => `${priority} ${count}`).join('、')}）` : '')
+      + (findings.notReported ? `，此前报告、本轮没有再报告 ${findings.notReported} 条` : '');
+    const hot = new Map();
+    for (const [, { findings }] of tallied) {
+      for (const { file, heads } of findings.hot) hot.set(file, Math.max(hot.get(file) ?? 0, heads));
+    }
+    const hotFiles = [...hot].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 3);
+    return ['', `本轮发现：${tallied.map(lane).join('；')}。各条详见对应 Lane 的评论。`,
+      ...(hotFiles.length ? [`${hotFiles.map(([file, heads]) => `\`${cell(file)}\`（${heads} 个提交）`).join('、')} 在多个提交上都出现了新发现。`
+        + '如果是修一处又带出一处，先整体复核这部分设计，一次改掉同一类问题，再推送。'] : []), ''];
+  }
   function body() {
     const valid = [...rows].filter(([, row]) => VALID_STATES.has(row.state));
     const quotaOnly = [...rows].filter(([, row]) => row.state === 'quota').length;
@@ -71,6 +117,7 @@ function createStatusPublisher({ github, owner, repo, pullNumber, head, workflow
         : [`有效发布：${valid.length}/${lanes.length}${quorum ? `；至少需要 ${quorum} 路` : ''}。`,
           ...(degraded ? [`额度降级放行：其余 Lane 均因额度或余额用完未生成，本轮 ${valid.length} 路有效即可（门槛 ${quorum}）。`] : []),
           ...coverageParagraph(valid),
+          ...findingsParagraph(valid),
           'quorum 表示本次审核证据已生成，不表示模型结论正确或人工批准。']),
       '尚未完成的 Lane 可能仍显示历史提交的评论；以本表的完整提交 SHA 和本轮运行链接为准。',
       '本表记录最后一次观测状态；若运行被取消，最终运行状态以链接为准。',
@@ -98,9 +145,9 @@ function createStatusPublisher({ github, owner, repo, pullNumber, head, workflow
     }).catch(() => logger.log('Current-head status summary could not be published; lane evidence remains independent.'));
     return queue;
   }
-  return { publish, update(lane, state, served = null, detail = null, coverage = null) {
+  return { publish, update(lane, state, served = null, detail = null, coverage = null, findings = null) {
     if (!rows.has(lane) || !Object.hasOwn(labels, state)) throw new Error('Unknown lane/status transition.');
-    rows.set(lane, { ...rows.get(lane), state, served, detail, coverage });
+    rows.set(lane, { ...rows.get(lane), state, served, detail, coverage, findings });
     return publish();
   }, skip() {
     skipped = true;
@@ -109,4 +156,4 @@ function createStatusPublisher({ github, owner, repo, pullNumber, head, workflow
   } };
 }
 
-module.exports = { createStatusPublisher, quorumOutcome, MARKER };
+module.exports = { createStatusPublisher, quorumOutcome, tallyFindings, MARKER };
