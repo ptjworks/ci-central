@@ -480,17 +480,33 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     '',
     `End of supplied material. Reply with only the single JSON object defined by ${PROMPT_VERSION} in the system message, including previous_findings; a Markdown review cannot be accepted.`,
   ].join('\n');
-  // Material for one lane and model: that lane's incremental review, or the full review.
-  function contextFor(model, laneId = model.review_lane_id) {
-    const incremental = laneId === undefined ? undefined : incrementalContexts.get(laneId);
-    if (!incremental) return fullContextFor(model);
+  // One lane's incremental material packed for one model budget. `fits` says whether the change since
+  // the review and the current text of its files fit that budget whole; files added only because the
+  // lane never reviewed them may still be cut.
+  function incrementalPackFor(incremental, model, laneId) {
     const budget = budgetOf(model);
     if (!incremental.packs.has(budget)) {
       const core = packIncremental(incremental.since.changes, budget);
       const pack = incremental.extras.length ? packIncrementalExtras(core, incremental.extras, budget, fullPackFor(model).packedChars) : core;
-      incremental.packs.set(budget, { pack, user: buildIncrementalUser(incremental, pack) });
+      if (core.omittedHunks) {
+        console.log(`[Lane ${laneId}] the change since ${incremental.state.head.slice(0, 7)} does not fit ${budget} characters (${core.omittedHunks} complete hunk(s) over); a model with this budget reviews this round in full.`);
+      }
+      incremental.packs.set(budget, { pack, fits: !core.omittedHunks, user: buildIncrementalUser(incremental, pack) });
     }
     return incremental.packs.get(budget);
+  }
+  // A lane plans its incremental round on its own model's budget. A model with a smaller budget that
+  // cannot take the whole change (Gemini 4 Hydrogen, a later route's own model since 2026-12-05) reviews
+  // the round in full within its own budget instead of a cut-down incremental pack; its record says full
+  // (ci-central #104 final review, option a).
+  function incrementalFor(model, laneId = model.review_lane_id) {
+    const incremental = laneId === undefined ? undefined : incrementalContexts.get(laneId);
+    return incremental && incrementalPackFor(incremental, model, laneId).fits ? incremental : undefined;
+  }
+  // Material for one lane and model: that lane's incremental review, or the full review.
+  function contextFor(model, laneId = model.review_lane_id) {
+    const incremental = incrementalFor(model, laneId);
+    return incremental ? incrementalPackFor(incremental, model, laneId) : fullContextFor(model);
   }
   let replySources;
   function loadReviewReplies() {
@@ -524,13 +540,12 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       const sincePatchChars = since.changes ? since.sinceChars : 0;
       // A change that is most of the PR is decided before any file text is read.
       if (since.changes?.length && sincePatchChars <= INCREMENTAL_SHARE_LIMIT * fullPatchChars) await (since.texts ??= fetchTexts(since));
-      // Every model the lane may ask must take the whole material: the change since the review and
-      // the complete text of each changed file. Nothing is cut down; otherwise the lane reviews in full.
-      // A route with its own model (Gemini 4 Hydrogen, 2026-12-05) is asked too, so the tightest budget
-      // decides (ci-central #104 review).
-      const askable = [lane.model, ...lane.routes.filter((route) => route.model).map((route) => route.model)];
-      const planBudget = Math.min(...askable.map(budgetOf));
-      const sincePack = since.changes ? packIncremental(since.changes, planBudget) : null;
+      // The lane's model must take the whole material: the change since the review and the complete
+      // text of each changed file. Nothing is cut down; otherwise the lane reviews in full. A later
+      // route's own model with a smaller budget does not decide the plan: it reviews in full when it is
+      // asked and the material does not fit it (incrementalFor), so a round it never serves keeps the
+      // cheaper incremental review (ci-central #104 final review).
+      const sincePack = since.changes ? packIncremental(since.changes, budgetOf(lane.model)) : null;
       const missingText = since.changes ? since.changes.filter((change) => change.status !== 'removed'
         && typeof change.patch === 'string' && change.patch && typeof change.full_text !== 'string').length : 0;
       const decision = !since.changes ? { incremental: false, reason: since.reason }
@@ -564,7 +579,10 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       if (fullReasons[plan.reason]) initialStatus.set(lane.id, { state: 'running', detail: fullReasons[plan.reason] });
     }
   }
-  if ([...plans.values()].some(plan => plan.mode === 'full')) {
+  // A later route's own model may review an incremental round in full (incrementalFor), so its prompt
+  // needs the full review's replies too.
+  if ([...plans.values()].some(plan => plan.mode === 'full')
+    || lanes.some((lane) => incrementalContexts.has(lane.id) && lane.routes.some((route) => route.model))) {
     const [reviews, reviewComments] = await loadReviewReplies();
     if (!reviews || !reviewComments) {
       fullReplyLines = ['Replies from the PR author or maintainers: unavailable in this run; do not assume there are none.', ''];
@@ -603,7 +621,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       .trim();
   }
 
-  const laneMode = (model) => ({ incremental: incrementalContexts.has(model.review_lane_id) });
+  const laneMode = (model) => ({ incremental: Boolean(incrementalFor(model)) });
 
   function basePayload(model) {
     const throttled = model.context_profile === 'kimi-k3-throttled';
@@ -943,7 +961,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
   function validateAndRender(lane, text, model, complete, finishReason) {
     const supplied = contextFor(model, lane.id).pack;
     if (!complete) return { text: renderPartialReview(text, { ...supplied, textPatchFiles, issues: issues.manifest, finishReason }) };
-    const incremental = incrementalContexts.get(lane.id);
+    const incremental = incrementalFor(model, lane.id);
     const report = parseReview(text, supplied, incremental ? { previous: incremental.state.findings, replyIds: incremental.replyIds, removedFiles } : {});
     const state = laneRecords.get(lane.id)?.state;
     let previous = incremental?.state.findings ?? [];
@@ -1201,6 +1219,8 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
                 servedBy: model,
                 servedVia,
                 servedKey,
+                // The model that wrote it: the lane's, or the one a later route brings.
+                servedModel: served,
                 // The slow first stream this review replaced on the same provider.
                 slowResend: resend ? resend.slow : null,
                 // Why the lane's first route could not serve, when it was a spent plan.
@@ -1462,7 +1482,12 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     if (isFirstPass) {
       banner.push(`> ℹ️ 这是本 PR 的首次审核，由 \`${servedBy.label}\` 完成；后续提交由 \`${laneModel.label}\` 审核，本条首审会折叠保留在评论底部。`);
     }
-    const incremental = status === 'valid' ? incrementalContexts.get(lane.id) : undefined;
+    const incremental = status === 'valid' ? incrementalFor(result.servedModel ?? servedBy, lane.id) : undefined;
+    // An incremental round a later route's own model reviewed in full: its budget could not take the change.
+    const fullInstead = status === 'valid' && !incremental && incrementalContexts.has(lane.id);
+    if (fullInstead) {
+      banner.push(`> ℹ️ 增量材料超出 \`${crossLabel ?? servedBy.label}\` 的上下文预算，本轮由它完整审核。`);
+    }
     if (incremental) {
       const { state, since, replies } = incremental;
       banner.push(`> ♻️ 增量审核：只审查自上次有效审核（提交 \`${state.head.slice(0, 7)}\`）以来 PR 自身的改动，共 ${since.changes.length} 个文件，每个文件附完整的 PR 改动和完整当前文本`
@@ -1474,7 +1499,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     // last valid review, carried unchanged so a failed round does not lose it.
     // The policy model id keeps its fallback's findings eligible for re-review.
     const record = status === 'valid' && result.record ? { v: 1, lane: lane.id, head: reviewHeadSha, workflow: workflowSha, base: pull.base.ref,
-      prompt: PROMPT_VERSION, model: servedBy.id, mode: incrementalContexts.has(lane.id) ? 'incremental' : 'full', at: contextAt,
+      prompt: PROMPT_VERSION, model: servedBy.id, mode: incremental ? 'incremental' : 'full', at: contextAt,
       served_model: servedModelId, served_provider: servedVia?.provider ?? ownProvider(lane),
       fp: identity.fingerprint, files: identity.files, findings: result.record.findings, next: result.record.next,
       ...(result.record.coverage?.cov ? { cov: result.record.coverage.cov } : {}),
@@ -1545,7 +1570,8 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       else if (status === 'diagnostic' && result.onlyQuota) quotaLaneIds.add(lane.id);
       await statusPublisher.update(lane.id, status === 'valid' ? 'complete' : status === 'partial' ? 'partial' : result.onlyQuota ? 'quota' : 'failed',
         servedLabel, status === 'diagnostic' ? result.routeDetail || null
-          : incremental ? `增量审核，自 ${incremental.state.head.slice(0, 7)}` : null, statusCoverage(result.record?.coverage));
+          : incremental ? `增量审核，自 ${incremental.state.head.slice(0, 7)}`
+            : fullInstead ? '增量材料超出兜底模型预算，完整审核' : null, statusCoverage(result.record?.coverage));
       console.log(`${currentComment ? 'Updated' : 'Created'} AI PR Review comment ${publishedComment.id} for Lane ${lane.id} with status=${status}.`);
     } catch (error) {
       // One failed comment must not swallow the others.
