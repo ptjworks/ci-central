@@ -3251,7 +3251,11 @@ for (const [finish, content, status, row] of [['SAFETY', '', 'diagnostic', 'goog
 }
 for (const proxy of [undefined, 'http://177.201.224.95:13128']) {
   r = await scenario(haikuSpent(healthy), { ...geminiEnv, RUNNER_ENVIRONMENT: 'self-hosted', ...(proxy ? { NEBULA_REVIEW_PROXY_URL: proxy } : {}) }, onTools());
-  check(`self-hosted refuses google without the szlab proxy (${proxy ?? 'no proxy'})`, !r.error && !r.captured.some(isHydrogen)
+  // Without any proxy, Muse Ember also fails closed and only Lane C can produce a review.
+  const expectedGate = proxy ? !r.error : /1 of 3 lanes.*Without evidence: Lane A, Lane B/.test(r.error?.message || '')
+    && !r.captured.some((call) => call.model === 'muse-ember-1.1')
+    && r.logs.some((line) => line.includes('Lane A requires an approved review proxy'));
+  check(`self-hosted refuses google without the szlab proxy (${proxy ?? 'no proxy'})`, expectedGate && !r.captured.some(isHydrogen)
     && laneBBody(r).includes('status=diagnostic')
     && r.logs.some((line) => line.includes('Lane B sends Google requests from a self-hosted runner only through the szlab egress; refusing any other route.')));
 }

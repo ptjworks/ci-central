@@ -4,12 +4,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -42,15 +42,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -87,13 +87,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -128,13 +128,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 401 (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 401 (1 attempt(s))",
     "action": "Action needed: repair Lane A credentials or authentication configuration."
    },
    "B": {
@@ -169,12 +169,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -207,12 +207,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -245,12 +245,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -283,15 +283,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -328,13 +328,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -367,15 +367,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -412,15 +412,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -457,15 +457,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -502,12 +502,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -540,12 +540,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -582,15 +582,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -626,13 +626,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -668,13 +668,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 401 (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 401 (1 attempt(s))",
     "action": "Action needed: repair Lane A credentials or authentication configuration."
    },
    "B": {
@@ -710,12 +710,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -755,12 +755,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -799,12 +799,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -845,15 +845,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -891,13 +891,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -934,15 +934,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -986,15 +986,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -1030,15 +1030,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -1078,12 +1078,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -1118,12 +1118,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -1156,15 +1156,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -1201,13 +1201,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -1242,13 +1242,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 401 (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 401 (1 attempt(s))",
     "action": "Action needed: repair Lane A credentials or authentication configuration."
    },
    "B": {
@@ -1283,12 +1283,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -1321,12 +1321,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -1359,12 +1359,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -1397,15 +1397,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -1442,13 +1442,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -1481,15 +1481,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -1526,15 +1526,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -1571,15 +1571,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -1616,12 +1616,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -1654,12 +1654,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -1692,15 +1692,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -1737,13 +1737,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -1778,13 +1778,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 401 (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 401 (1 attempt(s))",
     "action": "Action needed: repair Lane A credentials or authentication configuration."
    },
    "B": {
@@ -1819,12 +1819,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -1857,12 +1857,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -1895,12 +1895,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -1933,15 +1933,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -1978,13 +1978,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -2017,15 +2017,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -2062,15 +2062,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -2107,15 +2107,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -2152,12 +2152,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -2190,12 +2190,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -2228,15 +2228,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -2273,13 +2273,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -2314,13 +2314,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 401 (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 401 (1 attempt(s))",
     "action": "Action needed: repair Lane A credentials or authentication configuration."
    },
    "B": {
@@ -2355,12 +2355,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -2393,12 +2393,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -2431,12 +2431,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -2469,15 +2469,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -2514,13 +2514,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -2553,15 +2553,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -2598,15 +2598,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -2643,15 +2643,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -2688,12 +2688,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -2726,12 +2726,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -2764,15 +2764,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -2809,13 +2809,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -2850,13 +2850,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 401 (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 401 (1 attempt(s))",
     "action": "Action needed: repair Lane A credentials or authentication configuration."
    },
    "B": {
@@ -2891,12 +2891,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -2929,12 +2929,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -2967,12 +2967,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -3005,15 +3005,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -3050,13 +3050,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -3089,15 +3089,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -3134,15 +3134,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -3179,15 +3179,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -3224,12 +3224,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -3262,12 +3262,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -3300,15 +3300,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -3345,13 +3345,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -3386,13 +3386,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 401 (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 401 (1 attempt(s))",
     "action": "Action needed: repair Lane A credentials or authentication configuration."
    },
    "B": {
@@ -3427,12 +3427,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -3465,12 +3465,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -3503,12 +3503,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -3541,15 +3541,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -3586,13 +3586,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -3625,15 +3625,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -3670,15 +3670,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -3715,15 +3715,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -3760,12 +3760,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -3798,12 +3798,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -3836,15 +3836,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -3881,13 +3881,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -3922,13 +3922,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 401 (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 401 (1 attempt(s))",
     "action": "Action needed: repair Lane A credentials or authentication configuration."
    },
    "B": {
@@ -3963,12 +3963,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -4001,12 +4001,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -4039,12 +4039,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },
@@ -4077,15 +4077,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -4122,13 +4122,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -4161,15 +4161,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -4206,15 +4206,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -4251,15 +4251,15 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane A: hy4-flash",
-    "tried": "hy4-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "footer": "Lane A: muse-ember-1.1",
+    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -4296,12 +4296,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go hy4-flash go-key"
+     "opencode-go muse-ember-1.1 go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane A · Hy4 Flash",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: hy4-flash",
+    "footer": "Lane A: muse-ember-1.1",
     "tried": null,
     "action": null
    },

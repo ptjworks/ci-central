@@ -26,18 +26,17 @@
   "lanes": [
     {
       "id": "A",
-      "protocol": "openai-chat-completions",
+      "protocol": "openai-responses",
       "request_timeout_ms": 600000,
       "model_budget_ms": 600000,
       "model": {
-        "id": "hy4-flash",
-        "label": "Hy4 Flash",
-        "reasoning_effort": "high",
+        "id": "muse-ember-1.1",
+        "label": "Muse Ember 1.1",
+        "reasoning_effort": "xhigh",
         "context_profile": "full",
         "max_output_tokens": 65536,
         "diff_char_budget": 1200000,
-        "reporting_calibration": true,
-        "omit_response_format": true
+        "reporting_calibration": true
       },
       "routes": [
         {
