@@ -10,7 +10,7 @@ what was retired).
 
 | Lane | First pass | Regular review | Later routes |
 | --- | --- | --- | --- |
-| A | None | Hy4 Flash (high) on Go (direct on szlab) | None |
+| A | None | Muse Ember 1.1 (xhigh) on Go (approved proxy on szlab) | None |
 | B | None (Sonnet 5.5 on Anthropic retired 2026-12-24) | DeepSeek V4.1 Flash (high, 1800 s window) on Go (direct on szlab, A slot) | Gemini 4 Hydrogen (high, 900 s, 260k diff budget) on Google (B slot, via szlab Mihomo) |
 | C | GPT-6.2 Sol on OpenAI, high reasoning | GPT-6.1 Terra on OpenAI, high reasoning | GPT-6 Luna high on Go (A slot) |
 
@@ -41,8 +41,10 @@ The 2-of-3 quorum (with quota-degraded pass since 2026-12-05) stays unchanged; N
 Lane B uses an 1800 s window for DeepSeek V4.1 Flash on Go and a 900 s window for its
 Gemini 4 Hydrogen fallback on Google. Self-hosted OpenAI calls use the approved review
 proxy; self-hosted Google calls use only the szlab Mihomo egress
-(`http://192.168.122.1:17890`); self-hosted Go calls for `hy4-flash` (Lane A) and
-`deepseek-v4.1-flash` (Lane B) go direct because both are in `DIRECT_GO_MODELS`. The
+(`http://192.168.122.1:17890`); self-hosted Go calls for `deepseek-v4.1-flash` (Lane B)
+go direct because it is in `DIRECT_GO_MODELS`, while self-hosted Go calls for
+`muse-ember-1.1` (Lane A) use the approved review proxy (it is not in `DIRECT_GO_MODELS`;
+GitHub-hosted runners connect directly). The
 runner still keeps the dedicated Taiwan egress rule for Anthropic, though no live config
 uses Anthropic. A later route borrows only another slot's key, never another lane's model
 (the only model-changing fallback routes are NebulaLab C's `gpt-6-luna` on Go and every

@@ -165,6 +165,7 @@ if (process.argv.includes('--write')) {
     && laneC[0].provider === 'opencode-go' && laneC[0].protocol === 'openai-chat-completions' && laneC[0].proxyUrl === undefined
     && laneC[0].payload.model === 'step-5' && laneC[0].payload.max_tokens === 65536
     && laneC[0].payload.reasoning_effort === 'xhigh' && !('reasoning' in laneC[0].payload) && laneC[0].slowStream === undefined
+    && laneC[0].payload.response_format?.json_schema?.strict === true
     && laneC[0].sessionId === 'TshyGO-NebulaGraph-License-Service-pr-42-lane-C'
     && requests.filter((request) => request.lane !== 'B').every((request) => request.provider === 'opencode-go')
     && laneBGoogle.length === 1 && laneBGoogle[0].lane === 'B' && laneBGoogle[0].protocol === 'google-generate-content'
@@ -173,18 +174,17 @@ if (process.argv.includes('--write')) {
   console.log(`${ok ? 'ok  ' : 'FAIL'} self-hosted Lane C sends Step 5 at xhigh effort to Go directly and to no other provider; only Lane B reaches Google, through szlab`);
   if (!ok) { console.log(JSON.stringify(laneC.map(({ payload, ...rest }) => ({ ...rest, model: payload.model, max_tokens: payload.max_tokens })))); process.exitCode = 1; }
 
-  // Lane A on the same runner (since 2026-12-02): Hy4 Flash is in the direct Go list (12 requests from szlab,
-  // all HTTP 200), so it goes to Go with no proxy, as Chat Completions with `reasoning_effort: "high"` and its
-  // 65,536-token output ceiling. Muse was Responses and stayed on the approved proxy.
+  // Go rejects direct requests for Muse Ember 1.1 from szlab with RegionError.
   const laneA = requests.filter((request) => request.lane === 'A');
   const okA = laneA.length === 1
-    && laneA[0].provider === 'opencode-go' && laneA[0].protocol === 'openai-chat-completions' && laneA[0].proxyUrl === undefined
-    && laneA[0].payload.model === 'hy4-flash' && laneA[0].payload.max_tokens === 65536
-    && laneA[0].payload.reasoning_effort === 'high' && !('reasoning' in laneA[0].payload)
-    && !('response_format' in laneA[0].payload) && laneC[0].payload.response_format?.json_schema?.strict === true
+    && laneA[0].provider === 'opencode-go' && laneA[0].protocol === 'openai-responses' && laneA[0].proxyUrl === 'http://192.168.122.1:17890'
+    && laneA[0].payload.model === 'muse-ember-1.1' && laneA[0].payload.max_output_tokens === 65536
+    && laneA[0].payload.reasoning?.effort === 'xhigh' && laneA[0].payload.store === false
+    && laneA[0].payload.text?.format?.type === 'json_schema' && laneA[0].payload.text.format.strict === true
+    && laneA[0].payload.text.format.schema?.type === 'object' && !('prompt_cache_options' in laneA[0].payload)
     && laneA[0].sessionId === 'TshyGO-NebulaGraph-License-Service-pr-42-lane-A';
-  console.log(`${okA ? 'ok  ' : 'FAIL'} self-hosted Lane A sends Hy4 Flash at high effort to Go directly as Chat Completions`);
-  if (!okA) { console.log(JSON.stringify(laneA.map(({ payload, ...rest }) => ({ ...rest, model: payload.model, max_tokens: payload.max_tokens })))); process.exitCode = 1; }
+  console.log(`${okA ? 'ok  ' : 'FAIL'} self-hosted Lane A sends Muse Ember 1.1 at xhigh effort to Go through the approved proxy with a strict Responses schema`);
+  if (!okA) { console.log(JSON.stringify(laneA.map(({ payload, ...rest }) => ({ ...rest, model: payload.model, max_output_tokens: payload.max_output_tokens })))); process.exitCode = 1; }
 
   const nebula = JSON.parse(fs.readFileSync(path.join(configDir, 'TshyGO__NebulaLab.json'), 'utf8'));
   const fallback = await run(nebula, 'go-down', selfHosted);
