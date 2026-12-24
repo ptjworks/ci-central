@@ -2,11 +2,12 @@
 
 NebulaLab's C runs on OpenAI first, with Go behind it. Since 2026-12-02 no repository
 uses Command Code or a paid last resort; since 2026-12-05 every repository's Lane B
-falls back to Gemini 4 Hydrogen on Google; and since 2026-12-24 NebulaLab's Lane B moved
-off Anthropic API to DeepSeek V4.1 Flash on OpenCode Go with Gemini 4 Hydrogen fallback
-on Google, simplifying `key_slots.B` back to plain `["google"]`. No live slot holds a
-two-provider bundle: each fixed slot holds one provider (see the end of this page for
-what was retired).
+falls back to Gemini 4 Hydrogen on Google; and since 2026-12-24 all eight repositories
+use DeepSeek V4.1 Flash on OpenCode Go with Gemini 4 Hydrogen fallback on Google for
+Lane B (NebulaLab retired Anthropic API and simplified `key_slots.B` back to plain
+`["google"]`; the other seven repositories retired `claude-haiku-5-5` and sharding). No
+live slot holds a two-provider bundle: each fixed slot holds one provider (see the end of
+this page for what was retired).
 
 | Lane | First pass | Regular review | Later routes |
 | --- | --- | --- | --- |
@@ -31,22 +32,25 @@ starts on OpenCode Go (`deepseek-v4.1-flash`, `openai-chat-completions`,
 `reporting_calibration: true`, strict JSON schema, no `shard`, 1800 s / 30 min window to
 absorb 1214 slow streams, borrowing Lane A's Go slot) and falls back to Google
 (`gemini-4-hydrogen`, `thinking_level: "high"`, 900 s window, 260,000-char diff budget);
-Anthropic API is retired from NebulaLab Lane B and no live repository currently uses it.
-The other seven repositories review through Go on Lanes A, B, and C, with Google
-Gemini 4 Hydrogen as the fallback at the end of Lane B (since 2026-12-05). Historical
-Terra/medium acceptance records under `docs/validation/nebulalab-openai-c/` remain
+Anthropic API is retired from NebulaLab Lane B, and `claude-haiku-5-5` (along with
+`anthropic-messages`, `effort`, and `shard`) is retired from the other seven repositories'
+Lane B as well; no live repository currently uses any of them. All eight repositories now
+share the exact same Lane A (`muse-ember-1.1` on Go) and Lane B (`deepseek-v4.1-flash`
+on Go, 1800 s window, no `shard` -> `gemini-4-hydrogen` on Google, 900 s window)
+configuration, while the other seven repositories review through Go (`step-5`) on Lane C.
+Historical Terra/medium acceptance records under `docs/validation/nebulalab-openai-c/` remain
 unchanged and do not validate the upgraded model settings.
 
-The 2-of-3 quorum (with quota-degraded pass since 2026-12-05) stays unchanged; NebulaLab
-Lane B uses an 1800 s window for DeepSeek V4.1 Flash on Go and a 900 s window for its
-Gemini 4 Hydrogen fallback on Google. Self-hosted OpenAI calls use the approved review
-proxy; self-hosted Google calls use only the szlab Mihomo egress
-(`http://192.168.122.1:17890`); self-hosted Go calls for `deepseek-v4.1-flash` (Lane B)
-go direct because it is in `DIRECT_GO_MODELS`, while self-hosted Go calls for
-`muse-ember-1.1` (Lane A) use the approved review proxy (it is not in `DIRECT_GO_MODELS`;
-GitHub-hosted runners connect directly). The
-runner still keeps the dedicated Taiwan egress rule for Anthropic, though no live config
-uses Anthropic. A later route borrows only another slot's key, never another lane's model
+The 2-of-3 quorum (with quota-degraded pass since 2026-12-05) stays unchanged; every
+repository's Lane B uses an 1800 s window for DeepSeek V4.1 Flash on Go and a 900 s
+window for its Gemini 4 Hydrogen fallback on Google. Self-hosted OpenAI calls use the
+approved review proxy; self-hosted Google calls use only the szlab Mihomo egress
+(`http://192.168.122.1:17890`); self-hosted Go calls for `deepseek-v4.1-flash` (Lane B,
+both `TshyGO/NebulaLab` and `TshyGO/NebulaGraph-License-Service`) go direct because it is
+in `DIRECT_GO_MODELS`, while self-hosted Go calls for `muse-ember-1.1` (Lane A) use the
+approved review proxy (it is not in `DIRECT_GO_MODELS`; GitHub-hosted runners connect
+directly). The runner still keeps the dedicated Taiwan egress rule for Anthropic, though
+no live config uses Anthropic. A later route borrows only another slot's key, never another lane's model
 (the only model-changing fallback routes are NebulaLab C's `gpt-6-luna` on Go and every
 repository's Lane B `gemini-4-hydrogen` on Google).
 
@@ -166,11 +170,14 @@ GitHub-hosted callers reach Go directly; NebulaLab and License-Service run self-
 
 Anthropic API routes (`claude-sonnet-5-5` `first_pass` and `claude-haiku-5-5` regular
 review) and the two-provider `["anthropic", "google"]` JSON bundle on `TshyGO/NebulaLab`
-Lane B are retired. NebulaLab Lane B now runs `deepseek-v4.1-flash` (`high`, 1800 s
-window) directly on OpenCode Go via the Lane A slot, falling back to `gemini-4-hydrogen`
-on Google through the szlab Mihomo egress using a plain `["google"]` Lane B slot. The
-runner still keeps the Anthropic Messages protocol, Taiwan egress rule, and two-provider
-bundle format (verified by frozen-fixture tests), while no live repository uses them.
-Rewrite NebulaLab's `PR_AGENT_LANE_B_KEY` and `PR_AGENT_LANE_B_API_BASE` from the old
-bundle to plain Google values together with the NebulaLab caller re-pin, following the
-cutover steps above.
+Lane B are retired, and `claude-haiku-5-5` (with `shard`) on OpenCode Go is likewise
+retired across the other seven repositories. All eight repositories' Lane B now run
+`deepseek-v4.1-flash` (`high`, 1800 s window, no `shard`) on OpenCode Go via the Lane A
+slot (direct on self-hosted runners), falling back to `gemini-4-hydrogen` on Google
+(through the szlab Mihomo egress on self-hosted runners) using a plain `["google"]` Lane B
+slot. The runner still keeps the Anthropic Messages protocol, `effort`, `shard`, Taiwan
+egress rule, and two-provider bundle format (verified by frozen-fixture tests), while no
+live repository uses them. Rewrite NebulaLab's `PR_AGENT_LANE_B_KEY` and
+`PR_AGENT_LANE_B_API_BASE` from the old bundle to plain Google values together with the
+NebulaLab caller re-pin, following the cutover steps above; the other seven repositories
+already use plain `["google"]` slots and require no secret changes.

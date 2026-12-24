@@ -64,7 +64,7 @@ const LIVE_HYDROGEN = { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', pro
 const LUNA = { id: 'gpt-6-luna', label: 'GPT-6 Luna', protocol: 'openai-responses', context_profile: 'full', max_output_tokens: 65536, reporting_calibration: true, reasoning_effort: 'xhigh' };
 const SOL = { id: 'gpt-6.1-sol', label: 'GPT-6.1 Sol', protocol: 'openai-responses', context_profile: 'full', max_output_tokens: 65536, reporting_calibration: true, reasoning_effort: 'high' };
 
-// Lane B starts on Go everywhere. NebulaLab uses DeepSeek and the other repositories use Haiku.
+// All repositories start Lane B on DeepSeek via Go, with Hydrogen on Google as the fallback.
 for (const repository of repositories) {
   const fromSource = source.loadConfig(repository, actionPath);
   const fromBundle = bundled.loadConfig(repository, actionPath);
@@ -73,7 +73,7 @@ for (const repository of repositories) {
   assert.equal(fromSource.review_policy.max_attempts, 1);
   assert.deepEqual(fromBundle, fromSource, `${repository} source and dist loaders disagree`);
   assert.deepEqual(fromSource.lanes.map((lane) => lane.id), ['A', 'B', 'C']);
-  const bModel = isNebula ? 'deepseek-v4.1-flash' : 'claude-haiku-5-5';
+  const bModel = 'deepseek-v4.1-flash';
   const cModel = isNebula ? 'gpt-6.1-terra' : 'step-5';
   assert.deepEqual(fromSource.lanes.map((lane) => lane.model.id), ['muse-ember-1.1', bModel, cModel]);
   // Lane B borrows slot A for Go and uses its own slot for Gemini.
@@ -90,14 +90,20 @@ for (const repository of repositories) {
   // Go serves GPT-6 Luna only over Responses (Chat Completions returns 400 ModelProtocolUnsupported)
   // and Step 5 is benchmarked over Chat Completions.
   assert.deepEqual(fromSource.lanes.map((lane) => lane.model.protocol ?? lane.protocol),
-    ['openai-responses', isNebula ? 'openai-chat-completions' : 'anthropic-messages',
+    ['openai-responses', 'openai-chat-completions',
       isNebula ? 'openai-responses' : 'openai-chat-completions'], `${repository} lane protocols changed`);
   // Step 5 at xhigh wrote at most 18,169 tokens on seven large ci-central PRs (ci-central #86; 2026-12-02
   // bench); Go lists its output limit as 65,536, so it gets all of it.
   assert.equal(fromSource.lanes[2].model.max_output_tokens, 65536);
   assert.deepEqual(fromSource.lanes.map((lane) => lane.first_pass?.id ?? null), [null, null, isNebula ? 'gpt-6.2-sol' : null],
     `${repository} only NebulaLab's Lane C has a first pass`);
-  if (!isNebula) assert.equal(fromSource.lanes[1].model.effort, 'high', `${repository} Haiku must stay at high effort`);
+  assert.equal(fromSource.lanes[1].first_pass, undefined);
+  assert.deepEqual(fromSource.lanes[1].model, {
+    id: bModel, label: 'DeepSeek V4.1 Flash', reasoning_effort: 'high', context_profile: 'full',
+    max_output_tokens: 196608, diff_char_budget: 1200000, reporting_calibration: true,
+  }, `${repository} Lane B model changed`);
+  assert.ok(fromSource.lanes.flatMap(modelsOf).every((model) => model.shard === undefined && model.effort === undefined),
+    `${repository} active models must not set shard or effort`);
   // Muse Ember 1.1 at xhigh returned valid strict Responses reports on all six PRs in the 2026-12-24 benchmark.
   assert.equal(fromSource.lanes[0].model.reasoning_effort, 'xhigh', `${repository} Muse Ember 1.1 effort must follow its review policy`);
   assert.equal(fromSource.lanes[0].model.reporting_calibration, true, `${repository} Lane A must use reporting calibration`);
@@ -107,7 +113,7 @@ for (const repository of repositories) {
   assert.equal(fromSource.lanes[2].model.reasoning_effort, isNebula ? 'high' : 'xhigh',
     `${repository} Lane C effort must follow its review policy`);
   assert.deepEqual(fromSource.lanes.map((lane) => lane.model).filter((model) => model.reporting_calibration).map((model) => model.id),
-    isNebula ? ['muse-ember-1.1', bModel, cModel] : ['muse-ember-1.1', cModel], `${repository} reporting calibration changed`);
+    ['muse-ember-1.1', bModel, cModel], `${repository} reporting calibration changed`);
   assert.deepEqual(fromSource.lanes.flatMap((lane) => modelsOf(lane)).filter((model) => model.thinking_level !== undefined).map((model) => model.id),
     ['gemini-4-hydrogen'], `${repository} only Lane B's Gemini route uses Google thinking`);
   assert.ok(fromSource.lanes.every((lane) => modelsOf(lane).every((model) => model.omit_response_format === undefined)),
@@ -129,7 +135,6 @@ for (const name of ['resume-form-assistant-plugin', 'NebulaLab-Docs', 'NebulaLab
 assert.equal(ciCentral.review_policy.request_timeout_ms, 600000);
 assert.equal(ciCentral.lanes[2].advisory, true, 'ci-central Lane C shares a provider quota and must not gate its own PRs');
 assert.equal(ciCentral.review_policy.model_budget_ms, 720000);
-assert.equal(ciCentral.lanes[1].model.max_output_tokens, 120000, 'ci-central Lane B must preserve the Haiku output ceiling');
 
 for (const repository of repositories) {
   const config = source.loadConfig(repository, actionPath);
@@ -138,12 +143,7 @@ for (const repository of repositories) {
   // gating so the review still enforces something.
   assert.equal(config.lanes[2].advisory, true, `${repository} Lane C must stay advisory`);
   assert.ok(config.lanes.slice(0, 2).every((lane) => lane.advisory === undefined), `${repository} Lane A/B must keep gating the job`);
-  if (repository === 'TshyGO/NebulaLab') {
-    assert.equal(config.lanes[1].model.request_timeout_ms, undefined, 'DeepSeek inherits the full Lane B window');
-  } else {
-    assert.equal(config.lanes[1].model.max_output_tokens, 120000, `${repository} Lane B must preserve the Haiku output ceiling`);
-    assert.equal(config.lanes[1].model.request_timeout_ms, 900000, `${repository} Lane B Haiku uses a fifteen-minute window`);
-  }
+  assert.equal(config.lanes[1].model.request_timeout_ms, undefined, `${repository} DeepSeek inherits the full Lane B window`);
   assert.equal(config.lanes[1].request_timeout_ms, 1800000, `${repository} Lane B preserves reasoning with a thirty-minute request ceiling`);
   assert.equal(config.lanes[1].model_budget_ms, 1800000, `${repository} Lane B model budget matches its request ceiling`);
   // Measured 2026-10-19: GPT-6 Luna finished three large NebulaLab PRs on Go in 68-107 s. DeepSeek
@@ -245,11 +245,6 @@ assert.equal(nebula.lanes[2].first_pass.label, 'GPT-6.2 Sol');
 assert.equal(nebula.lanes[2].first_pass.reasoning_effort, 'high');
 assert.equal(nebula.lanes[2].model.reasoning_effort, 'high');
 assert.equal(nebula.lanes[0].model.context_profile, 'full');
-assert.equal(nebula.lanes[1].first_pass, undefined);
-assert.deepEqual(nebula.lanes[1].model, {
-  id: 'deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash', reasoning_effort: 'high', context_profile: 'full',
-  max_output_tokens: 196608, diff_char_budget: 1200000, reporting_calibration: true,
-});
 
 for (const loader of [source, bundled]) {
   // Several keys in one slot are separate accounts used in order; the weighted split and the
@@ -328,17 +323,14 @@ for (const loader of [source, bundled]) {
   }
 }
 
-// Reviews in parts (R1, 2026-12-06): every open-source Lane B Haiku splits a review whose single request
-// would pass 120,000 characters into up to 16 parts, 3 at a time. NebulaLab reviews in one request.
+// Validate the former sharded Haiku policy independently of the active Lane B model.
 // A lane in parts has no first pass, gated route or slow resend, and only a lane's own model may set it.
 for (const loader of [source, bundled]) {
   const shard = { request_chars: 120000, request_tokens: 85000, max_shards: 16, concurrency: 3 };
-  for (const config of liveConfigs()) {
-    const sharded = config.lanes.filter((lane) => lane.model.shard).map((lane) => lane.id);
-    assert.deepEqual(sharded, config.repository === 'TshyGO/NebulaLab' ? [] : ['B'], `${config.repository} shards only Lane B outside NebulaLab`);
-    if (sharded.length) assert.deepEqual(config.lanes[1].model.shard, shard, `${config.repository} Lane B part settings`);
-  }
-  const tools = source.loadConfig('ptjworks/tools', actionPath);
+  const tools = structuredClone(loader.loadConfig('ptjworks/tools', actionPath));
+  tools.lanes[1] = { ...structuredClone(commandCodeBundle.lanes[1]), routes: tools.lanes[1].routes };
+  tools.lanes[1].model.shard = shard;
+  assert.doesNotThrow(() => loader.validateConfig(structuredClone(tools), 'ptjworks/tools'));
   for (const [mutate, message] of [
     [(config) => { config.lanes[1].model.shard = { ...shard, request_chars: 39999 }; }, /shard\.request_chars must be an integer from 40000 to 1000000/],
     [(config) => { config.lanes[1].model.shard = { ...shard, request_chars: '175000' }; }, /shard\.request_chars must be an integer from 40000 to 1000000/],

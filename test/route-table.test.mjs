@@ -158,20 +158,17 @@ if (process.argv.includes('--write')) {
   // 2026-12-05 only Lane B goes on, to Gemini 4 Hydrogen on Google through the szlab egress, without a Go session.
   const license = JSON.parse(fs.readFileSync(path.join(configDir, 'TshyGO__NebulaGraph-License-Service.json'), 'utf8'));
   const selfHosted = { RUNNER_ENVIRONMENT: 'self-hosted', NEBULA_REVIEW_PROXY_URL: 'http://192.168.122.1:17890' };
-  const { requests } = await run(license, 'go-down', selfHosted);
+  const licenseFallback = await run(license, 'go-down', selfHosted);
+  const { requests } = licenseFallback;
   const laneC = requests.filter((request) => request.lane === 'C');
-  const laneBGoogle = requests.filter((request) => request.provider === 'google');
   const ok = laneC.length === 1
     && laneC[0].provider === 'opencode-go' && laneC[0].protocol === 'openai-chat-completions' && laneC[0].proxyUrl === undefined
     && laneC[0].payload.model === 'step-5' && laneC[0].payload.max_tokens === 65536
     && laneC[0].payload.reasoning_effort === 'xhigh' && !('reasoning' in laneC[0].payload) && laneC[0].slowStream === undefined
     && laneC[0].payload.response_format?.json_schema?.strict === true
     && laneC[0].sessionId === 'TshyGO-NebulaGraph-License-Service-pr-42-lane-C'
-    && requests.filter((request) => request.lane !== 'B').every((request) => request.provider === 'opencode-go')
-    && laneBGoogle.length === 1 && laneBGoogle[0].lane === 'B' && laneBGoogle[0].protocol === 'google-generate-content'
-    && laneBGoogle[0].payload.model === 'gemini-4-hydrogen' && laneBGoogle[0].proxyUrl === 'http://192.168.122.1:17890'
-    && laneBGoogle[0].sessionId === undefined;
-  console.log(`${ok ? 'ok  ' : 'FAIL'} self-hosted Lane C sends Step 5 at xhigh effort to Go directly and to no other provider; only Lane B reaches Google, through szlab`);
+    && requests.filter((request) => request.lane !== 'B').every((request) => request.provider === 'opencode-go');
+  console.log(`${ok ? 'ok  ' : 'FAIL'} self-hosted Lane C sends Step 5 at xhigh effort to Go directly and to no other provider`);
   if (!ok) { console.log(JSON.stringify(laneC.map(({ payload, ...rest }) => ({ ...rest, model: payload.model, max_tokens: payload.max_tokens })))); process.exitCode = 1; }
 
   // Go rejects direct requests for Muse Ember 1.1 from szlab with RegionError.
@@ -187,24 +184,26 @@ if (process.argv.includes('--write')) {
   if (!okA) { console.log(JSON.stringify(laneA.map(({ payload, ...rest }) => ({ ...rest, model: payload.model, max_output_tokens: payload.max_output_tokens })))); process.exitCode = 1; }
 
   const nebula = JSON.parse(fs.readFileSync(path.join(configDir, 'TshyGO__NebulaLab.json'), 'utf8'));
-  const fallback = await run(nebula, 'go-down', selfHosted);
-  const laneB = fallback.requests.filter((request) => request.lane === 'B');
-  assert.deepEqual(laneB.map((request) => request.provider), ['opencode-go', 'google']);
-  const [go, google] = laneB;
-  assert.equal(go.protocol, 'openai-chat-completions');
-  assert.equal(go.payload.model, 'deepseek-v4.1-flash');
-  assert.equal(go.payload.reasoning_effort, 'high');
-  assert.equal(go.payload.max_tokens, 196608);
-  assert.equal(go.payload.response_format?.type, 'json_schema');
-  assert.equal(go.payload.response_format?.json_schema?.strict, true);
-  assert.equal(go.timeoutMs, 1800000);
-  assert.equal(go.proxyUrl, undefined);
-  assert.equal(go.sessionId, 'TshyGO-NebulaLab-pr-42-lane-B');
-  assert.equal(google.protocol, 'google-generate-content');
-  assert.equal(google.payload.model, 'gemini-4-hydrogen');
-  assert.equal(google.timeoutMs, 900000);
-  assert.equal(google.proxyUrl, selfHosted.NEBULA_REVIEW_PROXY_URL);
-  assert.equal(google.sessionId, undefined);
-  assert.equal(fallback.lanes.B.status, 'valid');
-  console.log('ok   self-hosted NebulaLab Lane B sends DeepSeek directly to Go and falls back to Gemini through szlab');
+  const nebulaFallback = await run(nebula, 'go-down', selfHosted);
+  for (const [repository, fallback] of [[license.repository, licenseFallback], [nebula.repository, nebulaFallback]]) {
+    const laneB = fallback.requests.filter((request) => request.lane === 'B');
+    assert.deepEqual(laneB.map((request) => request.provider), ['opencode-go', 'google']);
+    const [go, google] = laneB;
+    assert.equal(go.protocol, 'openai-chat-completions');
+    assert.equal(go.payload.model, 'deepseek-v4.1-flash');
+    assert.equal(go.payload.reasoning_effort, 'high');
+    assert.equal(go.payload.max_tokens, 196608);
+    assert.equal(go.payload.response_format?.type, 'json_schema');
+    assert.equal(go.payload.response_format?.json_schema?.strict, true);
+    assert.equal(go.timeoutMs, 1800000);
+    assert.equal(go.proxyUrl, undefined);
+    assert.equal(go.sessionId, `${repository.replace('/', '-')}-pr-42-lane-B`);
+    assert.equal(google.protocol, 'google-generate-content');
+    assert.equal(google.payload.model, 'gemini-4-hydrogen');
+    assert.equal(google.timeoutMs, 900000);
+    assert.equal(google.proxyUrl, selfHosted.NEBULA_REVIEW_PROXY_URL);
+    assert.equal(google.sessionId, undefined);
+    assert.equal(fallback.lanes.B.status, 'valid');
+    console.log(`ok   self-hosted ${repository} Lane B sends DeepSeek directly to Go and falls back to Gemini through szlab`);
+  }
 }

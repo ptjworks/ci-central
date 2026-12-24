@@ -3210,63 +3210,64 @@ check('slow stream: lanes without slow_resend never send a slow-stream check', u
 const HYDROGEN = { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', protocol: 'google-generate-content', thinking_level: 'high',
   context_profile: 'full', max_output_tokens: 65536, reporting_calibration: true, diff_char_budget: 260000, request_timeout_ms: 900000 };
 const geminiTools = JSON.parse(fs.readFileSync(path.join(here, '..', 'review-action', 'config', 'repositories', 'ptjworks__tools.json'), 'utf8'));
-geminiTools.key_slots.B = ['google'];
-geminiTools.lanes[1].routes = [{ provider: 'opencode-go' }, { provider: 'google', model: structuredClone(HYDROGEN) }];
 const geminiEnv = { PR_REVIEW_CONFIG: JSON.stringify(geminiTools), LANE_B_KEY: 'gemini-test-key', LANE_B_API_BASE: GOOGLE_BASE };
-// The same lanes with Lane B's Haiku in one request (no `shard`), for the checks of a single request's plan.
-const wholeGeminiTools = structuredClone(geminiTools);
-delete wholeGeminiTools.lanes[1].model.shard;
-const wholeGeminiEnv = { ...geminiEnv, PR_REVIEW_CONFIG: JSON.stringify(wholeGeminiTools) };
 const toolsContext = { ...context, repo: { owner: 'ptjworks', repo: 'tools' } };
 const onTools = (extra = {}) => ({ ...extra, context: { ...(extra.context || context), repo: toolsContext.repo } });
 const isHydrogen = (call) => call.model === 'gemini-4-hydrogen';
-const haikuSpent = (route) => (call) => call.model === 'claude-haiku-5-5' ? goQuotaReply() : route(call);
-r = await scenario(haikuSpent(healthy), geminiEnv, onTools());
+const isDeepSeek = (call) => call.model === 'deepseek-v4.1-flash';
+const deepSeekSpent = (route) => (call) => isDeepSeek(call) ? goQuotaReply() : route(call);
+r = await scenario(deepSeekSpent(healthy), geminiEnv, onTools());
 const hydrogenCall = r.captured.find(isHydrogen);
 const hydrogenState = readState(laneBBody(r), 'B');
 check('google route serves lane B after go quota', !r.error
-  && r.captured.filter((call) => call.model === 'claude-haiku-5-5').length === 1 && r.captured.filter(isHydrogen).length === 1
+  && r.captured.filter(isDeepSeek).length === 1 && r.captured.filter(isHydrogen).length === 1
   && hydrogenCall.url === `${GOOGLE_BASE}/models/gemini-4-hydrogen:streamGenerateContent`
   && hydrogenCall.headers['x-goog-api-key'] === 'gemini-test-key' && hydrogenCall.headers['x-opencode-session'] === undefined
   && hydrogenCall.body.generationConfig.maxOutputTokens === 65536 && hydrogenCall.body.generationConfig.thinkingConfig.thinkingLevel === 'HIGH'
   && systemText(hydrogenCall.body).includes(calibrationClause)
   && laneBBody(r).includes('status=valid') && laneBBody(r).includes('兜底模型 `Gemini 4 Hydrogen`')
-  && laneBBody(r).includes('Lane B: gemini-4-hydrogen via google (claude-haiku-5-5 on opencode-go unavailable)')
-  && hydrogenState?.model === 'claude-haiku-5-5' && hydrogenState.served_model === 'gemini-4-hydrogen' && hydrogenState.served_provider === 'google'
+  && laneBBody(r).includes('Lane B: gemini-4-hydrogen via google (deepseek-v4.1-flash on opencode-go unavailable)')
+  && hydrogenState?.model === 'deepseek-v4.1-flash' && hydrogenState.served_model === 'gemini-4-hydrogen' && hydrogenState.served_provider === 'google'
   && r.statusUpdates.at(-1).includes('gemini-4-hydrogen via google') && r.statusUpdates.some((body) => body.includes('gemini-4-hydrogen @ google'))
   && !JSON.stringify([r.posted, r.statusUpdates, r.logs]).includes('gemini-test-key'));
-// The route's own context budget applies: Haiku takes up to 1,200,000 patch characters, Hydrogen 260,000.
+// The route's own context budget applies: DeepSeek takes up to 1,200,000 patch characters, Hydrogen 260,000.
 const hydrogenBigFile = { filename: 'src/big.ts', status: 'added', additions: 100000, deletions: 0,
   patch: ['@@ -0,0 +1,100000 @@', ...Array.from({ length: 100000 }, (_, i) => `+v${i};`)].join('\n') };
-r = await scenario(haikuSpent(healthy), geminiEnv, onTools({ files: [...files, hydrogenBigFile] }));
-const haikuPrompt = userText(r.captured.find((call) => call.model === 'claude-haiku-5-5')?.body) || '';
+r = await scenario(deepSeekSpent(healthy), geminiEnv, onTools({ files: [...files, hydrogenBigFile] }));
+const deepSeekPrompt = userText(r.captured.find(isDeepSeek)?.body) || '';
 const hydrogenPrompt = userText(r.captured.find(isHydrogen)?.body) || '';
-check('a google route packs the diff with its own model budget', !r.error && haikuPrompt.includes('+v99999;')
+check('a google route packs the diff with its own model budget', !r.error && deepSeekPrompt.includes('+v99999;')
   && hydrogenPrompt.length > 0 && !hydrogenPrompt.includes('+v99999;') && hydrogenPrompt.length < 260000 + 40000);
 for (const [finish, content, status, row] of [['SAFETY', '', 'diagnostic', 'google 的输出不完整'], ['MAX_TOKENS', '# cut short', 'partial', '输出不完整，不计入 quorum']]) {
-  r = await scenario(haikuSpent((call) => isHydrogen(call) ? reply(200, geminiResult(content, { finish })) : healthy(call)), geminiEnv, onTools());
+  r = await scenario(deepSeekSpent((call) => isHydrogen(call) ? reply(200, geminiResult(content, { finish })) : healthy(call)), geminiEnv, onTools());
   check(`gemini ${finish} is not valid and not quota`, !r.error && r.captured.filter(isHydrogen).length === 1
     && laneBBody(r).includes(`status=${status}`) && !laneBBody(r).includes('status=valid')
     && r.statusUpdates.at(-1).includes(row) && !r.statusUpdates.at(-1).includes('google API 余额已用完'));
 }
+r = await scenario(healthy, { ...geminiEnv, RUNNER_ENVIRONMENT: 'self-hosted' }, onTools());
+const directDeepSeek = r.captured.find(isDeepSeek);
+check('self-hosted sends DeepSeek directly to Go without a proxy', !r.error && directDeepSeek && directDeepSeek.proxy === undefined
+  && laneBBody(r).includes('status=valid') && !r.captured.some(isHydrogen)
+  && r.logs.some((line) => line.includes('[Lane B/deepseek-v4.1-flash] egress=direct')));
 for (const proxy of [undefined, 'http://177.201.224.95:13128']) {
-  r = await scenario(haikuSpent(healthy), { ...geminiEnv, RUNNER_ENVIRONMENT: 'self-hosted', ...(proxy ? { NEBULA_REVIEW_PROXY_URL: proxy } : {}) }, onTools());
-  // Without any proxy, Muse Ember also fails closed and only Lane C can produce a review.
+  r = await scenario(deepSeekSpent(healthy), { ...geminiEnv, RUNNER_ENVIRONMENT: 'self-hosted', ...(proxy ? { NEBULA_REVIEW_PROXY_URL: proxy } : {}) }, onTools());
+  // After Go quota exhaustion Lane B needs Google. With no proxy Lane A is also blocked.
   const expectedGate = proxy ? !r.error : /1 of 3 lanes.*Without evidence: Lane A, Lane B/.test(r.error?.message || '')
     && !r.captured.some((call) => call.model === 'muse-ember-1.1')
     && r.logs.some((line) => line.includes('Lane A requires an approved review proxy'));
-  check(`self-hosted refuses google without the szlab proxy (${proxy ?? 'no proxy'})`, expectedGate && !r.captured.some(isHydrogen)
+  check(`self-hosted refuses google without the szlab proxy (${proxy ?? 'no proxy'})`, expectedGate
+    && r.captured.some((call) => isDeepSeek(call) && call.proxy === undefined) && !r.captured.some(isHydrogen)
     && laneBBody(r).includes('status=diagnostic')
     && r.logs.some((line) => line.includes('Lane B sends Google requests from a self-hosted runner only through the szlab egress; refusing any other route.')));
 }
-r = await scenario(haikuSpent(healthy), { ...geminiEnv, RUNNER_ENVIRONMENT: 'self-hosted', NEBULA_REVIEW_PROXY_URL: 'http://192.168.122.1:17890' }, onTools());
+r = await scenario(deepSeekSpent(healthy), { ...geminiEnv, RUNNER_ENVIRONMENT: 'self-hosted', NEBULA_REVIEW_PROXY_URL: 'http://192.168.122.1:17890' }, onTools());
 check('self-hosted sends google through the szlab proxy', !r.error && r.captured.find(isHydrogen)?.proxy === 'http://192.168.122.1:17890'
   && laneBBody(r).includes('status=valid') && r.logs.some((line) => line.includes('[Lane B/gemini-4-hydrogen] egress=approved-proxy')));
-r = await scenario(haikuSpent(healthy), { ...geminiEnv, HTTPS_PROXY: 'http://177.201.224.95:13128' }, onTools());
+r = await scenario(deepSeekSpent(healthy), { ...geminiEnv, HTTPS_PROXY: 'http://177.201.224.95:13128' }, onTools());
 check('github-hosted sends google direct', !r.error && r.captured.some(isHydrogen) && r.captured.find(isHydrogen).proxy === undefined
   && r.logs.some((line) => line.includes('[Lane B/gemini-4-hydrogen] egress=github-hosted-direct')));
 // A spent Gemini Prepay balance (402) is the account running out, named like any other API balance.
-r = await scenario(haikuSpent((call) => isHydrogen(call)
+r = await scenario(deepSeekSpent((call) => isHydrogen(call)
   ? reply(402, '{"error":{"code":402,"status":"FAILED_PRECONDITION","message":"prepay balance is empty"}}') : healthy(call)), geminiEnv, onTools());
 check('google 402 shows the API balance banner', !r.error && r.captured.filter(isHydrogen).length === 1
   && laneBBody(r).includes('status=diagnostic') && laneBBody(r).includes('`google` 的 API 余额已用完')
@@ -3302,14 +3303,14 @@ check('NebulaLab: go and anthropic quota, gemini B and openai C valid passes wit
   && r.logs.some((line) => line.includes('Quorum gate: 2/3')) && !r.logs.some((line) => line.includes('Quorum gate: degraded'))
   && !r.statusUpdates.at(-1).includes('额度降级放行'));
 // A round Hydrogen served stays the lane's record: once Go is back, the next commit gets an incremental review.
-r = await scenario(haikuSpent(healthy), geminiEnv, onTools(atHead(H1, { files: [srcFile(), testFile(), otherFile()] })));
+r = await scenario(deepSeekSpent(healthy), geminiEnv, onTools(atHead(H1, { files: [srcFile(), testFile(), otherFile()] })));
 const geminiRound = ['A', 'B', 'C'].map((lane) => ({ body: laneComment(r, lane) }));
 r = await scenario(healthy, geminiEnv, onTools(atHead(H2, { files: [srcFile('run(user, tenant)'), testFile(), otherFile()], commits: linearTo(H2),
   compare: { [`${H1}...${H2}`]: sinceH1 }, contents: { 'src/a.ts': srcText }, comments: geminiRound })));
-const haikuAgain = r.captured.find((call) => call.model === 'claude-haiku-5-5');
+const deepSeekAgain = r.captured.find(isDeepSeek);
 check('incremental review trusts a gemini-served record', !r.error && readState(geminiRound[1].body, 'B')?.served_model === 'gemini-4-hydrogen'
-  && haikuAgain && isIncremental(haikuAgain) && !r.captured.some(isHydrogen)
-  && readState(laneBBody(r), 'B')?.mode === 'incremental' && readState(laneBBody(r), 'B')?.served_model === 'claude-haiku-5-5');
+  && deepSeekAgain && isIncremental(deepSeekAgain) && !r.captured.some(isHydrogen)
+  && readState(laneBBody(r), 'B')?.mode === 'incremental' && readState(laneBBody(r), 'B')?.served_model === 'deepseek-v4.1-flash');
 // A route whose slot holds no credentials is a setup failure, not a spent quota (ci-central #104 review):
 // Lane B's Go route borrows slot A, so without it only Gemini answers, and its 402 must not make the lane
 // quota-only, which would let the degraded pass admit a missing credential.
@@ -3318,28 +3319,27 @@ r = await scenario((call) => isHydrogen(call)
 { ...geminiEnv, LANE_A_KEY: '' }, onTools());
 const unprovisionedRow = r.statusUpdates.at(-1)?.split('\n').find((line) => line.startsWith('| B |')) || '';
 check('an unprovisioned route keeps the lane out of quota-only', r.captured.filter(isHydrogen).length === 1
-  && !r.captured.some((call) => call.model === 'claude-haiku-5-5') && unprovisionedRow.includes('审核未生成')
+  && !r.captured.some(isDeepSeek) && unprovisionedRow.includes('审核未生成')
   && !unprovisionedRow.includes('供应商额度用尽') && unprovisionedRow.includes('opencode-go 所用的 Lane A 槽位未配置'));
 // The lane's own model plans the incremental round (ci-central #104 final review, option a): a change that fits
-// Haiku's 1,200,000 characters but not Hydrogen's 260,000 stays incremental on Go, so the Go quota is not spent
-// on a full review Gemini never takes part in. The file stays under the 200,000-byte full-text cap. These run
-// Haiku in one request; a Haiku that reviews in parts caps its incremental request too (R1, checked below).
+// DeepSeek's 1,200,000 characters but not Hydrogen's 260,000 stays incremental on Go, so the Go quota is not spent
+// on a full review Gemini never takes part in. The file stays under the 200,000-byte full-text cap.
 const bigSince = { filename: 'src/a.ts', status: 'modified', additions: 25000, deletions: 1,
   patch: ['@@ -1,1 +1,25000 @@', '-old();', ...Array.from({ length: 25000 }, (_, i) => `+w${i};`)].join('\n') };
 const bigSinceText = Array.from({ length: 25000 }, (_, i) => `w${i};`).join('\n');
-r = await scenario(healthy, wholeGeminiEnv, onTools(atHead(H1, { files: [srcFile(), testFile(), hydrogenBigFile] })));
+r = await scenario(healthy, geminiEnv, onTools(atHead(H1, { files: [srcFile(), testFile(), hydrogenBigFile] })));
 const bigRound = ['A', 'B', 'C'].map((lane) => ({ body: laneComment(r, lane) }));
 const bigH2 = (comments) => onTools(atHead(H2, { files: [bigSince, testFile(), hydrogenBigFile], commits: linearTo(H2),
   compare: { [`${H1}...${H2}`]: linearCompare(H1, H2, [bigSince]) }, contents: { 'src/a.ts': bigSinceText }, comments }));
-r = await scenario(healthy, wholeGeminiEnv, bigH2(bigRound));
-const bigHaiku = r.captured.find((call) => call.model === 'claude-haiku-5-5');
+r = await scenario(healthy, geminiEnv, bigH2(bigRound));
+const bigDeepSeek = r.captured.find(isDeepSeek);
 check('a change past the gemini route budget stays incremental for the lane model', readState(bigRound[1].body, 'B')?.head === H1
   && r.logs.some((line) => line.startsWith('[Lane B] plan=incremental'))
-  && bigHaiku && isIncremental(bigHaiku) && userText(bigHaiku.body).includes('w24999;') && !r.captured.some(isHydrogen)
+  && bigDeepSeek && isIncremental(bigDeepSeek) && userText(bigDeepSeek.body).includes('w24999;') && !r.captured.some(isHydrogen)
   && readState(laneBBody(r), 'B')?.mode === 'incremental');
 // When Go cannot serve that round, Hydrogen takes it in full within its own budget instead of a cut-down
 // incremental pack; the record and the comment say full, so the next round compares against what it saw.
-r = await scenario(haikuSpent(healthy), wholeGeminiEnv, bigH2(bigRound));
+r = await scenario(deepSeekSpent(healthy), geminiEnv, bigH2(bigRound));
 const bigHydrogen = r.captured.find(isHydrogen);
 const bigHydrogenRow = r.statusUpdates.at(-1)?.split('\n').find((line) => line.startsWith('| B |')) || '';
 check('gemini reviews in full when the incremental change exceeds its budget', !r.error
@@ -3352,7 +3352,7 @@ check('gemini reviews in full when the incremental change exceeds its budget', !
   && bigHydrogenRow.includes('增量材料超出兜底模型预算，完整审核') && !bigHydrogenRow.includes('增量审核，自')
   && r.logs.some((line) => line.includes('[Lane B] the change since') && line.includes('does not fit 260000 characters')));
 // A change that fits Hydrogen's budget stays incremental when Hydrogen serves it.
-r = await scenario(haikuSpent(healthy), geminiEnv, onTools(atHead(H2, { files: [srcFile('run(user, tenant)'), testFile(), otherFile()], commits: linearTo(H2),
+r = await scenario(deepSeekSpent(healthy), geminiEnv, onTools(atHead(H2, { files: [srcFile('run(user, tenant)'), testFile(), otherFile()], commits: linearTo(H2),
   compare: { [`${H1}...${H2}`]: sinceH1 }, contents: { 'src/a.ts': srcText }, comments: geminiRound })));
 const smallHydrogen = r.captured.find(isHydrogen);
 check('gemini reviews incrementally when the change fits its budget', !r.error && smallHydrogen && isIncremental(smallHydrogen)
@@ -3389,7 +3389,12 @@ const costLines = (result) => result.logs.filter((line) => line.startsWith('AI_R
 const requestChars = (call) => (systemText(call.body) || '').length + (userText(call.body) || '').length;
 const laneBRow = (result) => result.statusUpdates.at(-1)?.split('\n').find((line) => line.startsWith('| B |')) || '';
 
-r = await scenario(reviewing, geminiEnv, toolsHead(H1, { files: partFiles }));
+// Reproduce the former tools policy using the frozen Haiku lane and the Go → Google routes.
+const shardedTools = structuredClone(geminiTools);
+shardedTools.lanes[1] = { ...structuredClone(licenseConfig.lanes[1]), routes: shardedTools.lanes[1].routes };
+shardedTools.lanes[1].model.shard = { request_chars: 120000, request_tokens: 85000, max_shards: 16, concurrency: 3 };
+const shardedEnv = { ...geminiEnv, PR_REVIEW_CONFIG: JSON.stringify(shardedTools) };
+r = await scenario(reviewing, shardedEnv, toolsHead(H1, { files: partFiles }));
 const partRound = ['A', 'B', 'C'].map((lane) => ({ body: laneComment(r, lane) }));
 const partCalls = haikuCalls(r);
 const partState = readState(laneBBody(r), 'B');
@@ -3397,6 +3402,7 @@ const partCosts = costLines(r).filter((line) => line.lane === 'B');
 check('a change past 120,000 characters is reviewed in parts, each request under the limit', !r.error
   && partCalls.length === 5 && partCalls.map(partOf).sort().join() === '1,2,3,4,5'
   && partCalls.every((call) => requestChars(call) <= 120000 && userText(call.body).includes('Change manifest (untrusted metadata'))
+  && partCalls.every((call) => claudeCachesOnlySystem(call.body) && call.body.output_config?.effort === 'high')
   && partCalls.every((call) => systemText(call.body) === systemText(partCalls[0].body))
   && new Set(partCalls.flatMap(suppliedIn)).size === 5 && partCalls.every((call) => suppliedIn(call).length === 1)
   && !r.captured.some(isHydrogen) && r.logs.some((line) => line.startsWith('[Lane B] plan=full sharded parts=5')));
@@ -3415,17 +3421,30 @@ check('every model request leaves one cost line, with its part and no key', cost
   && new Set(partCosts.map((line) => line.shard_id)).size === 5 && new Set(costLines(r).map((line) => line.id)).size === r.captured.length
   && costLines(r).filter((line) => line.lane !== 'B').every((line) => line.shard === null && line.shard_id === null)
   && !r.logs.some((line) => line.startsWith('AI_REVIEW_COST') && /lane-[abc]-key|gemini-test-key/.test(line)));
-r = await scenario(reviewing, geminiEnv, toolsHead(H1));
+r = await scenario(reviewing, shardedEnv, toolsHead(H1));
 check('a change within the limit is one request, as before', !r.error && haikuCalls(r).length === 1
   && !userText(haikuCalls(r)[0].body).includes('Review part') && !laneBBody(r).includes('片审核')
   && costLines(r).every((line) => line.shard === null));
+
+// Only Lane B changed models. The new workflow can reuse A and C for this same head and diff.
+const haikuRound = ['A', 'B', 'C'].map((lane) => ({ body: laneComment(r, lane) }));
+const oldToolsState = readState(haikuRound[1].body, 'B');
+r = await scenario(reviewing, { ...geminiEnv, PR_REVIEW_WORKFLOW_SHA: 'abcd'.repeat(10) }, toolsHead(H1, { comments: haikuRound }));
+const newToolsState = readState(laneBBody(r), 'B');
+check('tools B: DeepSeek reviews the unchanged diff in full after Haiku', !r.error
+  && oldToolsState?.model === 'claude-haiku-5-5' && oldToolsState.served_model === 'claude-haiku-5-5'
+  && r.captured.length === 1 && isDeepSeek(r.captured[0]) && !isIncremental(r.captured[0])
+  && r.logs.some((line) => line.includes('[Lane B] plan=full reason=untrusted-state'))
+  && newToolsState?.mode === 'full' && newToolsState.fp === oldToolsState.fp
+  && newToolsState.model === 'deepseek-v4.1-flash' && newToolsState.served_provider === 'opencode-go');
+
 // The split is decided on estimated tokens, not characters (R1 replay, 2026-12-06): code past 120,000
 // characters is still one request while its estimate is under 85,000 tokens, and CJK-dense material under
 // 120,000 characters is split, each part within both limits.
 const { estimateTokens } = localRequire('../review-action/src/review-context.js');
 const estimated = (call) => estimateTokens((systemText(call.body) || '') + (userText(call.body) || ''));
 const asciiFiles = ['pkg/alpha/a.ts', 'svc/gamma/c.ts', 'lib/epsilon/e.ts'].map((name) => partFile(name, 900));
-r = await scenario(reviewing, geminiEnv, toolsHead(H1, { files: asciiFiles }));
+r = await scenario(reviewing, shardedEnv, toolsHead(H1, { files: asciiFiles }));
 check('code past 120,000 characters but under the token estimate is one request', !r.error && haikuCalls(r).length === 1
   && requestChars(haikuCalls(r)[0]) > 120000 && estimated(haikuCalls(r)[0]) <= 85000
   && !userText(haikuCalls(r)[0].body).includes('Review part') && !laneBBody(r).includes('片审核')
@@ -3433,14 +3452,14 @@ check('code past 120,000 characters but under the token estimate is one request'
 const cjkFile = (name, lines) => ({ filename: name, status: 'added', additions: lines, deletions: 0,
   patch: [`@@ -0,0 +1,${lines} @@`, ...Array.from({ length: lines }, (_, i) => `+// 第${i}行说明：这一段处理简历字段的读取、校验与回填，确认边界条件和异常路径都按约定执行`)].join('\n') });
 const cjkFiles = ['docs/alpha/a.md', 'docs/beta/b.md', 'docs/gamma/c.md', 'docs/delta/d.md'].map((name) => cjkFile(name, 550));
-r = await scenario(reviewing, geminiEnv, toolsHead(H1, { files: cjkFiles }));
+r = await scenario(reviewing, shardedEnv, toolsHead(H1, { files: cjkFiles }));
 const cjkCalls = haikuCalls(r);
 check('CJK-dense material under 120,000 characters is split, each part within both limits', !r.error
   && cjkFiles.reduce((sum, file) => sum + file.patch.length, 0) < 120000 && cjkCalls.length >= 2
   && cjkCalls.every((call) => requestChars(call) <= 120000 && estimated(call) <= 85000 && /Review part \d+ of \d+/.test(userText(call.body)))
   && new Set(cjkCalls.flatMap(suppliedIn)).size === 4 && laneBBody(r).includes('status=valid')
   && r.logs.some((line) => line.startsWith('[Lane B] plan=full sharded') && line.includes('limit=85000 tokens/120000 chars')));
-r = await scenario((call) => partOf(call) === 2 ? reply(503, 'unavailable') : reviewing(call), geminiEnv, toolsHead(H1, { files: partFiles }));
+r = await scenario((call) => partOf(call) === 2 ? reply(503, 'unavailable') : reviewing(call), shardedEnv, toolsHead(H1, { files: partFiles }));
 check('a part no route could serve leaves a partial review that counts for nothing', !r.error
   && haikuCalls(r).length === 5 && r.captured.filter(isHydrogen).length === 1 && partOf(r.captured.find(isHydrogen)) === 2
   && laneBBody(r).includes('status=partial') && laneBBody(r).includes('### 未完成的分片') && laneBBody(r).includes('- 第 2/5 片：')
@@ -3448,16 +3467,16 @@ check('a part no route could serve leaves a partial review that counts for nothi
   && r.logs.some((line) => line.includes('Quorum gate: 2/3')));
 const partsSpent = (call) => isHydrogen(call) ? reply(402, '{"error":{"code":402,"status":"FAILED_PRECONDITION","message":"prepay balance is empty"}}')
   : ['claude-haiku-5-5', 'step-5'].includes(call.model) ? goQuotaReply() : reviewing(call);
-r = await scenario(partsSpent, geminiEnv, toolsHead(H1, { files: partFiles }));
+r = await scenario(partsSpent, shardedEnv, toolsHead(H1, { files: partFiles }));
 check('parts that all ran out of quota make Lane B quota-only, so the degraded gate can pass', !r.error
   && haikuCalls(r).length === 5 && r.captured.filter(isHydrogen).length === 5
   && laneBBody(r).includes('status=diagnostic') && laneBBody(r).includes('没有一片产生可用审核')
   && laneBRow(r).includes('供应商额度用尽') && r.logs.some((line) => line.includes('Quorum gate: degraded')));
-r = await scenario((call) => partOf(call) === 4 && isHydrogen(call) ? reply(503, 'unavailable') : partsSpent(call), geminiEnv, toolsHead(H1, { files: partFiles }));
+r = await scenario((call) => partOf(call) === 4 && isHydrogen(call) ? reply(503, 'unavailable') : partsSpent(call), shardedEnv, toolsHead(H1, { files: partFiles }));
 check('one part failing for another reason keeps Lane B out of quota-only', /Only 1 of 3 lanes/.test(r.error?.message || '')
   && laneBBody(r).includes('status=diagnostic') && !laneBRow(r).includes('供应商额度用尽')
   && !r.logs.some((line) => line.includes('Quorum gate: degraded')));
-r = await scenario((call) => partOf(call) === 3 && call.model === 'claude-haiku-5-5' ? goQuotaReply() : reviewing(call), geminiEnv, toolsHead(H1, { files: partFiles }));
+r = await scenario((call) => partOf(call) === 3 && call.model === 'claude-haiku-5-5' ? goQuotaReply() : reviewing(call), shardedEnv, toolsHead(H1, { files: partFiles }));
 check('a part Go could not serve goes to Gemini on its own, named in the comment', !r.error
   && r.captured.filter(isHydrogen).length === 1 && partOf(r.captured.find(isHydrogen)) === 3
   && laneBBody(r).includes('status=valid') && laneBBody(r).includes('第 3 片在 `opencode-go` 上未产生可用审核')
@@ -3470,7 +3489,7 @@ check('a part Go could not serve goes to Gemini on its own, named in the comment
 // current text, that is over the budget, not the share of the PR that changed.
 const partFilesH2 = partFiles.map((file, index) => index < 2 ? partFile(file.filename, 2400, 'v2') : file);
 const partTexts = Object.fromEntries(partFilesH2.slice(0, 2).map((file) => [file.filename, file.patch.split('\n').slice(1).map((line) => line.slice(1)).join('\n')]));
-r = await scenario(reviewing, geminiEnv, toolsHead(H2, { files: partFilesH2, commits: linearTo(H2),
+r = await scenario(reviewing, shardedEnv, toolsHead(H2, { files: partFilesH2, commits: linearTo(H2),
   compare: { [`${H1}...${H2}`]: linearCompare(H1, H2, partFilesH2.slice(0, 2).map((file) => partFile(file.filename, 3, 'v2'))) },
   contents: partTexts, comments: partRound }));
 check('an incremental round past the part limit becomes a full review in parts', !r.error
@@ -3482,7 +3501,7 @@ check('an incremental round past the part limit becomes a full review in parts',
 // lane reviews in full, in parts.
 const cjkH2 = cjkFile('docs/notes/guide.md', 850);
 const cjkH2Text = { [cjkH2.filename]: cjkH2.patch.split('\n').slice(1).map((line) => line.slice(1)).join('\n') };
-r = await scenario(reviewing, geminiEnv, toolsHead(H2, { files: [...partFiles, cjkH2], commits: linearTo(H2),
+r = await scenario(reviewing, shardedEnv, toolsHead(H2, { files: [...partFiles, cjkH2], commits: linearTo(H2),
   compare: { [`${H1}...${H2}`]: linearCompare(H1, H2, [cjkH2]) }, contents: cjkH2Text, comments: partRound }));
 check('an incremental round over the token estimate becomes a full review in parts', !r.error
   && (cjkH2.patch.length + cjkH2Text[cjkH2.filename].length) < 100000
@@ -3495,9 +3514,9 @@ check('an incremental round over the token estimate becomes a full review in par
 // is a full review.
 const longCjkFiles = Array.from({ length: 200 }, (_, i) => ({ filename: `文档/${'简历字段读取校验与回填模块目录'.repeat(28)}/第${i}节.md`,
   status: 'added', additions: 1, deletions: 0, patch: `@@ -0,0 +1,1 @@\n+第${i}节` }));
-r = await scenario(reviewing, geminiEnv, toolsHead(H1, { files: [srcFile(), ...longCjkFiles] }));
+r = await scenario(reviewing, shardedEnv, toolsHead(H1, { files: [srcFile(), ...longCjkFiles] }));
 const longRound = ['A', 'B', 'C'].map((lane) => ({ body: laneComment(r, lane) }));
-r = await scenario(reviewing, geminiEnv, toolsHead(H2, { files: [srcFile('run(user, tenant)'), ...longCjkFiles], commits: linearTo(H2),
+r = await scenario(reviewing, shardedEnv, toolsHead(H2, { files: [srcFile('run(user, tenant)'), ...longCjkFiles], commits: linearTo(H2),
   compare: { [`${H1}...${H2}`]: sinceH1 }, contents: { 'src/a.ts': srcText }, comments: longRound }));
 check('an incremental round whose file lists take the estimate past the limit is a full review', !r.error
   && readState(longRound[1].body, 'B')?.head === H1
@@ -3507,9 +3526,9 @@ check('an incremental round whose file lists take the estimate past the limit is
 // Parts still over a limit once the part budget stops shrinking are not sent (ci-central #106 review): what
 // every part carries, here a manifest of CJK hunk headers, is itself over a 20,000-token limit, so the lane
 // reviews in one request, with a warning.
-const tightTools = structuredClone(geminiTools);
+const tightTools = structuredClone(shardedTools);
 tightTools.lanes[1].model.shard = { ...tightTools.lanes[1].model.shard, request_tokens: 20000 };
-const tightEnv = { ...geminiEnv, PR_REVIEW_CONFIG: JSON.stringify(tightTools) };
+const tightEnv = { ...shardedEnv, PR_REVIEW_CONFIG: JSON.stringify(tightTools) };
 const headerFile = (i) => ({ filename: `docs/h${i}/notes.md`, status: 'modified', additions: 150, deletions: 0,
   patch: Array.from({ length: 5 }, (_, h) => [`@@ -${h * 100 + 1},1 +${h * 100 + 1},31 @@ ${'字段说明'.repeat(40)}`, ' 上下文',
     ...Array.from({ length: 30 }, (_, k) => `+export const n${i}_${h}_${k} = compute(${k});`)].join('\n')).join('\n') });
@@ -3520,7 +3539,7 @@ check('parts still over the limit once the budget stops shrinking are not sent: 
     && line.includes('so the lane reviews it in one request'))
   && !r.logs.some((line) => line.includes('plan=full sharded')) && laneBBody(r).includes('status=valid'));
 // An attempt refused before its request was built (here an unapproved egress) sent nothing: no cost line.
-r = await scenario(reviewing, { ...geminiEnv, RUNNER_ENVIRONMENT: 'self-hosted', NEBULA_REVIEW_PROXY_URL: 'http://unapproved.example:17890' },
+r = await scenario(reviewing, { ...shardedEnv, RUNNER_ENVIRONMENT: 'self-hosted', NEBULA_REVIEW_PROXY_URL: 'http://unapproved.example:17890' },
   toolsHead(H1));
 check('an attempt refused before sending leaves no cost line', costLines(r).length === r.captured.length
   && r.logs.some((line) => line.includes('requires an approved review proxy')));
@@ -3591,11 +3610,11 @@ async function withClock(run) {
     Date.now = realNow;
   }
 }
-r = await withClock((advance) => scenario(reviewing, geminiEnv, toolsHead(H1, { files: partFiles,
+r = await withClock((advance) => scenario(reviewing, shardedEnv, toolsHead(H1, { files: partFiles,
   ciListings: [[ciRun('Test', { status: 'in_progress' })], [ciRun('Test')]], onCiListing: (index) => { if (index === 1) advance(40 * 60000); } })));
 check('40 minutes spent waiting for CI do not use up the part start limit', !r.error && haikuCalls(r).length === 5
   && !laneBBody(r).includes('本片没有发送'));
-r = await withClock((advance) => scenario(reviewing, geminiEnv, toolsHead(H1, { files: partFiles,
+r = await withClock((advance) => scenario(reviewing, shardedEnv, toolsHead(H1, { files: partFiles,
   onList: (which) => { if (which === 'commits') advance(36 * 60000); } })));
 check('36 minutes of preparation before the wait still stop new parts', haikuCalls(r).length === 0
   && laneBBody(r).includes('本片没有发送'));
