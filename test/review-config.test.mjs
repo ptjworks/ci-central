@@ -32,8 +32,7 @@ assert.match(probeScript, /foreach \(\$modelConfig in \$models\) \{\s*\$model = 
 assert.match(probeScript, /elseif \(\$protocol -eq 'google-generate-content'\)[\s\S]*?inference\/go\/v1/, 'Go Gemini probe must use the inference endpoint');
 assert.match(probeScript, /elseif \(\$protocol -eq 'anthropic-messages'\)[\s\S]*?'x-api-key' = \$key/, 'Anthropic Messages probe must authenticate with x-api-key');
 
-// 2026-12-02 routing: no live lane uses Command Code or a paid last resort. The open-source tier
-// reviews only through OpenCode Go; NebulaLab reviews on Anthropic and OpenAI first, with Go behind them.
+// No live lane uses Command Code or a plan-gated paid route.
 const commandCodeBundle = JSON.parse(fs.readFileSync(path.join(here, 'fixtures', 'command-code-bundle-config.json'), 'utf8'));
 const liveDirectory = path.join(actionPath, 'config', 'repositories');
 const liveConfigs = () => fs.readdirSync(liveDirectory).filter((name) => name.endsWith('.json'))
@@ -46,13 +45,10 @@ for (const config of liveConfigs()) {
     assert.ok(!providers.includes('command-code'), `${config.repository} ${lane.id}`);
     assert.ok(!lane.routes.some((route) => route.when === 'plans_spent'), `${config.repository} ${lane.id}`);
   }
-  if (config.repository === 'TshyGO/NebulaLab') {
-    assert.deepEqual(routesOf(config), { A: ['opencode-go'], B: ['anthropic', 'opencode-go', 'google'], C: ['openai', 'opencode-go'] });
-    assert.deepEqual(config.key_slots, { A: ['opencode-go'], B: ['anthropic', 'google'], C: ['openai'] });
-  } else {
-    assert.deepEqual(routesOf(config), { A: ['opencode-go'], B: ['opencode-go', 'google'], C: ['opencode-go'] }, config.repository);
-    assert.deepEqual(config.key_slots, { A: ['opencode-go'], B: ['google'], C: ['opencode-go'] }, config.repository);
-  }
+  const isNebula = config.repository === 'TshyGO/NebulaLab';
+  assert.deepEqual(routesOf(config), { A: ['opencode-go'], B: ['opencode-go', 'google'],
+    C: isNebula ? ['openai', 'opencode-go'] : ['opencode-go'] }, config.repository);
+  assert.deepEqual(config.key_slots, { A: ['opencode-go'], B: ['google'], C: [isNebula ? 'openai' : 'opencode-go'] }, config.repository);
 }
 // A config is found by owner/name only, so a TshyGO copy of a repository that moved to ptjworks is dead weight.
 assert.ok(!liveConfigs().some((config) => config.repository.startsWith('TshyGO/NebulaLab-') || config.repository === 'TshyGO/resume-form-assistant-plugin'));
@@ -68,64 +64,50 @@ const LIVE_HYDROGEN = { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', pro
 const LUNA = { id: 'gpt-6-luna', label: 'GPT-6 Luna', protocol: 'openai-responses', context_profile: 'full', max_output_tokens: 65536, reporting_calibration: true, reasoning_effort: 'xhigh' };
 const SOL = { id: 'gpt-6.1-sol', label: 'GPT-6.1 Sol', protocol: 'openai-responses', context_profile: 'full', max_output_tokens: 65536, reporting_calibration: true, reasoning_effort: 'high' };
 
-// NebulaLab's Lane B runs on Anthropic: Sonnet 5.5 reviews each PR's first commit and Haiku 5.5
-// the later ones, on one provider and key. The other repositories keep Haiku on OpenCode Go.
-const anthropicLaneB = new Set(['TshyGO/NebulaLab']);
+// Lane B starts on Go everywhere. NebulaLab uses DeepSeek and the other repositories use Haiku.
 for (const repository of repositories) {
   const fromSource = source.loadConfig(repository, actionPath);
   const fromBundle = bundled.loadConfig(repository, actionPath);
-  const onAnthropic = anthropicLaneB.has(repository);
+  const isNebula = repository === 'TshyGO/NebulaLab';
   assert.equal(fromSource.schema_version, 2);
   assert.equal(fromSource.review_policy.max_attempts, 1);
   assert.deepEqual(fromBundle, fromSource, `${repository} source and dist loaders disagree`);
   assert.deepEqual(fromSource.lanes.map((lane) => lane.id), ['A', 'B', 'C']);
-  const cModel = onAnthropic ? 'gpt-6.1-terra' : 'step-5';
-  assert.deepEqual(fromSource.lanes.map((lane) => lane.model.id), ['muse-ember-1.1', 'claude-haiku-5-5', cModel]);
-  // Which providers each fixed slot holds (2026-12-05): the open-source tier keeps Go's key in A and C and
-  // Google's in B (Lane B's Go request borrows slot A); NebulaLab keeps Go in A, its Anthropic account and
-  // Google in a B bundle, and its OpenAI accounts in C.
-  assert.deepEqual(fromSource.key_slots, onAnthropic
-    ? { A: ['opencode-go'], B: ['anthropic', 'google'], C: ['openai'] }
-    : { A: ['opencode-go'], B: ['google'], C: ['opencode-go'] }, `${repository} key slots changed`);
-  // Each lane asks its providers in order, the same model on each (the owner's decision,
-  // 2026-10-18): when a provider yields no usable review, for any reason, the next one gets the
-  // same request. From 2026-12-02 Command Code and the paid last resort are gone: the open-source tier
-  // reviews only through OpenCode Go (Lane C runs Step 5 at xhigh there since 2026-12-02, DeepSeek V4.1 Flash before), and
-  // NebulaLab reviews on both APIs first; its Lane C falls back to GPT-6 Luna, labelled, on Go. From
-  // 2026-12-05 every Lane B ends in Gemini 4 Hydrogen on Google, the second labelled model change.
+  const bModel = isNebula ? 'deepseek-v4.1-flash' : 'claude-haiku-5-5';
+  const cModel = isNebula ? 'gpt-6.1-terra' : 'step-5';
+  assert.deepEqual(fromSource.lanes.map((lane) => lane.model.id), ['muse-ember-1.1', bModel, cModel]);
+  // Lane B borrows slot A for Go and uses its own slot for Gemini.
+  assert.deepEqual(fromSource.key_slots, { A: ['opencode-go'], B: ['google'], C: [isNebula ? 'openai' : 'opencode-go'] },
+    `${repository} key slots changed`);
   // No live lane sets slow_resend: DeepSeek's first-minute rate (71-704 chars/s) did not
   // predict its finish (100 chars/s at 60 s, then done in 701 s at 174 tokens/s; 2026-11-19 bench),
   // and Step 5 xhigh finishes big PRs in a median 158 s (max 183 s; 2026-12-02 bench).
-  assert.deepEqual(fromSource.lanes.map((lane) => lane.routes), onAnthropic ? [
-    [{ provider: 'opencode-go' }],
-    [{ provider: 'anthropic' }, { provider: 'opencode-go' }, { provider: 'google', model: LIVE_HYDROGEN }],
-    [{ provider: 'openai' }, { provider: 'opencode-go', id: 'gpt-6-luna', label: 'GPT-6 Luna' }],
-  ] : [
+  assert.deepEqual(fromSource.lanes.map((lane) => lane.routes), [
     [{ provider: 'opencode-go' }],
     [{ provider: 'opencode-go' }, { provider: 'google', model: LIVE_HYDROGEN }],
-    [{ provider: 'opencode-go' }],
+    isNebula ? [{ provider: 'openai' }, { provider: 'opencode-go', id: 'gpt-6-luna', label: 'GPT-6 Luna' }] : [{ provider: 'opencode-go' }],
   ], `${repository} lane routes changed`);
   // Go serves GPT-6 Luna only over Responses (Chat Completions returns 400 ModelProtocolUnsupported)
-  // and Step 5 is benchmarked over Chat Completions (a system message works); every route reuses the model's protocol.
+  // and Step 5 is benchmarked over Chat Completions.
   assert.deepEqual(fromSource.lanes.map((lane) => lane.model.protocol ?? lane.protocol),
-    ['openai-responses', 'anthropic-messages', onAnthropic ? 'openai-responses' : 'openai-chat-completions'], `${repository} lane protocols changed`);
+    ['openai-responses', isNebula ? 'openai-chat-completions' : 'anthropic-messages',
+      isNebula ? 'openai-responses' : 'openai-chat-completions'], `${repository} lane protocols changed`);
   // Step 5 at xhigh wrote at most 18,169 tokens on seven large ci-central PRs (ci-central #86; 2026-12-02
   // bench); Go lists its output limit as 65,536, so it gets all of it.
   assert.equal(fromSource.lanes[2].model.max_output_tokens, 65536);
-  assert.deepEqual(fromSource.lanes.map((lane) => lane.first_pass?.id ?? null), [null, onAnthropic ? 'claude-sonnet-5-5' : null, onAnthropic ? 'gpt-6.2-sol' : null],
-    `${repository} only NebulaLab's Lanes B/C have first passes`);
-  // Haiku at max effort spent all 65,536 output tokens thinking on three large NebulaLab PRs; high finished them.
-  assert.equal(fromSource.lanes[1].model.effort, 'high', `${repository} Haiku must stay at high effort`);
+  assert.deepEqual(fromSource.lanes.map((lane) => lane.first_pass?.id ?? null), [null, null, isNebula ? 'gpt-6.2-sol' : null],
+    `${repository} only NebulaLab's Lane C has a first pass`);
+  if (!isNebula) assert.equal(fromSource.lanes[1].model.effort, 'high', `${repository} Haiku must stay at high effort`);
   // Muse Ember 1.1 at xhigh returned valid strict Responses reports on all six PRs in the 2026-12-24 benchmark.
   assert.equal(fromSource.lanes[0].model.reasoning_effort, 'xhigh', `${repository} Muse Ember 1.1 effort must follow its review policy`);
   assert.equal(fromSource.lanes[0].model.reporting_calibration, true, `${repository} Lane A must use reporting calibration`);
   // Go honours Step 5's reasoning_effort high and xhigh (measurably different output). xhigh finished all
   // seven large ci-central PR reviews validly in a median 158 s, max 183 s (2026-12-02 bench). NebulaLab's
   // Lane C is GPT-6.1 Terra, which keeps its own effort.
-  assert.equal(fromSource.lanes[2].model.reasoning_effort, onAnthropic ? 'high' : 'xhigh',
+  assert.equal(fromSource.lanes[2].model.reasoning_effort, isNebula ? 'high' : 'xhigh',
     `${repository} Lane C effort must follow its review policy`);
   assert.deepEqual(fromSource.lanes.map((lane) => lane.model).filter((model) => model.reporting_calibration).map((model) => model.id),
-    ['muse-ember-1.1', cModel], `${repository} calibration must stay limited to Lane A and Lane C`);
+    isNebula ? ['muse-ember-1.1', bModel, cModel] : ['muse-ember-1.1', cModel], `${repository} reporting calibration changed`);
   assert.deepEqual(fromSource.lanes.flatMap((lane) => modelsOf(lane)).filter((model) => model.thinking_level !== undefined).map((model) => model.id),
     ['gemini-4-hydrogen'], `${repository} only Lane B's Gemini route uses Google thinking`);
   assert.ok(fromSource.lanes.every((lane) => modelsOf(lane).every((model) => model.omit_response_format === undefined)),
@@ -156,9 +138,12 @@ for (const repository of repositories) {
   // gating so the review still enforces something.
   assert.equal(config.lanes[2].advisory, true, `${repository} Lane C must stay advisory`);
   assert.ok(config.lanes.slice(0, 2).every((lane) => lane.advisory === undefined), `${repository} Lane A/B must keep gating the job`);
-  // Haiku at high effort used up to 47,348 output tokens on a 226K-token PR; 120,000 keeps
-  // room for larger changes under its 128K ceiling.
-  assert.equal(config.lanes[1].model.max_output_tokens, 120000, `${repository} Lane B must preserve the Haiku output ceiling`);
+  if (repository === 'TshyGO/NebulaLab') {
+    assert.equal(config.lanes[1].model.request_timeout_ms, undefined, 'DeepSeek inherits the full Lane B window');
+  } else {
+    assert.equal(config.lanes[1].model.max_output_tokens, 120000, `${repository} Lane B must preserve the Haiku output ceiling`);
+    assert.equal(config.lanes[1].model.request_timeout_ms, 900000, `${repository} Lane B Haiku uses a fifteen-minute window`);
+  }
   assert.equal(config.lanes[1].request_timeout_ms, 1800000, `${repository} Lane B preserves reasoning with a thirty-minute request ceiling`);
   assert.equal(config.lanes[1].model_budget_ms, 1800000, `${repository} Lane B model budget matches its request ceiling`);
   // Measured 2026-10-19: GPT-6 Luna finished three large NebulaLab PRs on Go in 68-107 s. DeepSeek
@@ -167,13 +152,6 @@ for (const repository of repositories) {
   assert.equal(config.lanes[2].request_timeout_ms, 900000, `${repository} Lane C request budget changed without a measurement behind it`);
   assert.equal(config.lanes[2].model_budget_ms, 900000, `${repository} Lane C model cap changed`);
   assert.equal(config.lanes[2].model.request_timeout_ms, undefined, `${repository} Lane C's model inherits the lane's window`);
-  // Measured 2026-10-14: Haiku finished 71-226K-token NebulaLab PRs in 146-211 s.
-  assert.equal(config.lanes[1].model.request_timeout_ms, 900000, `${repository} Lane B Haiku uses a fifteen-minute window`);
-  if (anthropicLaneB.has(repository)) {
-    // Measured 2026-10-15 through the TW egress: Sonnet 5.5 finished 71-226K-token NebulaLab PRs
-    // in 54-174 s. Its fifteen minutes and Haiku's fit the lane's thirty together.
-    assert.equal(config.lanes[1].first_pass.request_timeout_ms, 900000, `${repository} the Sonnet first pass uses a fifteen-minute window`);
-  }
 }
 
 // The quorum keeps the bar where it was. NebulaLab required Lane A and Lane B, so two
@@ -267,18 +245,11 @@ assert.equal(nebula.lanes[2].first_pass.label, 'GPT-6.2 Sol');
 assert.equal(nebula.lanes[2].first_pass.reasoning_effort, 'high');
 assert.equal(nebula.lanes[2].model.reasoning_effort, 'high');
 assert.equal(nebula.lanes[0].model.context_profile, 'full');
-// Sonnet 5.5 found real defects Haiku missed and none of Haiku's false P1s on NebulaLab
-// #1133/#1237/#1241 (2026-10-15), at 0.4x Haiku's output. A first review sees a median 97% of
-// the final diff, so it runs once per PR and Haiku reviews the later commits.
-// On six replayed first commits where production Sonnet at high had reported nothing (2026-11-19,
-// inputs matching production to 20 tokens), high stayed silent on 10 of 12 runs; xhigh alone found
-// 3 real issues, calibration alone 1 real among 12 findings, and xhigh with calibration 11 real
-// (10 fixed later) among 21, in at most 386 s.
-assert.deepEqual(nebula.lanes[1].first_pass, {
-  id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', request_timeout_ms: 900000, context_profile: 'full',
-  max_output_tokens: 120000, effort: 'xhigh', reporting_calibration: true, diff_char_budget: 1200000,
-}, 'NebulaLab Lane B first pass changed without a measurement behind it');
-assert.equal(nebula.lanes[1].model.reporting_calibration, undefined, 'Haiku stays uncalibrated');
+assert.equal(nebula.lanes[1].first_pass, undefined);
+assert.deepEqual(nebula.lanes[1].model, {
+  id: 'deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash', reasoning_effort: 'high', context_profile: 'full',
+  max_output_tokens: 196608, diff_char_budget: 1200000, reporting_calibration: true,
+});
 
 for (const loader of [source, bundled]) {
   // Several keys in one slot are separate accounts used in order; the weighted split and the
@@ -298,6 +269,18 @@ for (const loader of [source, bundled]) {
   assert.throws(() => loader.validateConfig(schemaOne, 'TshyGO/NebulaLab'), /Unsupported repository config schema_version/);
 }
 
+// Exercise the former Sonnet/Haiku lane and its two-provider slot independently of the live policy.
+const anthropicNebula = structuredClone(nebula);
+anthropicNebula.key_slots.B = ['anthropic', 'google'];
+anthropicNebula.lanes[1] = JSON.parse(fs.readFileSync(path.join(here, 'fixtures', 'command-code-nebulalab-config.json'), 'utf8')).lanes[1];
+anthropicNebula.lanes[1].routes = [{ provider: 'anthropic' }, { provider: 'opencode-go' }, { provider: 'google', model: LIVE_HYDROGEN }];
+assert.deepEqual(anthropicNebula.lanes[1].first_pass, {
+  id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', request_timeout_ms: 900000, context_profile: 'full',
+  max_output_tokens: 120000, effort: 'xhigh', reporting_calibration: true, diff_char_budget: 1200000,
+});
+assert.equal(anthropicNebula.lanes[1].model.effort, 'high');
+assert.equal(anthropicNebula.lanes[1].model.reporting_calibration, undefined);
+
 // A first pass is validated like any lane model, goes to the first route only, and cannot share
 // an id with the model that follows it.
 for (const loader of [source, bundled]) {
@@ -309,7 +292,7 @@ for (const loader of [source, bundled]) {
     [(config) => { config.lanes[1].first_pass.max_output_tokens = 0; }, /first_pass\.max_output_tokens must be a positive integer/],
     [(config) => { config.lanes[1].first_pass = 'claude-sonnet-5-5'; }, /first_pass must be an object/],
   ]) {
-    const config = structuredClone(nebula);
+    const config = structuredClone(anthropicNebula);
     mutate(config);
     assert.throws(() => loader.validateConfig(config, 'TshyGO/NebulaLab'), message);
   }
@@ -346,9 +329,8 @@ for (const loader of [source, bundled]) {
 }
 
 // Reviews in parts (R1, 2026-12-06): every open-source Lane B Haiku splits a review whose single request
-// would pass 120,000 characters into up to 16 parts, 3 at a time. NebulaLab's Lane B keeps its Sonnet first
-// pass and reviews in one request. A lane in parts has no first pass, gated route or slow resend, and
-// only a lane's own model may set it.
+// would pass 120,000 characters into up to 16 parts, 3 at a time. NebulaLab reviews in one request.
+// A lane in parts has no first pass, gated route or slow resend, and only a lane's own model may set it.
 for (const loader of [source, bundled]) {
   const shard = { request_chars: 120000, request_tokens: 85000, max_shards: 16, concurrency: 3 };
   for (const config of liveConfigs()) {
@@ -438,18 +420,13 @@ const openSourceGemini = (config) => {
   config.lanes[1].routes = [{ provider: 'opencode-go' }, { provider: 'google', model: structuredClone(HYDROGEN) }];
   return config;
 };
-const nebulaGemini = (config) => {
-  config.key_slots.B = ['anthropic', 'google'];
-  config.lanes[1].routes = [{ provider: 'anthropic' }, { provider: 'opencode-go' }, { provider: 'google', model: structuredClone(HYDROGEN) }];
-  return config;
-};
 for (const loader of [source, bundled]) {
   const tools = () => structuredClone(loader.loadConfig('ptjworks/tools', actionPath));
   // accepts a google route with its own model after opencode-go
   assert.doesNotThrow(() => loader.validateConfig(openSourceGemini(tools()), 'ptjworks/tools'));
   assert.equal(loader.keySlotFor(openSourceGemini(tools()), 'B', 'opencode-go'), 'A', 'lane B borrows slot A for Go when slot B holds Google');
-  // accepts NebulaLab lane B anthropic → opencode-go → google with a two-provider bundle slot
-  assert.doesNotThrow(() => loader.validateConfig(nebulaGemini(structuredClone(nebula)), 'TshyGO/NebulaLab'));
+  // The former Anthropic → Go → Google route still accepts a two-provider bundle.
+  assert.doesNotThrow(() => loader.validateConfig(structuredClone(anthropicNebula), 'TshyGO/NebulaLab'));
   // a lane on the Gemini protocol keeps google as its first route with the lane's own model
   const googleFirst = geminiLane(structuredClone(nebula));
   googleFirst.key_slots.C = ['google'];
@@ -475,7 +452,7 @@ for (const loader of [source, bundled]) {
     assert.throws(() => loader.validateConfig(config, 'ptjworks/tools'), message);
   }
   // A google key in a bundle must pair with one of the bundle providers; a third provider is still refused.
-  const threeInBundle = nebulaGemini(structuredClone(nebula));
+  const threeInBundle = structuredClone(anthropicNebula);
   threeInBundle.key_slots.B = ['anthropic', 'google', 'openai'];
   assert.throws(() => loader.validateConfig(threeInBundle, 'TshyGO/NebulaLab'), /key_slots\.B must list one provider, or two of openai, command-code, opencode-go, anthropic and google/);
 }
@@ -543,7 +520,7 @@ for (const loader of [source, bundled]) {
     assert.throws(() => loader.validateConfig(config, 'TshyGO/NebulaLab'), message);
   }
   // Lanes may draw on each other's slots, in either direction.
-  const towardAnthropic = structuredClone(nebula);
+  const towardAnthropic = structuredClone(anthropicNebula);
   towardAnthropic.lanes[0].routes[1] = { provider: 'anthropic', id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5' };
   assert.doesNotThrow(() => loader.validateConfig(towardAnthropic, 'TshyGO/NebulaLab'));
 }
@@ -551,13 +528,14 @@ for (const loader of [source, bundled]) {
 const resume = commandCodeBundle;
 assert.deepEqual(['opencode-go', 'command-code', 'anthropic', 'openai'].map((provider) => source.keySlotFor(resume, 'B', provider)), ['B', 'C', 'B', 'C']);
 assert.deepEqual(['opencode-go', 'command-code', 'anthropic', 'openai'].map((provider) => source.keySlotFor(resume, 'C', provider)), ['A', 'C', 'B', 'C']);
-assert.deepEqual(['opencode-go', 'anthropic', 'openai'].map((provider) => source.keySlotFor(nebula, 'B', provider)), ['A', 'B', 'C']);
+assert.deepEqual(['opencode-go', 'google', 'openai', 'anthropic'].map((provider) => source.keySlotFor(nebula, 'B', provider)), ['A', 'B', 'C', undefined]);
+assert.deepEqual(['opencode-go', 'anthropic', 'openai'].map((provider) => source.keySlotFor(anthropicNebula, 'B', provider)), ['A', 'B', 'C']);
 // Open-source repositories hold Go's key in slots A and C and Google's in B (2026-12-05): Lanes A and C use
 // their own slot for Go, Lane B borrows slot A for Go and uses its own for Google.
 const toolsConfig = source.loadConfig('ptjworks/tools', actionPath);
 assert.deepEqual(['A', 'B', 'C'].map((lane) => source.keySlotFor(toolsConfig, lane, 'opencode-go')), ['A', 'A', 'C']);
 assert.deepEqual(['A', 'B', 'C'].map((lane) => source.keySlotFor(toolsConfig, lane, 'google')), ['B', 'B', 'B']);
-assert.deepEqual(['anthropic', 'google'].map((provider) => source.keySlotFor(nebula, 'B', provider)), ['B', 'B']);
+assert.deepEqual(['anthropic', 'google'].map((provider) => source.keySlotFor(anthropicNebula, 'B', provider)), ['B', 'B']);
 
 // A paid route sits behind the two plans and is asked only when both are spent, so its shape is strict.
 for (const loader of [source, bundled]) {

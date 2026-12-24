@@ -334,8 +334,7 @@ const runScript = new AsyncFunction('github', 'context', 'process', 'fetch', 'se
 // still implements both. These tests exercise those mechanisms on frozen copies of the configs as they
 // stood on 2026-11-20 (test/fixtures/command-code-*.json); test/route-table.test.mjs covers the live ones.
 const repositoryConfig = (name) => JSON.parse(fs.readFileSync(path.join(here, 'fixtures', `command-code-${{ NebulaLab: 'nebulalab', 'NebulaGraph-License-Service': 'license-service' }[name]}-config.json`), 'utf8'));
-// NebulaLab's own config (Lane B on Anthropic with a Sonnet first pass) has its own checks below.
-// The shared policy checks keep the Go Lane B every other repository still uses.
+// The historical NebulaLab fixture keeps Anthropic first-pass coverage independent of live routing.
 const nebulaConfig = repositoryConfig('NebulaLab');
 // The other repositories' lanes on plain slots, as they ran before their last resorts (2026-11-03):
 // each slot holds only its own lane's first provider, and no lane has a plans_spent route. A later
@@ -2864,7 +2863,9 @@ check('NebulaLab C: failed Sol tries Terra on OpenAI before Luna on Go', !r.erro
   && laneCCalls(r).map((call) => call.headers.authorization).join(',') === 'Bearer openai-test-key,Bearer openai-test-key,Bearer lane-a-key'
   && laneCBody(r).includes('GPT-6 Luna') && r.statusUpdates.at(-1).includes('gpt-6-luna via opencode-go'));
 const liveNebulaConfig = JSON.parse(fs.readFileSync(path.join(here, '..', 'review-action', 'config', 'repositories', 'TshyGO__NebulaLab.json'), 'utf8'));
+const GOOGLE_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const liveNebulaEgress = { ...openaiEgress, PR_REVIEW_CONFIG: JSON.stringify(liveNebulaConfig),
+  LANE_B_KEY: 'gemini-test-key', LANE_B_API_BASE: GOOGLE_BASE,
   LANE_C_KEY: 'openai-test-key', LANE_C_API_BASE: 'https://lane-c.openai.example.test/v1' };
 r = await scenario((call) => openaiUnavailable(call) ? reply(503, 'unavailable') : healthy(call), liveNebulaEgress,
   atHead(H1, { files: [srcFile(), testFile(), otherFile()], comments: [{ body: historicalCFirstPass('gpt-6.2-sol') }] }));
@@ -3211,7 +3212,6 @@ const HYDROGEN = { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', protocol
 const geminiTools = JSON.parse(fs.readFileSync(path.join(here, '..', 'review-action', 'config', 'repositories', 'ptjworks__tools.json'), 'utf8'));
 geminiTools.key_slots.B = ['google'];
 geminiTools.lanes[1].routes = [{ provider: 'opencode-go' }, { provider: 'google', model: structuredClone(HYDROGEN) }];
-const GOOGLE_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const geminiEnv = { PR_REVIEW_CONFIG: JSON.stringify(geminiTools), LANE_B_KEY: 'gemini-test-key', LANE_B_API_BASE: GOOGLE_BASE };
 // The same lanes with Lane B's Haiku in one request (no `shard`), for the checks of a single request's plan.
 const wholeGeminiTools = structuredClone(geminiTools);
@@ -3288,6 +3288,7 @@ check('gemini rate-limited (not quota) with A/C quota: run fails', /Only 0 of 3 
   && r.captured.some(isHydrogen) && !r.logs.some((line) => line.includes('Quorum gate: degraded')));
 const nebulaGeminiConfig = structuredClone(liveNebulaConfig);
 nebulaGeminiConfig.key_slots.B = ['anthropic', 'google'];
+nebulaGeminiConfig.lanes[1] = structuredClone(nebulaConfig.lanes[1]);
 nebulaGeminiConfig.lanes[1].routes = [{ provider: 'anthropic' }, { provider: 'opencode-go' }, { provider: 'google', model: structuredClone(HYDROGEN) }];
 const nebulaGeminiEnv = { PR_REVIEW_CONFIG: JSON.stringify(nebulaGeminiConfig),
   LANE_B_KEY: providerBundle({ anthropic: 'anthropic-key-1', google: 'gemini-test-key' }),
@@ -3565,6 +3566,19 @@ r = await scenario((call) => call.lane === 'B' || isHydrogen(call) || call.model
   ? reply(503, `unavailable ${plantedMark}`) : healthy(call), nebulaGeminiEnv, atHead(H1, { files: heldFiles() }));
 check('a held mark in provider text never reaches the comment', !r.error && sonnetCalls(r).length === 1
   && laneBBody(r).includes('status=diagnostic') && !heldMark(laneBBody(r)) && !laneBBody(r).includes('first-pass-held'));
+
+// A new workflow revision must re-review the same diff after retiring Sonnet and Haiku.
+// Neither a completed first pass nor a quota hold belongs in the new Lane B comment.
+for (const [model, previous] of [['claude-sonnet-5-5', sonnetRoundOne[1]], ['claude-haiku-5-5', heldRound[1]]]) {
+  r = await scenario(healthy, { ...liveNebulaEgress, PR_REVIEW_WORKFLOW_SHA: 'abcd'.repeat(10) },
+    atHead(H1, { files: heldFiles(), comments: [previous] }));
+  const state = readState(laneBBody(r), 'B');
+  check(`NebulaLab B: DeepSeek reviews in full after ${model} on an unchanged diff`, !r.error
+    && readState(previous.body, 'B')?.model === model
+    && r.logs.some((line) => line.includes('[Lane B] plan=full reason=untrusted-state'))
+    && state?.mode === 'full' && state.model === 'deepseek-v4.1-flash' && state.served_provider === 'opencode-go'
+    && !laneBBody(r).includes('ai-pr-review-first-pass'));
+}
 
 // The 35-minute part start limit counts the preparation but not the wait for CI (ci-central #108 review).
 const realNow = Date.now;
