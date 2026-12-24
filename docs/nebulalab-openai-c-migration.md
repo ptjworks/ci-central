@@ -6,7 +6,7 @@ fixed slot holds one provider (see the end of this page for what was retired).
 
 | Lane | First pass | Regular review | Later routes |
 | --- | --- | --- | --- |
-| A | Muse Spark 1.3 Contributor (xhigh) on Go | Same | None |
+| A | Muse Ember 1.1 (xhigh) on Go | Same | None |
 | B | Sonnet 5.5 on Anthropic | Haiku 5.5 on Anthropic | Haiku on Go (A slot) |
 | C | GPT-6.2 Sol on OpenAI, high reasoning | GPT-6.1 Terra on OpenAI, high reasoning | GPT-6 Luna high on Go (A slot) |
 
