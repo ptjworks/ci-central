@@ -551,14 +551,12 @@
    },
    "B": {
     "attempts": [
-     "anthropic claude-sonnet-5-5 anth-key"
+     "opencode-go deepseek-v4.1-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane B · Claude Sonnet 5.5 · 首审",
-    "banners": [
-     "> ℹ️ 这是本 PR 的首次审核，由 `Claude Sonnet 5.5` 完成；后续提交由 `Claude Haiku 5.5` 审核，本条首审会折叠保留在评论底部。"
-    ],
-    "footer": "Lane B: claude-sonnet-5-5 (first pass)",
+    "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
+    "banners": [],
+    "footer": "Lane B: deepseek-v4.1-flash",
     "tried": null,
     "action": null
    },
@@ -595,14 +593,15 @@
    },
    "B": {
     "attempts": [
-     "anthropic claude-sonnet-5-5 anth-key"
+     "opencode-go deepseek-v4.1-flash go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane B · Claude Sonnet 5.5 · 首审",
+    "title": "## AI PR Review · Lane B · Gemini 4 Hydrogen",
     "banners": [
-     "> ℹ️ 这是本 PR 的首次审核，由 `Claude Sonnet 5.5` 完成；后续提交由 `Claude Haiku 5.5` 审核，本条首审会折叠保留在评论底部。"
+     "> ℹ️ Lane B 的 `DeepSeek V4.1 Flash` 在 `opencode-go` 上未产生可用审核（套餐用量上限已用完），本条 review 由兜底模型 `Gemini 4 Hydrogen` 经 `google`（Lane B 的固定 Secret 槽位）生成。"
     ],
-    "footer": "Lane B: claude-sonnet-5-5 (first pass)",
+    "footer": "Lane B: gemini-4-hydrogen via google (deepseek-v4.1-flash on opencode-go unavailable)",
     "tried": null,
     "action": null
    },
@@ -637,14 +636,15 @@
    },
    "B": {
     "attempts": [
-     "anthropic claude-sonnet-5-5 anth-key"
+     "opencode-go deepseek-v4.1-flash go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane B · Claude Sonnet 5.5 · 首审",
+    "title": "## AI PR Review · Lane B · Gemini 4 Hydrogen",
     "banners": [
-     "> ℹ️ 这是本 PR 的首次审核，由 `Claude Sonnet 5.5` 完成；后续提交由 `Claude Haiku 5.5` 审核，本条首审会折叠保留在评论底部。"
+     "> ℹ️ Lane B 的 `DeepSeek V4.1 Flash` 在 `opencode-go` 上未产生可用审核，本条 review 由兜底模型 `Gemini 4 Hydrogen` 经 `google`（Lane B 的固定 Secret 槽位）生成。"
     ],
-    "footer": "Lane B: claude-sonnet-5-5 (first pass)",
+    "footer": "Lane B: gemini-4-hydrogen via google (deepseek-v4.1-flash on opencode-go unavailable)",
     "tried": null,
     "action": null
    },
@@ -679,14 +679,15 @@
    },
    "B": {
     "attempts": [
-     "anthropic claude-sonnet-5-5 anth-key"
+     "opencode-go deepseek-v4.1-flash go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane B · Claude Sonnet 5.5 · 首审",
+    "title": "## AI PR Review · Lane B · Gemini 4 Hydrogen",
     "banners": [
-     "> ℹ️ 这是本 PR 的首次审核，由 `Claude Sonnet 5.5` 完成；后续提交由 `Claude Haiku 5.5` 审核，本条首审会折叠保留在评论底部。"
+     "> ℹ️ Lane B 的 `DeepSeek V4.1 Flash` 在 `opencode-go` 上未产生可用审核，本条 review 由兜底模型 `Gemini 4 Hydrogen` 经 `google`（Lane B 的固定 Secret 槽位）生成。"
     ],
-    "footer": "Lane B: claude-sonnet-5-5 (first pass)",
+    "footer": "Lane B: gemini-4-hydrogen via google (deepseek-v4.1-flash on opencode-go unavailable)",
     "tried": null,
     "action": null
    },
@@ -721,17 +722,12 @@
    },
    "B": {
     "attempts": [
-     "anthropic claude-sonnet-5-5 anth-key",
-     "anthropic claude-haiku-5-5 anth-key",
-     "opencode-go claude-haiku-5-5 go-key"
+     "opencode-go deepseek-v4.1-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
-    "banners": [
-     "> ℹ️ Lane B 的 `Claude Haiku 5.5` 在 `anthropic` 上未产生可用审核（API 余额已用完），本条 review 由同一模型经 `opencode-go`（Lane A 的固定 Secret 槽位）生成。",
-     "> ℹ️ 首审模型 `Claude Sonnet 5.5` 因额度或余额用完未能完成；6 小时内的自动轮次不再请求首审，按常规计划审核，评论 `/review` 可随时重试。"
-    ],
-    "footer": "Lane B: claude-haiku-5-5 via opencode-go claude-haiku-5-5 (anthropic unavailable)",
+    "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
+    "banners": [],
+    "footer": "Lane B: deepseek-v4.1-flash",
     "tried": null,
     "action": null
    },
@@ -766,14 +762,12 @@
    },
    "B": {
     "attempts": [
-     "anthropic claude-sonnet-5-5 anth-key"
+     "opencode-go deepseek-v4.1-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane B · Claude Sonnet 5.5 · 首审",
-    "banners": [
-     "> ℹ️ 这是本 PR 的首次审核，由 `Claude Sonnet 5.5` 完成；后续提交由 `Claude Haiku 5.5` 审核，本条首审会折叠保留在评论底部。"
-    ],
-    "footer": "Lane B: claude-sonnet-5-5 (first pass)",
+    "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
+    "banners": [],
+    "footer": "Lane B: deepseek-v4.1-flash",
     "tried": null,
     "action": null
    },
@@ -810,14 +804,12 @@
    },
    "B": {
     "attempts": [
-     "anthropic claude-sonnet-5-5 anth-key"
+     "opencode-go deepseek-v4.1-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane B · Claude Sonnet 5.5 · 首审",
-    "banners": [
-     "> ℹ️ 这是本 PR 的首次审核，由 `Claude Sonnet 5.5` 完成；后续提交由 `Claude Haiku 5.5` 审核，本条首审会折叠保留在评论底部。"
-    ],
-    "footer": "Lane B: claude-sonnet-5-5 (first pass)",
+    "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
+    "banners": [],
+    "footer": "Lane B: deepseek-v4.1-flash",
     "tried": null,
     "action": null
    },
@@ -858,14 +850,15 @@
    },
    "B": {
     "attempts": [
-     "anthropic claude-sonnet-5-5 anth-key"
+     "opencode-go deepseek-v4.1-flash go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane B · Claude Sonnet 5.5 · 首审",
+    "title": "## AI PR Review · Lane B · Gemini 4 Hydrogen",
     "banners": [
-     "> ℹ️ 这是本 PR 的首次审核，由 `Claude Sonnet 5.5` 完成；后续提交由 `Claude Haiku 5.5` 审核，本条首审会折叠保留在评论底部。"
+     "> ℹ️ Lane B 的 `DeepSeek V4.1 Flash` 在 `opencode-go` 上未产生可用审核（套餐用量上限已用完），本条 review 由兜底模型 `Gemini 4 Hydrogen` 经 `google`（Lane B 的固定 Secret 槽位）生成。"
     ],
-    "footer": "Lane B: claude-sonnet-5-5 (first pass)",
+    "footer": "Lane B: gemini-4-hydrogen via google (deepseek-v4.1-flash on opencode-go unavailable)",
     "tried": null,
     "action": null
    },
@@ -902,16 +895,14 @@
    },
    "B": {
     "attempts": [
-     "anthropic claude-sonnet-5-5 anth-key",
-     "anthropic claude-haiku-5-5 anth-key",
-     "opencode-go claude-haiku-5-5 go-key",
+     "opencode-go deepseek-v4.1-flash go-key",
      "google gemini-4-hydrogen gemini-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-sonnet-5-5 -> HTTP 503 (1 attempt(s)); claude-haiku-5-5 -> HTTP 503 (1 attempt(s)); claude-haiku-5-5 via opencode-go claude-haiku-5-5 -> HTTP 503 (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 503 (1 attempt(s))",
+    "footer": "Lane B: deepseek-v4.1-flash",
+    "tried": "deepseek-v4.1-flash -> HTTP 503 (1 attempt(s)); deepseek-v4.1-flash via google gemini-4-hydrogen -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "C": {
@@ -947,20 +938,17 @@
    },
    "B": {
     "attempts": [
-     "anthropic claude-sonnet-5-5 anth-key",
-     "anthropic claude-haiku-5-5 anth-key",
-     "opencode-go claude-haiku-5-5 go-key",
+     "opencode-go deepseek-v4.1-flash go-key",
      "google gemini-4-hydrogen gemini-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [
-     "> ℹ️ 首审模型 `Claude Sonnet 5.5` 因额度或余额用完未能完成；6 小时内的自动轮次不再请求首审，按常规计划审核，评论 `/review` 可随时重试。",
-     "> ⛔ 额度用尽，不是限流：`anthropic` 的 API 余额已用完（等待下一次赠送额度或充值）；`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
     ],
-    "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-sonnet-5-5 -> HTTP 402, anthropic credit balance exhausted (1 attempt(s)); claude-haiku-5-5 -> HTTP 402, anthropic credit balance exhausted (1 attempt(s)); claude-haiku-5-5 via opencode-go claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 402, google credit balance exhausted (1 attempt(s))",
-    "action": "Action needed: the Anthropic API credit balance is exhausted; the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
+    "footer": "Lane B: deepseek-v4.1-flash",
+    "tried": "deepseek-v4.1-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-4-hydrogen -> HTTP 402, google credit balance exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
    },
    "C": {
     "attempts": [
@@ -982,7 +970,7 @@
   }
  },
  "TshyGO__NebulaLab :: go-quota+google-down": {
-  "error": null,
+  "error": "Only 1 of 3 lanes produced valid review evidence at head <head><head><head><head><head>; 2 required. Without evidence: Lane A, Lane B.",
   "lanes": {
    "A": {
     "attempts": [
@@ -999,16 +987,17 @@
    },
    "B": {
     "attempts": [
-     "anthropic claude-sonnet-5-5 anth-key"
+     "opencode-go deepseek-v4.1-flash go-key",
+     "google gemini-4-hydrogen gemini-key"
     ],
-    "status": "valid",
-    "title": "## AI PR Review · Lane B · Claude Sonnet 5.5 · 首审",
+    "status": "diagnostic",
+    "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [
-     "> ℹ️ 这是本 PR 的首次审核，由 `Claude Sonnet 5.5` 完成；后续提交由 `Claude Haiku 5.5` 审核，本条首审会折叠保留在评论底部。"
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
-    "footer": "Lane B: claude-sonnet-5-5 (first pass)",
-    "tried": null,
-    "action": null
+    "footer": "Lane B: deepseek-v4.1-flash",
+    "tried": "deepseek-v4.1-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-4-hydrogen -> HTTP 503 (1 attempt(s))",
+    "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "C": {
     "attempts": [
@@ -1043,20 +1032,17 @@
    },
    "B": {
     "attempts": [
-     "anthropic claude-sonnet-5-5 anth-key",
-     "anthropic claude-haiku-5-5 anth-key",
-     "opencode-go claude-haiku-5-5 go-key",
+     "opencode-go deepseek-v4.1-flash go-key",
      "google gemini-4-hydrogen gemini-key"
     ],
     "status": "diagnostic",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [
-     "> ℹ️ 首审模型 `Claude Sonnet 5.5` 因额度或余额用完未能完成；6 小时内的自动轮次不再请求首审，按常规计划审核，评论 `/review` 可随时重试。",
-     "> ⛔ 额度用尽，不是限流：`anthropic` 的 API 余额已用完（等待下一次赠送额度或充值）；`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
+     "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
     ],
-    "footer": "Lane B: claude-haiku-5-5",
-    "tried": "claude-sonnet-5-5 -> HTTP 402, anthropic credit balance exhausted (1 attempt(s)); claude-haiku-5-5 -> HTTP 402, anthropic credit balance exhausted (1 attempt(s)); claude-haiku-5-5 via opencode-go claude-haiku-5-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); claude-haiku-5-5 via google gemini-4-hydrogen -> HTTP 402, google credit balance exhausted (1 attempt(s))",
-    "action": "Action needed: the Anthropic API credit balance is exhausted; the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
+    "footer": "Lane B: deepseek-v4.1-flash",
+    "tried": "deepseek-v4.1-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-4-hydrogen -> HTTP 402, google credit balance exhausted (1 attempt(s))",
+    "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
    },
    "C": {
     "attempts": [
@@ -1089,13 +1075,12 @@
    },
    "B": {
     "attempts": [
-     "anthropic claude-sonnet-5-5 anth-key",
-     "anthropic claude-haiku-5-5 anth-key"
+     "opencode-go deepseek-v4.1-flash go-key"
     ],
     "status": "valid",
-    "title": "## AI PR Review · Lane B · Claude Haiku 5.5",
+    "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: claude-haiku-5-5",
+    "footer": "Lane B: deepseek-v4.1-flash",
     "tried": null,
     "action": null
    },
