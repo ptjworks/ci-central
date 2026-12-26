@@ -26,9 +26,13 @@ var require_index = __commonJS({
       }
       return `${repository.replace("/", "__")}.json`;
     }
-    function validateModel(model, location) {
+    function validateModel(model, location, { allowProvider = false } = {}) {
       if (!model || typeof model !== "object" || Array.isArray(model)) {
         throw new Error(`${location} must be an object.`);
+      }
+      if (model.provider !== void 0) {
+        if (!allowProvider) throw new Error(`${location}.provider is only supported on a lane's first_pass.`);
+        if (typeof model.provider !== "string" || !model.provider.trim()) throw new Error(`${location}.provider must be a non-empty string.`);
       }
       if (typeof model.id !== "string" || !model.id.trim()) {
         throw new Error(`${location}.id must be a non-empty string.`);
@@ -109,7 +113,7 @@ var require_index = __commonJS({
       if (protocol !== "google-generate-content") {
         throw new Error(`${location}.thinking_level is only supported by google-generate-content.`);
       }
-      if (!["minimal", "low", "medium", "high"].includes(model.thinking_level)) {
+      if (!["minimal", "low", "medium", "high", "xhigh"].includes(model.thinking_level)) {
         throw new Error(`${location}.thinking_level is not supported.`);
       }
     }
@@ -286,7 +290,18 @@ var require_index = __commonJS({
         validateModel(lane.model, `${location}.model`);
         validateModelOptions(config, lane, lane.model, `${location}.model`);
         if (lane.first_pass !== void 0) {
-          validateModel(lane.first_pass, `${location}.first_pass`);
+          validateModel(lane.first_pass, `${location}.first_pass`, { allowProvider: true });
+          const { provider, protocol = lane.protocol } = lane.first_pass;
+          if (provider !== void 0) {
+            const at = `${location}.first_pass`;
+            if (!Array.isArray(lane.routes) || !lane.routes.some((route) => route?.provider === provider)) {
+              throw new Error(`${at}.provider ${provider} must appear in the lane's routes.`);
+            }
+            if (!keySlotFor2(config, lane.id, provider)) throw new Error(`${at}.provider ${provider} is not in any key slot.`);
+            if (Object.hasOwn(NATIVE_PROTOCOLS, provider) && !NATIVE_PROTOCOLS[provider].includes(protocol)) {
+              throw new Error(`${at} must use a protocol ${provider} serves (${NATIVE_PROTOCOLS[provider].join(" or ")}).`);
+            }
+          }
           validateModelOptions(config, lane, lane.first_pass, `${location}.first_pass`);
           if (lane.first_pass.id === lane.model.id) throw new Error(`Lane ${lane.id} contains a duplicate first-pass/model id.`);
           if (lane.first_pass.shard !== void 0) throw new Error(`${location}.first_pass.shard is only supported on a lane's model.`);
@@ -2648,6 +2663,7 @@ async function runReview({
   const fileStatuses = new Map(files.map(({ filename, status }) => [filename, status]));
   const removedFiles = new Set(files.filter((file) => file.status === "removed").map((file) => file.filename));
   const prCommits = await github.paginate(github.rest.pulls.listCommits, { owner, repo, pull_number: pullNumber, per_page: 100 });
+  const firstPassDue = (lane) => Boolean(lane.first_pass) && !priorFirstPass(lane) && !firstPassHeld(lane);
   const plans = /* @__PURE__ */ new Map();
   for (const lane of lanes) {
     if (!isManualReview && reusableLaneIds.has(lane.id)) {
@@ -2663,7 +2679,7 @@ async function runReview({
       fingerprint: identity.fingerprint,
       promptVersion: PROMPT_VERSION,
       manual: isManualReview,
-      firstPassDue: Boolean(lane.first_pass) && !priorFirstPass(lane) && !firstPassHeld(lane)
+      firstPassDue: firstPassDue(lane)
     }));
   }
   const skipReason = (state) => {
@@ -3059,7 +3075,11 @@ ${reportingCalibration}` : text;
       }
     } else if (plan.mode === "full") {
       console2.log(`[Lane ${lane.id}] plan=full reason=${plan.reason}`);
-      if (fullReasons[plan.reason]) initialStatus.set(lane.id, { state: "running", detail: fullReasons[plan.reason] });
+      if (fullReasons[plan.reason]) initialStatus.set(lane.id, {
+        state: "running",
+        detail: fullReasons[plan.reason],
+        served: firstPassDue(lane) ? lane.first_pass.id : null
+      });
     }
   }
   if ([...plans.values()].some((plan) => plan.mode === "full") || lanes.some((lane) => incrementalContexts.has(lane.id) && lane.routes.some((route) => route.model))) {
@@ -3474,8 +3494,8 @@ ${requestError || ""}`;
       tier: null
     })}`);
   }
-  function laterRoute(lane, model, route) {
-    const via = routeTo(lane, route.model ?? model, route);
+  function laterRoute(lane, model, route, key) {
+    const via = routeTo(lane, route.model ?? model, route, key);
     if (!via) {
       console2.log(`[Lane ${lane.id}/${model.id}] the ${route.provider} route is configured, but the Lane ${slotOf(lane, route.provider)} secret slot is not provisioned.`);
       return null;
@@ -3579,7 +3599,7 @@ ${requestError || ""}`;
   }
   async function requestReview(lane, shard = null) {
     const model = lane.model;
-    const firstPass = !shard && lane.first_pass && !priorFirstPass(lane) && !firstPassHeld(lane) ? lane.first_pass : null;
+    const firstPass = !shard && firstPassDue(lane) ? lane.first_pass : null;
     if (firstPass) {
       console2.log(`[Lane ${lane.id}] this PR has no first-pass review yet; ${firstPass.id} leads, and later commits go to ${model.id}.`);
     } else if (!shard && lane.first_pass && !priorFirstPass(lane)) {
@@ -3623,12 +3643,32 @@ ${requestError || ""}`;
         ].join("\n")
       };
     }
-    const own = routeTo(lane, model, first);
-    if (!own) console2.log(`[Lane ${lane.id}] the ${first.provider} route is configured, but the Lane ${slotOf(lane, first.provider)} secret slot is not provisioned.`);
-    const keyCount = own ? credentialsFor(own.credentialLane, first.provider).keys.length : 0;
-    if (keyCount > 1) {
-      console2.log(`[Lane ${lane.id}] the secret slot holds ${keyCount} keys, used in order; PR #${pullNumber} starts on the first one that has not failed.`);
+    function stageFor(provider2, lead, crosses) {
+      const credentialLane = slotOf(lane, provider2);
+      const slot = credentialsFor(credentialLane, provider2);
+      const keyCount = slot?.apiKey && slot.baseUrl ? slot.keys.length : 0;
+      const spent = /* @__PURE__ */ new Set();
+      if (!keyCount) console2.log(`[Lane ${lane.id}] the ${provider2} route is configured, but the Lane ${credentialLane} secret slot is not provisioned.`);
+      if (keyCount > 1) {
+        console2.log(`[Lane ${lane.id}] the secret slot holds ${keyCount} keys, used in order; PR #${pullNumber} starts on the first one that has not failed.`);
+      }
+      return {
+        provider: provider2,
+        credentialLane,
+        keyCount,
+        crosses,
+        firstPass: lead,
+        available: keyCount > 0,
+        startKey: () => firstUnspent(keyCount, spent),
+        route: (current, key) => ({ provider: provider2, credentialLane, modelId: current.id, keyIndex: key }),
+        spent,
+        creditSpent: /* @__PURE__ */ new Set()
+      };
     }
+    const ownStage = stageFor(first.provider, firstPass, true);
+    const firstPassProvider = firstPass?.provider ?? first.provider;
+    const firstPassStage = firstPassProvider === first.provider ? ownStage : stageFor(firstPassProvider, firstPass, false);
+    let firstPassExhausted = false;
     const tried = [];
     let lastResponse;
     let lastResponseText = "";
@@ -3665,47 +3705,54 @@ ${requestError || ""}`;
         routeNotes.push({ key, text: `${route.provider} \u6240\u7528\u7684 Lane ${slotOf(lane, route.provider) ?? lane.id} \u69FD\u4F4D\u672A\u914D\u7F6E` });
       }
     }
-    if (!own) noteUnprovisioned(first);
+    if (!ownStage.available) noteUnprovisioned(first);
+    if (!firstPassStage.available && firstPassStage !== ownStage) noteUnprovisioned(firstPassStage);
+    function hasModelMaterial(model2, provider2) {
+      if (hasMaterial(contextFor(model2, lane.id, shard).pack)) return true;
+      onlyQuota = false;
+      if (provider2 === first.provider) primaryNonQuota = true;
+      lastOutcome = "no inspectable material for the configured context profile";
+      lastNonQuota = {
+        response: null,
+        responseText: "",
+        requestError: "",
+        failureKind: "no-material",
+        reportError: "",
+        outcome: lastOutcome,
+        provider: provider2,
+        closedStream: null
+      };
+      tried.push(`${model2.id} -> ${lastOutcome} (0 attempt(s))`);
+      return false;
+    }
     async function attemptModel(model2, stage) {
-      const supplied = contextFor(model2, lane.id, shard).pack;
-      if (!supplied.coverage.some((file) => file.patch_available && file.supplied_hunks)) {
-        onlyQuota = false;
-        if (!stage.lastResort) primaryNonQuota = true;
-        lastOutcome = "no inspectable material for the configured context profile";
-        lastNonQuota = {
-          response: null,
-          responseText: "",
-          requestError: "",
-          failureKind: "no-material",
-          reportError: "",
-          outcome: lastOutcome,
-          provider: stage.lastResort ? paid.provider : first.provider,
-          closedStream: null
-        };
-        tried.push(`${model2.id} -> ${lastOutcome} (0 attempt(s))`);
-        return null;
-      }
+      if (!hasModelMaterial(model2, stage.provider)) return null;
       let ownQuota = null;
       const crosses = stage.crosses && model2 === lane.model;
-      const steps = stage.available ? [{ key: stage.startKey() }] : crosses ? later.map((route) => ({ cross: route })) : [];
+      const steps = stage.available ? [{ key: stage.startKey() }] : [];
+      if (crosses) steps.push(...later.map((cross) => ({ cross, key: 0 })));
       const keysTried = /* @__PURE__ */ new Set();
-      for (const { cross, key, from, resend } of steps) {
-        const via = cross ? laterRoute(lane, model2, cross) : null;
+      while (steps.length) {
+        const { cross, key, from, resend } = steps.shift();
+        const via = cross ? laterRoute(lane, model2, cross, key) : null;
+        if (firstPassExhausted && via && via.provider === firstPassStage.provider && via.credentialLane === firstPassStage.credentialLane) continue;
         if (cross && !via) {
           noteUnprovisioned(cross);
           continue;
         }
-        if (via) {
+        if (via && !from) {
+          if (via.model && !hasModelMaterial(via.model, via.provider)) continue;
           console2.log(`[Lane ${lane.id}/${model2.id}] no usable review from ${first.provider}; sending the same request once to ${via.modelId} on ${via.provider} through the Lane ${via.credentialLane} secret slot.`);
           await update(lane.id, via.label ? "cross_model" : "cross", `${via.modelId} @ ${via.provider}`, ownQuota?.status);
         }
-        if (from) await update(lane.id, "account", `${model2.id} @ key ${key + 1}`);
+        if (from) await update(lane.id, "account", `${via?.modelId ?? model2.id} @ key ${key + 1}`);
         const route = via ?? stage.route(model2, key);
-        const servedKey = !via && stage.keyCount > 1 ? { index: key, count: stage.keyCount, from } : null;
+        const keyCount = via ? credentialsFor(via.credentialLane, via.provider).keys.length : stage.keyCount;
+        const servedKey = keyCount > 1 ? { index: key, count: keyCount, from } : null;
         const servedVia = via ?? (stage.lastResort ? { ...route, lastResort: true } : null);
         if (!via) keysTried.add(key);
         finalStage = stage;
-        const checkSlow = !via && !stage.lastResort && !resend && slowResendsLeft > 0;
+        const checkSlow = route.provider === "opencode-go" && !via && !stage.lastResort && !resend && slowResendsLeft > 0;
         const resendWindowMs = resend ? Math.max(1, resend.endsAt - Date.now()) : void 0;
         const served = via?.model ?? model2;
         const purpose = model2 === stage.firstPass ? "first-pass" : "review";
@@ -3715,7 +3762,8 @@ ${requestError || ""}`;
           ...resend ? { windowMs: resendWindowMs, spentMs: resend.totalMs - resendWindowMs, sessionSuffix: "-resend" } : {},
           ...checkSlow ? { slowStream: { afterMs: first.slow_resend.after_ms, minCharsPerSecond: first.slow_resend.min_chars_per_second } } : {}
         });
-        const attemptLabel = via ? `${model2.id} via ${via.provider} ${via.modelId}` : stage.lastResort ? `${model2.id} on ${route.provider} (last resort${servedKey ? `, key ${key + 1}/${stage.keyCount}` : ""})` : servedKey ? `${model2.id} (key ${key + 1}/${stage.keyCount})` : model2.id;
+        const keyLabel = servedKey ? `key ${key + 1}/${keyCount}` : "";
+        const attemptLabel = via ? `${model2.id} via ${via.provider} ${via.modelId}${keyLabel ? ` (${keyLabel})` : ""}` : stage.lastResort ? `${model2.id} on ${route.provider} (last resort${keyLabel ? `, ${keyLabel}` : ""})` : keyLabel ? `${model2.id} (${keyLabel})` : model2.id;
         const { response: response2, responseText: responseText2, requestError: requestError2, attempts, failureKind: failureKind2 } = outcome2;
         lastClosedStream = outcome2.errorCode === "REVIEW_INCOMPLETE_STREAM" ? { httpStatus: outcome2.httpStatus ?? 200, seconds: Math.round(outcome2.elapsedMs / 1e3) } : null;
         lastProvider = route.provider;
@@ -3802,10 +3850,10 @@ ${requestError || ""}`;
           tried.push(`${attemptLabel} -> ${slowText} (${attempts ?? 0} attempt(s))`);
           console2.log(`[Lane ${lane.id}/${model2.id}] ${route.provider} streamed ${outcome2.slowChars} chars/s over the first ${Math.round(first.slow_resend.after_ms / 1e3)} s, below ${first.slow_resend.min_chars_per_second}; sending the same request once more to ${route.provider} with the remaining ${Math.round(remainingMs / 1e3)} s.`);
           await update(lane.id, "slow_resend", `${model2.id} @ ${route.provider}`);
-          steps.push({ key, resend: { endsAt, totalMs: outcome2.windowMs, slow: { charsPerSecond: outcome2.slowChars, provider: route.provider } } });
+          steps.unshift({ key, resend: { endsAt, totalMs: outcome2.windowMs, slow: { charsPerSecond: outcome2.slowChars, provider: route.provider } } });
           continue;
         }
-        const onPrimaryRoute = !cross && !stage.lastResort;
+        const onPrimaryRoute = !cross && stage === ownStage;
         if (quotaNote) {
           if (onPrimaryRoute) primaryHadQuota = true;
         } else {
@@ -3825,40 +3873,33 @@ ${requestError || ""}`;
         const failed = lastClosedStream ? `HTTP ${lastClosedStream.httpStatus}, stream closed before the model finished after ${lastClosedStream.seconds} s` : outcome2.localDeadline ? `local deadline reached after ${Math.round((resend ? resend.totalMs : outcome2.windowMs) / 1e3)} s before the model finished${resend ? " (both requests together; resent after a slow stream)" : ""}` : slowText || `HTTP ${response2?.status ?? "request failed"}${quotaNote ? `, ${quotaNote.tried}` : ""}`;
         tried.push(`${attemptLabel} -> ${lastFailureKind === "report-invalid" ? `evidence contract rejected: ${lastReportError}` : lastOutcome || failed} (${attempts ?? 0} attempt(s))`);
         noteRoute(route.provider, outcome2, quotaNote && { key: quotaKey, text: quotaNote.status }, resend);
-        if (cross) continue;
-        if (stage.keyCount > 1 && accountFailure(outcome2)) {
-          if (outcome2.failureKind === "quota-exhausted" || outcome2.failureKind === "authentication-failed") stage.spent.add(key);
-          if (outcome2.failureKind === "quota-exhausted") stage.creditSpent.add(key);
-          const next = Array.from({ length: stage.keyCount - 1 }, (_, step) => (key + step + 1) % stage.keyCount).find((index) => !keysTried.has(index) && !stage.spent.has(index));
-          if (next !== void 0) {
-            const reason = accountReason(outcome2, route.provider);
-            console2.log(`[Lane ${lane.id}/${model2.id}] key ${key + 1} of ${stage.keyCount} could not serve (${outcome2.failureKind || "rate limited"}, HTTP ${outcome2.httpStatus ?? "none"}); sending the same request once with key ${next + 1} of the Lane ${route.credentialLane} slot.`);
-            steps.push({ key: next, from: { index: key, reason } });
-            continue;
+        if (!accountFailure(outcome2)) continue;
+        let next;
+        if (cross) {
+          if (key + 1 < keyCount) next = key + 1;
+        } else {
+          if (quotaNote) stage.creditSpent.add(key);
+          if (keyCount > 1) {
+            if (quotaNote || outcome2.failureKind === "authentication-failed") stage.spent.add(key);
+            next = Array.from({ length: keyCount - 1 }, (_, step) => (key + step + 1) % keyCount).find((index) => !keysTried.has(index) && !stage.spent.has(index));
           }
         }
-        if (crosses) steps.push(...later.map((later2) => ({ cross: later2 })));
+        if (next !== void 0) {
+          const reason = accountReason(outcome2, route.provider);
+          console2.log(`[Lane ${lane.id}/${route.modelId}] key ${key + 1} of ${keyCount} could not serve (${outcome2.failureKind || "rate limited"}, HTTP ${outcome2.httpStatus ?? "none"}); sending the same request once with key ${next + 1} of the Lane ${route.credentialLane} slot.`);
+          steps.unshift({ cross, key: next, from: { index: key, reason } });
+        }
       }
       return null;
     }
-    const ownSpent = /* @__PURE__ */ new Set();
-    const ownStage = {
-      keyCount,
-      crosses: true,
-      lastResort: false,
-      firstPass,
-      available: Boolean(own),
-      startKey: () => firstUnspent(keyCount, ownSpent),
-      route: (current, key) => ({ provider: own.provider, credentialLane: own.credentialLane, modelId: current.id, keyIndex: key }),
-      spent: ownSpent,
-      // The spent keys whose credit or plan ran out, as opposed to a refused key.
-      creditSpent: /* @__PURE__ */ new Set()
-    };
     for (const current of chain) {
       if (current !== chain[0]) await update(lane.id, "running", current.id);
-      const served = await attemptModel(current, ownStage);
+      const served = await attemptModel(current, current === firstPass ? firstPassStage : ownStage);
       if (served) return served;
-      if (current === firstPass) firstPassOutcomes.set(lane.id, primaryHadQuota && !primaryNonQuota && !bestPartial ? "quota" : "tried");
+      if (current === firstPass) {
+        firstPassExhausted = firstPassStage.keyCount > 0 && firstPassStage.creditSpent.size === firstPassStage.keyCount;
+        firstPassOutcomes.set(lane.id, firstPassExhausted && !bestPartial ? "quota" : "tried");
+      }
     }
     const plans2 = [first, ...later].map((route) => route.provider);
     if (paid && !bestPartial && onlyQuota && plans2.every((provider2) => quotaProviders.has(provider2))) {
@@ -3866,21 +3907,10 @@ ${requestError || ""}`;
       if (!resort) {
         console2.log(`[Lane ${lane.id}] ${plans2.join(" and ")} all report a spent quota, but the Lane ${slotOf(lane, paid.provider)} slot holds no ${paid.provider} credentials for the last resort.`);
       } else {
-        const resortKeys = credentialsFor(resort.credentialLane, paid.provider).keys.length;
         const lastFirst = paid.first_pass && !priorFirstPass(lane) && !incrementalContexts.has(lane.id) ? paid.first_pass : null;
-        const spent = /* @__PURE__ */ new Set();
-        const resortStage = {
-          keyCount: resortKeys,
-          crosses: false,
-          lastResort: true,
-          firstPass: lastFirst,
-          available: true,
-          reason: quotaNotes.map((note) => `${note.provider} ${note.banner}`).join("\uFF1B"),
-          startKey: () => firstUnspent(resortKeys, spent),
-          route: (current, key) => ({ provider: paid.provider, credentialLane: resort.credentialLane, modelId: current.id, keyIndex: key }),
-          spent,
-          creditSpent: /* @__PURE__ */ new Set()
-        };
+        const resortStage = stageFor(paid.provider, lastFirst, false);
+        resortStage.lastResort = true;
+        resortStage.reason = quotaNotes.map((note) => `${note.provider} ${note.banner}`).join("\uFF1B");
         for (const current of [lastFirst, paid.model ?? model].filter(Boolean)) {
           console2.log(`[Lane ${lane.id}] ${plans2.join(" and ")} all report a spent quota; the last resort sends the review to ${current.id} on ${paid.provider} through the Lane ${resort.credentialLane} secret slot${current === lastFirst ? " as this PR's first pass" : ""}.`);
           await update(lane.id, "last_resort", `${current.id} @ ${paid.provider}`);
@@ -4146,11 +4176,11 @@ ${fence}
     const crossLabel = servedVia?.label;
     const servedModelId = servedVia?.modelId ?? servedBy?.id;
     const keyText = servedKey ? ` \xB7 key ${servedKey.index + 1}/${servedKey.count}` : "";
-    const viaText = servedVia?.lastResort ? ` via ${servedVia.provider} (last resort: plan quotas spent)${keyText}` : servedVia ? ` via ${servedVia.provider} ${servedVia.modelId} (${ownProvider(lane)} unavailable)` : keyText;
+    const viaText = servedVia?.lastResort ? ` via ${servedVia.provider} (last resort: plan quotas spent)${keyText}` : servedVia ? ` via ${servedVia.provider} ${servedVia.modelId} (${ownProvider(lane)} unavailable)${keyText}` : keyText;
     const isFirstPass = firstPass === true && status === "valid";
     const prior = isFirstPass ? null : priorFirstPass(lane);
     const parts = result.sharded;
-    const modelLine = (crossLabel ? `Lane ${lane.id}: ${servedModelId} via ${servedVia.provider} (${servedBy.id} on ${ownProvider(lane)} unavailable)` : `Lane ${lane.id}: ${servedBy?.id ?? laneModel.id}${isFirstPass ? " (first pass)" : ""}${viaText}`) + (parts ? ` \xB7 ${parts.count} parts` : "");
+    const modelLine = (crossLabel ? `Lane ${lane.id}: ${servedModelId} via ${servedVia.provider} (${servedBy.id} on ${ownProvider(lane)} unavailable)${keyText}` : `Lane ${lane.id}: ${servedBy?.id ?? laneModel.id}${isFirstPass ? " (first pass)" : ""}${viaText}`) + (parts ? ` \xB7 ${parts.count} parts` : "");
     const firstPassOutcome = firstPassOutcomes.get(lane.id);
     const heldBefore = lane.first_pass && firstPassOutcome === void 0 && !isFirstPass && !prior ? heldFirstPass(lane) : null;
     const heldLine = !lane.first_pass || isFirstPass || prior ? [] : firstPassOutcome === "quota" ? [firstPassHeldMark(lane.id, reviewHeadSha, reviewedAt)] : heldBefore ? [firstPassHeldMark(lane.id, heldBefore.head, heldBefore.at)] : [];
@@ -4192,7 +4222,7 @@ ${fence}
       mode: incremental ? "incremental" : "full",
       at: contextAt,
       served_model: servedModelId,
-      served_provider: servedVia?.provider ?? ownProvider(lane),
+      served_provider: servedVia?.provider ?? servedBy.provider ?? ownProvider(lane),
       fp: identity.fingerprint,
       files: identity.files,
       findings: result.record.findings,

@@ -25,9 +25,11 @@ $key = [System.Net.NetworkCredential]::new('', $secureKey).Password
 try {
     if ([string]::IsNullOrWhiteSpace($key)) { throw 'The API key must not be empty.' }
     $base = $ApiBase.TrimEnd('/')
-    # The lane's first route: its first pass, when it has one, and its model on that provider.
+    # This probe has only the first route's endpoint and key. Exclude first passes on other providers.
     $provider = $laneConfig.routes[0].provider
-    $models = @($laneConfig.first_pass | Where-Object { $null -ne $_ }) + @($laneConfig.model)
+    $models = @($laneConfig.first_pass | Where-Object {
+        $null -ne $_ -and ($null -eq $_.provider -or $_.provider -eq $provider)
+    }) + @($laneConfig.model)
     Write-Host "Probing Lane $Lane provider=$provider protocol=$($laneConfig.protocol) models=$($models.id -join ',')"
 
     $available = $null

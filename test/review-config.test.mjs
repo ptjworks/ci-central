@@ -27,6 +27,7 @@ const repositories = [
 assert.match(probeScript, /provider -ne 'volcengine-ark-coding'/, 'only Ark Coding may tolerate a missing or incomplete /models response');
 assert.match(probeScript, /foreach \(\$modelConfig in \$models\)/, 'provider probe must validate the first pass and the model on the first route');
 assert.match(probeScript, /\$provider = \$laneConfig\.routes\[0\]\.provider/, 'provider probe must use the lane\'s first route');
+assert.match(probeScript, /\$null -eq \$_\.provider -or \$_\.provider -eq \$provider/, 'a first-route probe must exclude another provider’s first pass');
 assert.match(probeScript, /request\.max_tokens = 512\b/, 'provider probe must leave enough output room for reasoning models to return final text');
 assert.match(probeScript, /foreach \(\$modelConfig in \$models\) \{\s*\$model = \$modelConfig\.id\s*[\s\S]*?\$protocol = if \(\[string\]::IsNullOrWhiteSpace\(\$modelConfig\.protocol\)\) \{ \$laneConfig\.protocol \} else \{ \$modelConfig\.protocol \}/, 'provider probe must validate every configured model with its own protocol');
 assert.match(probeScript, /elseif \(\$protocol -eq 'google-generate-content'\)[\s\S]*?inference\/go\/v1/, 'Go Gemini probe must use the inference endpoint');
@@ -56,15 +57,13 @@ assert.deepEqual(liveConfigs().map((config) => config.repository).sort(), [...re
 
 // Every model a lane may serve: its first pass, its model, and a paid route's own models.
 const modelsOf = (lane) => [lane.first_pass, lane.model, ...lane.routes.flatMap((route) => [route.first_pass, route.model])].filter(Boolean);
-// Lane B's last route everywhere from 2026-12-05 (the owner's decision): Gemini 4 Hydrogen on the Gemini API,
-// standard tier. thinking_level high: on six PRs it was valid 6/6 in at most 205 s and kept a real finding that
-// medium missed (2026-12-05 bench, Ci-center/model-bench-20261205-gemini/results.md).
-const LIVE_HYDROGEN = { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', protocol: 'google-generate-content', thinking_level: 'high',
+// Helium is the Google fallback everywhere and also NebulaLab's first pass.
+const HELIUM = { id: 'gemini-helium', label: 'Gemini Helium', protocol: 'google-generate-content', thinking_level: 'high',
   context_profile: 'full', max_output_tokens: 65536, reporting_calibration: true, diff_char_budget: 260000, request_timeout_ms: 900000 };
 const LUNA = { id: 'gpt-6-luna', label: 'GPT-6 Luna', protocol: 'openai-responses', context_profile: 'full', max_output_tokens: 65536, reporting_calibration: true, reasoning_effort: 'xhigh' };
 const SOL = { id: 'gpt-6.1-sol', label: 'GPT-6.1 Sol', protocol: 'openai-responses', context_profile: 'full', max_output_tokens: 65536, reporting_calibration: true, reasoning_effort: 'high' };
 
-// All repositories start Lane B on DeepSeek via Go, with Hydrogen on Google as the fallback.
+// Every repository uses DeepSeek via Go for regular Lane B reviews.
 for (const repository of repositories) {
   const fromSource = source.loadConfig(repository, actionPath);
   const fromBundle = bundled.loadConfig(repository, actionPath);
@@ -84,7 +83,7 @@ for (const repository of repositories) {
   // and Step 5 xhigh finishes big PRs in a median 158 s (max 183 s; 2026-12-02 bench).
   assert.deepEqual(fromSource.lanes.map((lane) => lane.routes), [
     [{ provider: 'opencode-go' }],
-    [{ provider: 'opencode-go' }, { provider: 'google', model: LIVE_HYDROGEN }],
+    [{ provider: 'opencode-go' }, { provider: 'google', model: HELIUM }],
     isNebula ? [{ provider: 'openai' }, { provider: 'opencode-go', id: 'gpt-6-luna', label: 'GPT-6 Luna' }] : [{ provider: 'opencode-go' }],
   ], `${repository} lane routes changed`);
   // Go serves GPT-6 Luna only over Responses (Chat Completions returns 400 ModelProtocolUnsupported)
@@ -95,9 +94,9 @@ for (const repository of repositories) {
   // Step 5 at xhigh wrote at most 18,169 tokens on seven large ci-central PRs (ci-central #86; 2026-12-02
   // bench); Go lists its output limit as 65,536, so it gets all of it.
   assert.equal(fromSource.lanes[2].model.max_output_tokens, 65536);
-  assert.deepEqual(fromSource.lanes.map((lane) => lane.first_pass?.id ?? null), [null, null, isNebula ? 'gpt-6.2-sol' : null],
-    `${repository} only NebulaLab's Lane C has a first pass`);
-  assert.equal(fromSource.lanes[1].first_pass, undefined);
+  assert.deepEqual(fromSource.lanes.map((lane) => lane.first_pass?.id ?? null), [null, isNebula ? HELIUM.id : null, isNebula ? 'gpt-6.2-sol' : null],
+    `${repository} only NebulaLab's Lanes B and C have a first pass`);
+  assert.deepEqual(fromSource.lanes[1].first_pass, isNebula ? { ...HELIUM, provider: 'google' } : undefined);
   assert.deepEqual(fromSource.lanes[1].model, {
     id: bModel, label: 'DeepSeek V4.1 Flash', reasoning_effort: 'high', context_profile: 'full',
     max_output_tokens: 196608, diff_char_budget: 1200000, reporting_calibration: true,
@@ -115,7 +114,7 @@ for (const repository of repositories) {
   assert.deepEqual(fromSource.lanes.map((lane) => lane.model).filter((model) => model.reporting_calibration).map((model) => model.id),
     ['muse-ember-1.1', bModel, cModel], `${repository} reporting calibration changed`);
   assert.deepEqual(fromSource.lanes.flatMap((lane) => modelsOf(lane)).filter((model) => model.thinking_level !== undefined).map((model) => model.id),
-    ['gemini-4-hydrogen'], `${repository} only Lane B's Gemini route uses Google thinking`);
+    isNebula ? [HELIUM.id, HELIUM.id] : [HELIUM.id], `${repository} only Lane B's Gemini models use Google thinking`);
   assert.ok(fromSource.lanes.every((lane) => modelsOf(lane).every((model) => model.omit_response_format === undefined)),
     `${repository} all active models must leave omit_response_format unset`);
   // Every active model must send an explicit output ceiling.
@@ -195,14 +194,13 @@ const inputTokenRoom = {
   'gpt-6.2-sol': 1050000,
   // DeepSeek V4.1 Flash: a 1M-token context on Go and on Command Code (recorded 2026-11-20).
   'deepseek-v4.1-flash': 1000000,
-  // Gemini 4 Hydrogen on the Gemini API: inputTokenLimit 1,048,576 and a separate outputTokenLimit of 65,536
-  // (models endpoint, 2026-12-05), so it is not in sharesWindowWithOutput.
-  'gemini-4-hydrogen': 1048576,
+  // Conservative policy ceiling for Helium, including the entire output allowance.
+  'gemini-helium': 256000,
   'deepseek/deepseek-v4.1-flash': 1000000,
   // Step 5: 1,000,000-token context on Go, input 1,000,000, output limit 65,536 (2026-12-02 bench).
   'step-5': 1000000,
 };
-const sharesWindowWithOutput = new Set(['claude-haiku-5-5', 'claude-sonnet-5-5', 'gpt-6-luna', 'gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6.2-sol',
+const sharesWindowWithOutput = new Set(['gemini-helium', 'claude-haiku-5-5', 'claude-sonnet-5-5', 'gpt-6-luna', 'gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6.2-sol',
   'deepseek-v4.1-flash', 'deepseek/deepseek-v4.1-flash', 'step-5', 'muse-ember-1.1']);
 for (const repository of repositories) {
   const config = source.loadConfig(repository, actionPath);
@@ -247,6 +245,25 @@ assert.equal(nebula.lanes[2].model.reasoning_effort, 'high');
 assert.equal(nebula.lanes[0].model.context_profile, 'full');
 
 for (const loader of [source, bundled]) {
+  const xhigh = structuredClone(nebula);
+  xhigh.lanes[1].first_pass.thinking_level = 'xhigh';
+  assert.doesNotThrow(() => loader.validateConfig(xhigh, nebula.repository));
+  for (const [mutate, message] of [
+    [(b) => { b.first_pass.provider = ' '; }, /first_pass\.provider must be a non-empty string/],
+    [(b) => { b.first_pass.provider = null; }, /first_pass\.provider must be a non-empty string/],
+    [(b) => { b.first_pass.provider = 'openai'; }, /first_pass\.provider openai must appear in the lane's routes/],
+    [(b, config) => { config.key_slots.B = ['opencode-go']; }, /first_pass\.provider google is not in any key slot/],
+    [(b) => { delete b.first_pass.protocol; }, /first_pass must use a protocol google serves/],
+    [(b) => { b.first_pass.protocol = 'openai-responses'; }, /first_pass must use a protocol google serves/],
+    [(b) => { b.model.provider = 'opencode-go'; }, /model\.provider is only supported/],
+    [(b) => { b.routes[1].model.provider = 'google'; }, /routes\[1\]\.model\.provider is only supported/],
+    [(b) => { b.first_pass.id = b.model.id; }, /duplicate first-pass\/model id/],
+    [(b) => { b.first_pass.shard = {}; }, /first_pass\.shard is only supported/],
+  ]) {
+    const config = structuredClone(nebula);
+    mutate(config.lanes[1], config);
+    assert.throws(() => loader.validateConfig(config, nebula.repository), message);
+  }
   // Several keys in one slot are separate accounts used in order; the weighted split and the
   // explicit order setting are gone, and a stale config naming them fails instead of losing them.
   for (const [field, value] of [['key_weights', [2, 1]], ['key_order', 'sequential'], ['resend_unserved', true],
@@ -265,10 +282,11 @@ for (const loader of [source, bundled]) {
 }
 
 // Exercise the former Sonnet/Haiku lane and its two-provider slot independently of the live policy.
+const HYDROGEN = { ...HELIUM, id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen' };
 const anthropicNebula = structuredClone(nebula);
 anthropicNebula.key_slots.B = ['anthropic', 'google'];
 anthropicNebula.lanes[1] = JSON.parse(fs.readFileSync(path.join(here, 'fixtures', 'command-code-nebulalab-config.json'), 'utf8')).lanes[1];
-anthropicNebula.lanes[1].routes = [{ provider: 'anthropic' }, { provider: 'opencode-go' }, { provider: 'google', model: LIVE_HYDROGEN }];
+anthropicNebula.lanes[1].routes = [{ provider: 'anthropic' }, { provider: 'opencode-go' }, { provider: 'google', model: HYDROGEN }];
 assert.deepEqual(anthropicNebula.lanes[1].first_pass, {
   id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', request_timeout_ms: 900000, context_profile: 'full',
   max_output_tokens: 120000, effort: 'xhigh', reporting_calibration: true, diff_char_budget: 1200000,
@@ -276,7 +294,7 @@ assert.deepEqual(anthropicNebula.lanes[1].first_pass, {
 assert.equal(anthropicNebula.lanes[1].model.effort, 'high');
 assert.equal(anthropicNebula.lanes[1].model.reporting_calibration, undefined);
 
-// A first pass is validated like any lane model, goes to the first route only, and cannot share
+// This first pass omits provider, so it uses the first route only and cannot share
 // an id with the model that follows it.
 for (const loader of [source, bundled]) {
   for (const [mutate, message] of [
@@ -403,10 +421,7 @@ const googleLaterRoute = geminiLane(structuredClone(nebula));
 googleLaterRoute.lanes[2].routes.push({ provider: 'opencode-go' });
 assert.throws(() => source.validateConfig(googleLaterRoute, 'TshyGO/NebulaLab'), /routes\[1\] is not supported by google-generate-content/);
 
-// Gemini 4 Hydrogen is Lane B's last route (the owner's decision, 2026-12-05): a labelled model change on the
-// Gemini API, so the route brings its own model, and Google's key may share a two-provider bundle slot.
-const HYDROGEN = { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', protocol: 'google-generate-content', thinking_level: 'high',
-  context_profile: 'full', max_output_tokens: 65536, reporting_calibration: true, diff_char_budget: 260000, request_timeout_ms: 900000 };
+// The historical Hydrogen route still exercises Google's own model and two-provider bundles.
 const openSourceGemini = (config) => {
   config.key_slots.B = ['google'];
   config.lanes[1].routes = [{ provider: 'opencode-go' }, { provider: 'google', model: structuredClone(HYDROGEN) }];
@@ -545,6 +560,7 @@ for (const loader of [source, bundled]) {
     [(config) => { config.lanes[1].first_pass = { ...config.lanes[1].model, id: 'claude-sonnet-5-5' }; }, /needs a lane without first_pass/],
     [(config) => { config.lanes[1].routes[2].id = 'claude-haiku-5-5'; }, /routes\[2\] may only set provider, when, model, first_pass/],
     [(config) => { config.lanes[2].routes[2].first_pass.id = 'gpt-6-luna'; }, /first_pass must name a model other than the model it leads/],
+    [(config) => { config.lanes[2].routes[2].first_pass.provider = 'openai'; }, /first_pass\.provider is only supported/],
     [(config) => { config.lanes[2].routes[2].first_pass.effort = 'high'; }, /routes\[2\]\.first_pass\.effort is only supported by anthropic-messages/],
     [(config) => { config.lanes[1].routes[2].model = { ...config.lanes[1].model, reasoning_effort: 'high' }; }, /routes\[2\]\.model\.reasoning_effort requires openai-responses or openai-chat-completions/],
     // Lane C's Chat Completions model takes an effort (DeepSeek 2026-11-20, Step 5 2026-12-02), but only a known one.

@@ -10,8 +10,7 @@ const script = fileURLToPath(new URL('../scripts/set-lane-secret.ps1', import.me
 // Outside CI a machine without pwsh skips these tests; in CI a missing pwsh fails them.
 const skip = spawnSync('pwsh', ['-NoProfile', '-Command', 'exit 0']).status === 0 || process.env.CI
   ? false : 'pwsh is not installed';
-// All repositories keep plain Go and Google keys in A and B. Only NebulaLab's C holds
-// multiple OpenAI accounts. A fixture exercises the two-provider bundle guard.
+// NebulaLab holds multiple Google and OpenAI accounts in B and C respectively.
 const openSourceCallers = ['ptjworks/ci-central', 'ptjworks/NebulaLab-Docs', 'ptjworks/NebulaLab-Plugins',
   'ptjworks/resume-form-assistant-plugin', 'ptjworks/AI-Thesis-Polisher', 'ptjworks/tools', 'TshyGO/NebulaGraph-License-Service'];
 const bundleFixture = readFileSync(fileURLToPath(new URL('./fixtures/command-code-bundle-config.json', import.meta.url)), 'utf8');
@@ -67,20 +66,33 @@ test('the open-source tier holds plain keys, so every lane rotation reaches the 
   }
 });
 
-test('plain Google slots reach the Lane B key prompt for default and explicit lists', { skip }, () => {
-  const names = openSourceCallers.map((name) => `'${name}'`).join(',');
+test('Lane B refuses any list containing the Google first-pass slot before asking for a key', { skip }, () => {
   for (const targets of [
     '',
-    `-Repositories ${names}`,
     `-Repositories 'TshyGO/NebulaLab'`,
     `-Repositories 'TshyGO/NebulaLab','ptjworks/NebulaLab-Docs'`,
   ]) {
     const result = run(`-Lane B -ApiBase https://generativelanguage.googleapis.com/v1beta ${targets}`);
     assert.notEqual(result.status, 0, targets);
-    assert.doesNotMatch(result.output, /provider credential bundle|one key per account|No central config/, targets);
-    assert.match(result.output, /^Read-Host\|/m, targets);
+    assert.match(result.output, /one key per account in TshyGO\/NebulaLab \(a paid API slot\)/, targets);
+    assert.doesNotMatch(result.output, /^Read-Host\|/m, targets);
     assert.equal(result.ghCalled, false, targets);
   }
+});
+
+test('Google first-pass protection follows the resolved slot, with a lane-local slot preferred', { skip }, () => {
+  const config = (lane) => JSON.stringify({ key_slots: { A: ['google'], B: ['opencode-go'], C: ['google'] },
+    lanes: [{ id: lane, first_pass: { provider: 'google' } }] });
+  withFixtureTree({ ptjworks__tools: config('B'), 'ptjworks__ci-central': config('C') }, (scriptPath) => {
+    for (const [repo, protectedLane, plainLane] of [['tools', 'A', 'C'], ['ci-central', 'C', 'A']]) {
+      const args = `-ApiBase https://google.invalid/v1beta -Repositories 'ptjworks/${repo}'`;
+      const blocked = run(`-Lane ${protectedLane} ${args}`, scriptPath);
+      const allowed = run(`-Lane ${plainLane} ${args}`, scriptPath);
+      assert.match(blocked.output, /one key per account/);
+      assert.match(allowed.output, /^Read-Host\|/m);
+      assert.equal(blocked.ghCalled || allowed.ghCalled, false);
+    }
+  });
 });
 
 test('a two-provider bundle slot is refused, alone and next to a plain one', { skip }, () => {

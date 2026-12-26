@@ -2815,7 +2815,7 @@ const openaiEgress = { ...twEgress, PR_REVIEW_CONFIG: JSON.stringify(nebulaConfi
   LANE_C_KEY: providerBundle({ openai: 'openai-test-key', 'command-code': 'cc-test-key' }),
   LANE_C_API_BASE: providerBundle({ openai: 'https://lane-c.openai.example.test/v1', 'command-code': 'https://lane-c.cc.example.test/v1' }) };
 const laneCBody = (result) => result.posted.find((body) => body.startsWith('<!-- ai-pr-review-bot:lane-C -->')) || '';
-const laneCCalls = (result) => result.captured.filter((call) => call.lane === 'C' || (call.lane === 'A' && call.model === 'gpt-6-luna'));
+const laneCCalls = (result) => result.captured.filter((call) => call.url.startsWith('https://lane-c.') || (call.lane === 'A' && call.model === 'gpt-6-luna'));
 const nebulaCFirstPassMark = (model) => `<!-- ai-pr-review-first-pass:v1 lane=C head=${H1} model=${model} -->`;
 r = await scenario(healthy, openaiEgress, atHead(H1, { useBundle: true }));
 const solFirst = laneCBody(r);
@@ -3205,49 +3205,46 @@ r = await scenario(healthy, lastResortEnv);
 check('slow stream: lanes without slow_resend never send a slow-stream check', unchecked > 0 && !r.error
   && r.captured.every((call) => call.slowStream === undefined));
 
-// Gemini 4 Hydrogen is Lane B's last route from 2026-12-05 (the owner's decision): a labelled model change on
-// the Gemini API, served with its own model, context budget and window, streamed through the SDK client.
-const HYDROGEN = { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', protocol: 'google-generate-content', thinking_level: 'high',
-  context_profile: 'full', max_output_tokens: 65536, reporting_calibration: true, diff_char_budget: 260000, request_timeout_ms: 900000 };
+// Live Google fallback with its own model, context budget and window, streamed through the SDK client.
 const geminiTools = JSON.parse(fs.readFileSync(path.join(here, '..', 'review-action', 'config', 'repositories', 'ptjworks__tools.json'), 'utf8'));
 const geminiEnv = { PR_REVIEW_CONFIG: JSON.stringify(geminiTools), LANE_B_KEY: 'gemini-test-key', LANE_B_API_BASE: GOOGLE_BASE };
 const toolsContext = { ...context, repo: { owner: 'ptjworks', repo: 'tools' } };
 const onTools = (extra = {}) => ({ ...extra, context: { ...(extra.context || context), repo: toolsContext.repo } });
-const isHydrogen = (call) => call.model === 'gemini-4-hydrogen';
+const isHelium = (call) => call.model === 'gemini-helium';
 const isDeepSeek = (call) => call.model === 'deepseek-v4.1-flash';
 const deepSeekSpent = (route) => (call) => isDeepSeek(call) ? goQuotaReply() : route(call);
 r = await scenario(deepSeekSpent(healthy), geminiEnv, onTools());
-const hydrogenCall = r.captured.find(isHydrogen);
-const hydrogenState = readState(laneBBody(r), 'B');
+const heliumCall = r.captured.find(isHelium);
+const heliumState = readState(laneBBody(r), 'B');
 check('google route serves lane B after go quota', !r.error
-  && r.captured.filter(isDeepSeek).length === 1 && r.captured.filter(isHydrogen).length === 1
-  && hydrogenCall.url === `${GOOGLE_BASE}/models/gemini-4-hydrogen:streamGenerateContent`
-  && hydrogenCall.headers['x-goog-api-key'] === 'gemini-test-key' && hydrogenCall.headers['x-opencode-session'] === undefined
-  && hydrogenCall.body.generationConfig.maxOutputTokens === 65536 && hydrogenCall.body.generationConfig.thinkingConfig.thinkingLevel === 'HIGH'
-  && systemText(hydrogenCall.body).includes(calibrationClause)
-  && laneBBody(r).includes('status=valid') && laneBBody(r).includes('兜底模型 `Gemini 4 Hydrogen`')
-  && laneBBody(r).includes('Lane B: gemini-4-hydrogen via google (deepseek-v4.1-flash on opencode-go unavailable)')
-  && hydrogenState?.model === 'deepseek-v4.1-flash' && hydrogenState.served_model === 'gemini-4-hydrogen' && hydrogenState.served_provider === 'google'
-  && r.statusUpdates.at(-1).includes('gemini-4-hydrogen via google') && r.statusUpdates.some((body) => body.includes('gemini-4-hydrogen @ google'))
+  && r.captured.filter(isDeepSeek).length === 1 && r.captured.filter(isHelium).length === 1
+  && heliumCall.url === `${GOOGLE_BASE}/models/gemini-helium:streamGenerateContent`
+  && heliumCall.headers['x-goog-api-key'] === 'gemini-test-key' && heliumCall.headers['x-opencode-session'] === undefined
+  && heliumCall.body.generationConfig.maxOutputTokens === 65536 && heliumCall.body.generationConfig.thinkingConfig.thinkingLevel === 'HIGH'
+  && systemText(heliumCall.body).includes(calibrationClause)
+  && laneBBody(r).includes('status=valid') && laneBBody(r).includes('兜底模型 `Gemini Helium`')
+  && laneBBody(r).includes('Lane B: gemini-helium via google (deepseek-v4.1-flash on opencode-go unavailable)')
+  && heliumState?.model === 'deepseek-v4.1-flash' && heliumState.served_model === 'gemini-helium' && heliumState.served_provider === 'google'
+  && r.statusUpdates.at(-1).includes('gemini-helium via google') && r.statusUpdates.some((body) => body.includes('gemini-helium @ google'))
   && !JSON.stringify([r.posted, r.statusUpdates, r.logs]).includes('gemini-test-key'));
-// The route's own context budget applies: DeepSeek takes up to 1,200,000 patch characters, Hydrogen 260,000.
-const hydrogenBigFile = { filename: 'src/big.ts', status: 'added', additions: 100000, deletions: 0,
+// The route's own context budget applies: DeepSeek takes up to 1,200,000 patch characters, Helium 260,000.
+const heliumBigFile = { filename: 'src/big.ts', status: 'added', additions: 100000, deletions: 0,
   patch: ['@@ -0,0 +1,100000 @@', ...Array.from({ length: 100000 }, (_, i) => `+v${i};`)].join('\n') };
-r = await scenario(deepSeekSpent(healthy), geminiEnv, onTools({ files: [...files, hydrogenBigFile] }));
+r = await scenario(deepSeekSpent(healthy), geminiEnv, onTools({ files: [...files, heliumBigFile] }));
 const deepSeekPrompt = userText(r.captured.find(isDeepSeek)?.body) || '';
-const hydrogenPrompt = userText(r.captured.find(isHydrogen)?.body) || '';
+const heliumPrompt = userText(r.captured.find(isHelium)?.body) || '';
 check('a google route packs the diff with its own model budget', !r.error && deepSeekPrompt.includes('+v99999;')
-  && hydrogenPrompt.length > 0 && !hydrogenPrompt.includes('+v99999;') && hydrogenPrompt.length < 260000 + 40000);
+  && heliumPrompt.length > 0 && !heliumPrompt.includes('+v99999;') && heliumPrompt.length < 260000 + 40000);
 for (const [finish, content, status, row] of [['SAFETY', '', 'diagnostic', 'google 的输出不完整'], ['MAX_TOKENS', '# cut short', 'partial', '输出不完整，不计入 quorum']]) {
-  r = await scenario(deepSeekSpent((call) => isHydrogen(call) ? reply(200, geminiResult(content, { finish })) : healthy(call)), geminiEnv, onTools());
-  check(`gemini ${finish} is not valid and not quota`, !r.error && r.captured.filter(isHydrogen).length === 1
+  r = await scenario(deepSeekSpent((call) => isHelium(call) ? reply(200, geminiResult(content, { finish })) : healthy(call)), geminiEnv, onTools());
+  check(`gemini ${finish} is not valid and not quota`, !r.error && r.captured.filter(isHelium).length === 1
     && laneBBody(r).includes(`status=${status}`) && !laneBBody(r).includes('status=valid')
     && r.statusUpdates.at(-1).includes(row) && !r.statusUpdates.at(-1).includes('google API 余额已用完'));
 }
 r = await scenario(healthy, { ...geminiEnv, RUNNER_ENVIRONMENT: 'self-hosted' }, onTools());
 const directDeepSeek = r.captured.find(isDeepSeek);
 check('self-hosted sends DeepSeek directly to Go without a proxy', !r.error && directDeepSeek && directDeepSeek.proxy === undefined
-  && laneBBody(r).includes('status=valid') && !r.captured.some(isHydrogen)
+  && laneBBody(r).includes('status=valid') && !r.captured.some(isHelium)
   && r.logs.some((line) => line.includes('[Lane B/deepseek-v4.1-flash] egress=direct')));
 for (const proxy of [undefined, 'http://177.201.224.95:13128']) {
   r = await scenario(deepSeekSpent(healthy), { ...geminiEnv, RUNNER_ENVIRONMENT: 'self-hosted', ...(proxy ? { NEBULA_REVIEW_PROXY_URL: proxy } : {}) }, onTools());
@@ -3256,20 +3253,20 @@ for (const proxy of [undefined, 'http://177.201.224.95:13128']) {
     && !r.captured.some((call) => call.model === 'muse-ember-1.1')
     && r.logs.some((line) => line.includes('Lane A requires an approved review proxy'));
   check(`self-hosted refuses google without the szlab proxy (${proxy ?? 'no proxy'})`, expectedGate
-    && r.captured.some((call) => isDeepSeek(call) && call.proxy === undefined) && !r.captured.some(isHydrogen)
+    && r.captured.some((call) => isDeepSeek(call) && call.proxy === undefined) && !r.captured.some(isHelium)
     && laneBBody(r).includes('status=diagnostic')
     && r.logs.some((line) => line.includes('Lane B sends Google requests from a self-hosted runner only through the szlab egress; refusing any other route.')));
 }
 r = await scenario(deepSeekSpent(healthy), { ...geminiEnv, RUNNER_ENVIRONMENT: 'self-hosted', NEBULA_REVIEW_PROXY_URL: 'http://192.168.122.1:17890' }, onTools());
-check('self-hosted sends google through the szlab proxy', !r.error && r.captured.find(isHydrogen)?.proxy === 'http://192.168.122.1:17890'
-  && laneBBody(r).includes('status=valid') && r.logs.some((line) => line.includes('[Lane B/gemini-4-hydrogen] egress=approved-proxy')));
+check('self-hosted sends google through the szlab proxy', !r.error && r.captured.find(isHelium)?.proxy === 'http://192.168.122.1:17890'
+  && laneBBody(r).includes('status=valid') && r.logs.some((line) => line.includes('[Lane B/gemini-helium] egress=approved-proxy')));
 r = await scenario(deepSeekSpent(healthy), { ...geminiEnv, HTTPS_PROXY: 'http://177.201.224.95:13128' }, onTools());
-check('github-hosted sends google direct', !r.error && r.captured.some(isHydrogen) && r.captured.find(isHydrogen).proxy === undefined
-  && r.logs.some((line) => line.includes('[Lane B/gemini-4-hydrogen] egress=github-hosted-direct')));
+check('github-hosted sends google direct', !r.error && r.captured.some(isHelium) && r.captured.find(isHelium).proxy === undefined
+  && r.logs.some((line) => line.includes('[Lane B/gemini-helium] egress=github-hosted-direct')));
 // A spent Gemini Prepay balance (402) is the account running out, named like any other API balance.
-r = await scenario(deepSeekSpent((call) => isHydrogen(call)
+r = await scenario(deepSeekSpent((call) => isHelium(call)
   ? reply(402, '{"error":{"code":402,"status":"FAILED_PRECONDITION","message":"prepay balance is empty"}}') : healthy(call)), geminiEnv, onTools());
-check('google 402 shows the API balance banner', !r.error && r.captured.filter(isHydrogen).length === 1
+check('google 402 shows the API balance banner', !r.error && r.captured.filter(isHelium).length === 1
   && laneBBody(r).includes('status=diagnostic') && laneBBody(r).includes('`google` 的 API 余额已用完')
   && r.statusUpdates.at(-1).includes('google API 余额已用完'));
 // The quota-degrade gate: when every other lane failed only because a quota or balance ran out, one valid
@@ -3282,11 +3279,15 @@ check('go quota on A and C, gemini valid on B passes degraded', !r.error && lane
 r = await scenario((call) => call.model === 'step-5' ? reply(503, 'unavailable') : onGoPlan(call) ? goQuotaReply() : healthy(call), geminiEnv, onTools());
 check('C times out instead of quota: run fails', /Only 1 of 3 lanes/.test(r.error?.message || '')
   && !r.logs.some((line) => line.includes('Quorum gate: degraded')) && !r.statusUpdates.at(-1).includes('额度降级放行'));
-r = await scenario((call) => isHydrogen(call)
+r = await scenario((call) => isHelium(call)
   ? reply(429, '{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"Resource has been exhausted (e.g. check quota)."}}')
   : onGoPlan(call) ? goQuotaReply() : healthy(call), geminiEnv, onTools());
 check('gemini rate-limited (not quota) with A/C quota: run fails', /Only 0 of 3 lanes/.test(r.error?.message || '')
-  && r.captured.some(isHydrogen) && !r.logs.some((line) => line.includes('Quorum gate: degraded')));
+  && r.captured.some(isHelium) && !r.logs.some((line) => line.includes('Quorum gate: degraded')));
+// The historical Anthropic and Haiku scenarios keep the original Hydrogen fallback.
+const HYDROGEN = { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', protocol: 'google-generate-content', thinking_level: 'high',
+  context_profile: 'full', max_output_tokens: 65536, reporting_calibration: true, diff_char_budget: 260000, request_timeout_ms: 900000 };
+const isHydrogen = (call) => call.model === HYDROGEN.id;
 const nebulaGeminiConfig = structuredClone(liveNebulaConfig);
 nebulaGeminiConfig.key_slots.B = ['anthropic', 'google'];
 nebulaGeminiConfig.lanes[1] = structuredClone(nebulaConfig.lanes[1]);
@@ -3302,62 +3303,62 @@ check('NebulaLab: go and anthropic quota, gemini B and openai C valid passes wit
   && r.captured.filter(isHydrogen).length === 1 && laneBBody(r).includes('status=valid') && laneComment(r, 'C').includes('status=valid')
   && r.logs.some((line) => line.includes('Quorum gate: 2/3')) && !r.logs.some((line) => line.includes('Quorum gate: degraded'))
   && !r.statusUpdates.at(-1).includes('额度降级放行'));
-// A round Hydrogen served stays the lane's record: once Go is back, the next commit gets an incremental review.
+// A round Helium served stays the lane's record: once Go is back, the next commit gets an incremental review.
 r = await scenario(deepSeekSpent(healthy), geminiEnv, onTools(atHead(H1, { files: [srcFile(), testFile(), otherFile()] })));
 const geminiRound = ['A', 'B', 'C'].map((lane) => ({ body: laneComment(r, lane) }));
 r = await scenario(healthy, geminiEnv, onTools(atHead(H2, { files: [srcFile('run(user, tenant)'), testFile(), otherFile()], commits: linearTo(H2),
   compare: { [`${H1}...${H2}`]: sinceH1 }, contents: { 'src/a.ts': srcText }, comments: geminiRound })));
 const deepSeekAgain = r.captured.find(isDeepSeek);
-check('incremental review trusts a gemini-served record', !r.error && readState(geminiRound[1].body, 'B')?.served_model === 'gemini-4-hydrogen'
-  && deepSeekAgain && isIncremental(deepSeekAgain) && !r.captured.some(isHydrogen)
+check('incremental review trusts a gemini-served record', !r.error && readState(geminiRound[1].body, 'B')?.served_model === 'gemini-helium'
+  && deepSeekAgain && isIncremental(deepSeekAgain) && !r.captured.some(isHelium)
   && readState(laneBBody(r), 'B')?.mode === 'incremental' && readState(laneBBody(r), 'B')?.served_model === 'deepseek-v4.1-flash');
 // A route whose slot holds no credentials is a setup failure, not a spent quota (ci-central #104 review):
 // Lane B's Go route borrows slot A, so without it only Gemini answers, and its 402 must not make the lane
 // quota-only, which would let the degraded pass admit a missing credential.
-r = await scenario((call) => isHydrogen(call)
+r = await scenario((call) => isHelium(call)
   ? reply(402, '{"error":{"code":402,"status":"FAILED_PRECONDITION","message":"prepay balance is empty"}}') : healthy(call),
 { ...geminiEnv, LANE_A_KEY: '' }, onTools());
 const unprovisionedRow = r.statusUpdates.at(-1)?.split('\n').find((line) => line.startsWith('| B |')) || '';
-check('an unprovisioned route keeps the lane out of quota-only', r.captured.filter(isHydrogen).length === 1
+check('an unprovisioned route keeps the lane out of quota-only', r.captured.filter(isHelium).length === 1
   && !r.captured.some(isDeepSeek) && unprovisionedRow.includes('审核未生成')
   && !unprovisionedRow.includes('供应商额度用尽') && unprovisionedRow.includes('opencode-go 所用的 Lane A 槽位未配置'));
 // The lane's own model plans the incremental round (ci-central #104 final review, option a): a change that fits
-// DeepSeek's 1,200,000 characters but not Hydrogen's 260,000 stays incremental on Go, so the Go quota is not spent
+// DeepSeek's 1,200,000 characters but not Helium's 260,000 stays incremental on Go, so the Go quota is not spent
 // on a full review Gemini never takes part in. The file stays under the 200,000-byte full-text cap.
 const bigSince = { filename: 'src/a.ts', status: 'modified', additions: 25000, deletions: 1,
   patch: ['@@ -1,1 +1,25000 @@', '-old();', ...Array.from({ length: 25000 }, (_, i) => `+w${i};`)].join('\n') };
 const bigSinceText = Array.from({ length: 25000 }, (_, i) => `w${i};`).join('\n');
-r = await scenario(healthy, geminiEnv, onTools(atHead(H1, { files: [srcFile(), testFile(), hydrogenBigFile] })));
+r = await scenario(healthy, geminiEnv, onTools(atHead(H1, { files: [srcFile(), testFile(), heliumBigFile] })));
 const bigRound = ['A', 'B', 'C'].map((lane) => ({ body: laneComment(r, lane) }));
-const bigH2 = (comments) => onTools(atHead(H2, { files: [bigSince, testFile(), hydrogenBigFile], commits: linearTo(H2),
+const bigH2 = (comments) => onTools(atHead(H2, { files: [bigSince, testFile(), heliumBigFile], commits: linearTo(H2),
   compare: { [`${H1}...${H2}`]: linearCompare(H1, H2, [bigSince]) }, contents: { 'src/a.ts': bigSinceText }, comments }));
 r = await scenario(healthy, geminiEnv, bigH2(bigRound));
 const bigDeepSeek = r.captured.find(isDeepSeek);
 check('a change past the gemini route budget stays incremental for the lane model', readState(bigRound[1].body, 'B')?.head === H1
   && r.logs.some((line) => line.startsWith('[Lane B] plan=incremental'))
-  && bigDeepSeek && isIncremental(bigDeepSeek) && userText(bigDeepSeek.body).includes('w24999;') && !r.captured.some(isHydrogen)
+  && bigDeepSeek && isIncremental(bigDeepSeek) && userText(bigDeepSeek.body).includes('w24999;') && !r.captured.some(isHelium)
   && readState(laneBBody(r), 'B')?.mode === 'incremental');
-// When Go cannot serve that round, Hydrogen takes it in full within its own budget instead of a cut-down
+// When Go cannot serve that round, Helium takes it in full within its own budget instead of a cut-down
 // incremental pack; the record and the comment say full, so the next round compares against what it saw.
 r = await scenario(deepSeekSpent(healthy), geminiEnv, bigH2(bigRound));
-const bigHydrogen = r.captured.find(isHydrogen);
-const bigHydrogenRow = r.statusUpdates.at(-1)?.split('\n').find((line) => line.startsWith('| B |')) || '';
+const bigHelium = r.captured.find(isHelium);
+const bigHeliumRow = r.statusUpdates.at(-1)?.split('\n').find((line) => line.startsWith('| B |')) || '';
 check('gemini reviews in full when the incremental change exceeds its budget', !r.error
   && r.logs.some((line) => line.startsWith('[Lane B] plan=incremental'))
-  && bigHydrogen && !isIncremental(bigHydrogen) && userText(bigHydrogen.body).includes('Changed files and patches:')
-  && userText(bigHydrogen.body).length < 260000 + 40000
+  && bigHelium && !isIncremental(bigHelium) && userText(bigHelium.body).includes('Changed files and patches:')
+  && userText(bigHelium.body).length < 260000 + 40000
   && laneBBody(r).includes('status=valid') && !laneBBody(r).includes('♻️ 增量审核') && !laneBBody(r).includes('· 增量')
-  && laneBBody(r).includes('增量材料超出 `Gemini 4 Hydrogen` 的上下文预算，本轮由它完整审核')
-  && readState(laneBBody(r), 'B')?.mode === 'full' && readState(laneBBody(r), 'B')?.served_model === 'gemini-4-hydrogen'
-  && bigHydrogenRow.includes('增量材料超出兜底模型预算，完整审核') && !bigHydrogenRow.includes('增量审核，自')
+  && laneBBody(r).includes('增量材料超出 `Gemini Helium` 的上下文预算，本轮由它完整审核')
+  && readState(laneBBody(r), 'B')?.mode === 'full' && readState(laneBBody(r), 'B')?.served_model === 'gemini-helium'
+  && bigHeliumRow.includes('增量材料超出兜底模型预算，完整审核') && !bigHeliumRow.includes('增量审核，自')
   && r.logs.some((line) => line.includes('[Lane B] the change since') && line.includes('does not fit 260000 characters')));
-// A change that fits Hydrogen's budget stays incremental when Hydrogen serves it.
+// A change that fits Helium's budget stays incremental when Helium serves it.
 r = await scenario(deepSeekSpent(healthy), geminiEnv, onTools(atHead(H2, { files: [srcFile('run(user, tenant)'), testFile(), otherFile()], commits: linearTo(H2),
   compare: { [`${H1}...${H2}`]: sinceH1 }, contents: { 'src/a.ts': srcText }, comments: geminiRound })));
-const smallHydrogen = r.captured.find(isHydrogen);
-check('gemini reviews incrementally when the change fits its budget', !r.error && smallHydrogen && isIncremental(smallHydrogen)
+const smallHelium = r.captured.find(isHelium);
+check('gemini reviews incrementally when the change fits its budget', !r.error && smallHelium && isIncremental(smallHelium)
   && laneBBody(r).includes('status=valid') && laneBBody(r).includes('♻️ 增量审核')
-  && readState(laneBBody(r), 'B')?.mode === 'incremental' && readState(laneBBody(r), 'B')?.served_model === 'gemini-4-hydrogen');
+  && readState(laneBBody(r), 'B')?.mode === 'incremental' && readState(laneBBody(r), 'B')?.served_model === 'gemini-helium');
 
 // ---------------------------------------------------------------------------------------------
 // Reviews in parts (R1, 2026-12-06). Haiku on Go reviews a change whose single request would pass 120,000
@@ -3391,7 +3392,7 @@ const laneBRow = (result) => result.statusUpdates.at(-1)?.split('\n').find((line
 
 // Reproduce the former tools policy using the frozen Haiku lane and the Go → Google routes.
 const shardedTools = structuredClone(geminiTools);
-shardedTools.lanes[1] = { ...structuredClone(licenseConfig.lanes[1]), routes: shardedTools.lanes[1].routes };
+shardedTools.lanes[1] = { ...structuredClone(licenseConfig.lanes[1]), routes: [{ provider: 'opencode-go' }, { provider: 'google', model: structuredClone(HYDROGEN) }] };
 shardedTools.lanes[1].model.shard = { request_chars: 120000, request_tokens: 85000, max_shards: 16, concurrency: 3 };
 const shardedEnv = { ...geminiEnv, PR_REVIEW_CONFIG: JSON.stringify(shardedTools) };
 r = await scenario(reviewing, shardedEnv, toolsHead(H1, { files: partFiles }));
@@ -3586,10 +3587,13 @@ r = await scenario((call) => call.lane === 'B' || isHydrogen(call) || call.model
 check('a held mark in provider text never reaches the comment', !r.error && sonnetCalls(r).length === 1
   && laneBBody(r).includes('status=diagnostic') && !heldMark(laneBBody(r)) && !laneBBody(r).includes('first-pass-held'));
 
-// A new workflow revision must re-review the same diff after retiring Sonnet and Haiku.
+// The previous DeepSeek-only migration re-reviewed the same diff after retiring Sonnet and Haiku.
+const noFirstPass = structuredClone(liveNebulaConfig);
+delete noFirstPass.lanes[1].first_pass;
+noFirstPass.lanes[1].routes[1].model = structuredClone(HYDROGEN);
 // Neither a completed first pass nor a quota hold belongs in the new Lane B comment.
 for (const [model, previous] of [['claude-sonnet-5-5', sonnetRoundOne[1]], ['claude-haiku-5-5', heldRound[1]]]) {
-  r = await scenario(healthy, { ...liveNebulaEgress, PR_REVIEW_WORKFLOW_SHA: 'abcd'.repeat(10) },
+  r = await scenario(healthy, { ...liveNebulaEgress, PR_REVIEW_CONFIG: JSON.stringify(noFirstPass), PR_REVIEW_WORKFLOW_SHA: 'abcd'.repeat(10) },
     atHead(H1, { files: heldFiles(), comments: [previous] }));
   const state = readState(laneBBody(r), 'B');
   check(`NebulaLab B: DeepSeek reviews in full after ${model} on an unchanged diff`, !r.error
@@ -3598,6 +3602,124 @@ for (const [model, previous] of [['claude-sonnet-5-5', sonnetRoundOne[1]], ['cla
     && state?.mode === 'full' && state.model === 'deepseek-v4.1-flash' && state.served_provider === 'opencode-go'
     && !laneBBody(r).includes('ai-pr-review-first-pass'));
 }
+
+// Live NebulaLab Lane B. The first pass and fallback share the Google slot, while
+// the regular model borrows Lane A's Go slot. Identify requests by model rather than slot.
+const heliumEnv = { ...liveNebulaEgress, LANE_B_KEY: 'google-one\ngoogle-two' };
+const googleSpent = () => reply(402, '{"error":{"status":"FAILED_PRECONDITION","message":"prepay balance is empty"}}');
+const heliumKeys = (result) => result.captured.filter(isHelium).map((call) => call.headers['x-goog-api-key']).join();
+const bCosts = (result) => costLines(result).filter((line) => line.lane === 'B');
+const bSequence = (result) => bCosts(result).map(({ purpose, provider, key }) => `${purpose}/${provider}/${key}`).join();
+const heliumMark = `<!-- ai-pr-review-first-pass:v1 lane=B head=${H1} model=gemini-helium -->`;
+const heliumFinding = (call) => {
+  if (!isHelium(call)) return healthy(call);
+  const body = JSON.parse(geminiResult('First pass evidence'));
+  const part = body.candidates[0].content.parts[0];
+  part.text = JSON.stringify({ ...JSON.parse(part.text), findings: [runFinding] });
+  return reply(200, JSON.stringify(body));
+};
+r = await scenario(heliumFinding, heliumEnv, atHead(H1, { files: heldFiles(), useBundle: true }));
+const heliumRound = ['A', 'B', 'C'].map((lane) => ({ body: laneComment(r, lane) }));
+const heliumFirst = r.captured.find(isHelium);
+const heliumRecord = readState(laneBBody(r), 'B');
+const heliumCost = bCosts(r)[0];
+check('NebulaLab B: Helium streams through szlab as the first pass, not as a fallback', !r.error
+  && heliumFirst?.url === `${GOOGLE_BASE}/models/gemini-helium:streamGenerateContent`
+  && heliumFirst.proxy === twEgress.NEBULA_REVIEW_PROXY_URL && heliumFirst.headers['x-opencode-session'] === undefined
+  && heliumFirst.body.generationConfig.thinkingConfig.thinkingLevel === 'HIGH' && heliumKeys(r) === 'google-one'
+  && !r.captured.some(isDeepSeek) && laneBBody(r).includes(heliumMark) && !laneBBody(r).includes('兜底模型')
+  && laneBBody(r).includes('Lane B: gemini-helium (first pass) · key 1/2')
+  && heliumRecord?.model === 'gemini-helium' && heliumRecord.served_provider === 'google' && heliumRecord.findings[0]?.id === 'B1'
+  && r.statusUpdates.some((body) => body.includes('主模型运行中（首审） | gemini-helium |')));
+check('NebulaLab B: the ledger records an own Google first pass under the DeepSeek lane policy',
+  bSequence(r) === 'first-pass/google/1' && heliumCost.route === 'own' && heliumCost.model === 'gemini-helium'
+  && heliumCost.lane_model === 'deepseek-v4.1-flash' && heliumCost.effort === 'high' && heliumCost.outcome === 'valid');
+r = await scenario(healthy, heliumEnv, atHead(H2, { files: mergedMainFiles, commits: mergedTo(H2), comments: heliumRound }));
+check('NebulaLab B: an unchanged push reuses the Google first-pass evidence', !r.error && !r.captured.length
+  && laneBRow(r).includes('gemini-helium via google'));
+r = await scenario((call) => isDeepSeek(call) ? report({ summary: 'Resolved', reviewed_files: ['src/a.ts'], findings: [], limitations: [],
+  previous_findings: [{ id: 'B1', status: 'fixed', reason: '已传入租户', file: 'src/a.ts', evidence: 'run(user, tenant);', reply: '' }] })
+  : healthy(call), heliumEnv, linearRound({ comments: heliumRound }));
+const followUp = r.captured.find(isDeepSeek);
+const followUpRecord = readState(laneBBody(r), 'B');
+check('NebulaLab B: DeepSeek rechecks B1 incrementally and preserves the folded Helium review', !r.error
+  && bSequence(r) === 'review/opencode-go/1' && followUp?.body.reasoning_effort === 'high'
+  && followUp.headers.authorization === 'Bearer lane-a-key' && isIncremental(followUp) && userText(followUp.body).includes('运行时缺少租户')
+  && followUpRecord?.mode === 'incremental' && followUpRecord.model === 'deepseek-v4.1-flash' && !followUpRecord.findings.length
+  && laneBBody(r).includes('<details><summary>首审 · Gemini Helium') && laneBBody(r).includes(heliumMark)
+  && laneBBody(r).includes('First pass evidence'));
+r = await scenario(deepSeekSpent((call) => call.headers['x-goog-api-key'] === 'google-one' ? googleSpent() : healthy(call)),
+  heliumEnv, { ...manualAt(H2), files: heldFiles(), comments: heliumRound });
+check('NebulaLab B: the Google fallback after a first pass can switch accounts too', !r.error
+  && bSequence(r) === 'review/opencode-go/1,review/google/1,review/google/2' && heliumKeys(r) === 'google-one,google-two'
+  && bCosts(r).slice(1).every((cost) => cost.route === 'cross') && laneBBody(r).includes('兜底模型 `Gemini Helium`')
+  && laneBBody(r).includes('第 2 把 key 生成') && laneBBody(r).includes('on opencode-go unavailable) · key 2/2')
+  && laneBBody(r).includes(heliumMark));
+const fullAfterHelium = readState(laneBBody(r), 'B');
+check('NebulaLab B: a full review carries open B1 from Helium when it is not repeated',
+  fullAfterHelium?.mode === 'full' && fullAfterHelium.findings[0]?.id === 'B1' && fullAfterHelium.findings[0].status === 'open');
+for (const [label, fail] of [
+  ['monthly cap', () => { throw unserved(429, { quotaExhausted: true, quotaWindow: 'monthly' }); }],
+  ['empty balance', googleSpent], ['rejected key', () => reply(401, '{}')], ['rate limit', () => reply(429, '{}')],
+]) {
+  r = await scenario((call) => call.headers['x-goog-api-key'] === 'google-one' ? fail() : healthy(call),
+    { ...heliumEnv, RUNNER_ENVIRONMENT: 'github-hosted' }, atHead(H1));
+  check(`NebulaLab B: Google first pass switches keys after ${label} and streams directly on GitHub`, !r.error
+    && bSequence(r) === 'first-pass/google/1,first-pass/google/2' && heliumKeys(r) === 'google-one,google-two'
+    && r.captured.filter(isHelium).every((call) => !call.proxy && call.url.endsWith(':streamGenerateContent'))
+    && bCosts(r)[1].route === 'own' && laneBBody(r).includes('first pass) · key 2/2') && laneBBody(r).includes(heliumMark)
+    && !heldMark(laneBBody(r)) && !laneBBody(r).includes('兜底模型'));
+}
+r = await scenario(healthy, { ...heliumEnv, NEBULA_REVIEW_PROXY_URL: 'http://177.201.224.95:13128' });
+check('NebulaLab B: an unapproved Google egress goes straight to DeepSeek without a Google request or hold', !r.error
+  && !r.captured.some(isHelium) && bSequence(r) === 'review/opencode-go/1' && !heldMark(laneBBody(r))
+  && r.logs.some((line) => line.includes('Lane B sends Google requests from a self-hosted runner only through the szlab egress')));
+r = await scenario((call) => isHelium(call) ? googleSpent() : healthy(call), heliumEnv, atHead(H1, { files: heldFiles() }));
+const heliumHeld = ['A', 'B', 'C'].map((lane) => ({ body: laneComment(r, lane) }));
+check('NebulaLab B: a fully spent Google slot holds only the first pass and DeepSeek serves immediately', !r.error
+  && bSequence(r) === 'first-pass/google/1,first-pass/google/2,review/opencode-go/1' && heldMark(laneBBody(r))?.[1] === H1
+  && laneBBody(r).includes('6 小时内') && laneBBody(r).includes('status=valid') && !laneBBody(r).includes('兜底模型')
+  && r.statusUpdates.some((body) => body.includes('主模型运行中 | deepseek-v4.1-flash |')));
+r = await scenario(healthy, heliumEnv, heldH2(heliumHeld));
+check('NebulaLab B: the next push within six hours runs DeepSeek incrementally under the original hold', !r.error
+  && bSequence(r) === 'review/opencode-go/1' && bCosts(r)[0].mode === 'incremental' && heldMark(laneBBody(r))?.[1] === H1);
+const goAndGoogleSpent = (call) => isHelium(call) ? googleSpent() : call.url.startsWith('https://lane-a.') ? goQuotaReply() : healthy(call);
+for (const key of ['google-one', heliumEnv.LANE_B_KEY]) {
+  r = await scenario(goAndGoogleSpent, { ...heliumEnv, LANE_B_KEY: key });
+  check(`NebulaLab B: Google and Go spent (${key.split('\n').length} Google keys), no repeated fallback and one valid lane passes`, !r.error
+    && heliumKeys(r) === key.replace('\n', ',') && bCosts(r).at(-1)?.provider === 'opencode-go'
+    && laneBBody(r).includes('status=diagnostic') && heldMark(laneBBody(r)) && laneBRow(r).includes('google API 余额已用完')
+    && laneBRow(r).includes('opencode-go') && r.logs.some((line) => line.includes('Quorum gate: degraded, 1/3 valid')));
+}
+let googleCalls = 0;
+r = await scenario((call) => isHelium(call) && ++googleCalls === 1 ? reply(503, 'unavailable') : goAndGoogleSpent(call), heliumEnv);
+check('NebulaLab B: a first-pass outage allows the Google fallback but blocks quota-only admission', /Only 1 of 3 lanes/.test(r.error?.message)
+  && bSequence(r) === 'first-pass/google/1,review/opencode-go/1,review/google/1,review/google/2'
+  && !heldMark(laneBBody(r)) && !r.logs.some((line) => line.includes('Quorum gate: degraded'))
+  && laneBRow(r).includes('google HTTP 503'));
+r = await scenario((call) => call.headers['x-goog-api-key'] === 'google-one' ? reply(401, '{}') : goAndGoogleSpent(call), heliumEnv);
+check('NebulaLab B: a rejected key plus a spent key never counts as a fully spent first pass', /Only 1 of 3 lanes/.test(r.error?.message)
+  && !heldMark(laneBBody(r)) && bCosts(r).some((cost) => cost.route === 'cross'));
+const withSlowGo = structuredClone(liveNebulaConfig);
+withSlowGo.lanes[1].routes[0].slow_resend = { after_ms: 60000, min_chars_per_second: 350 };
+r = await scenario((call) => isHelium(call) ? reply(503, 'unavailable') : healthy(call),
+  { ...heliumEnv, PR_REVIEW_CONFIG: JSON.stringify(withSlowGo) }, { files: [...files, heliumBigFile] });
+const firstRequest = r.captured.find(isHelium);
+const regularRequest = r.captured.find(isDeepSeek);
+check('NebulaLab B: first pass uses its smaller pack and only Go receives the slow-stream check', !r.error
+  && firstRequest && !firstRequest.slowStream && !userText(firstRequest.body).includes('+v99999;')
+  && regularRequest?.slowStream?.afterMs === 60000 && userText(regularRequest.body).includes('+v99999;') && !heldMark(laneBBody(r)));
+
+// A single indivisible hunk is too large for Helium but fits DeepSeek.
+const goOnlyFiles = [patch('src/a.ts', 100000)];
+r = await scenario(reviewing, heliumEnv, { files: goOnlyFiles });
+check('NebulaLab B: an empty first-pass pack goes to DeepSeek without spending a Google request or holding the first pass',
+  !r.error && bSequence(r) === 'review/opencode-go/1' && laneBBody(r).includes('status=valid') && !heldMark(laneBBody(r)));
+r = await scenario(goAndGoogleSpent, heliumEnv, { files: goOnlyFiles });
+check('NebulaLab B: an empty fallback pack is not sent and a missing first-pass pack is not quota exhaustion',
+  bSequence(r) === 'review/opencode-go/1' && !r.captured.some(isHelium) && !heldMark(laneBBody(r))
+  && laneBBody(r).includes('status=diagnostic') && laneBBody(r).includes('no inspectable material')
+  && !r.logs.some((line) => line.includes('Quorum gate: degraded')));
 
 // The 35-minute part start limit counts the preparation but not the wait for CI (ci-central #108 review).
 const realNow = Date.now;
