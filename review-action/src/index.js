@@ -19,9 +19,13 @@ function configFileName(repository) {
   return `${repository.replace('/', '__')}.json`;
 }
 
-function validateModel(model, location) {
+function validateModel(model, location, { allowProvider = false } = {}) {
   if (!model || typeof model !== 'object' || Array.isArray(model)) {
     throw new Error(`${location} must be an object.`);
+  }
+  if (model.provider !== undefined) {
+    if (!allowProvider) throw new Error(`${location}.provider is only supported on a lane's first_pass.`);
+    if (typeof model.provider !== 'string' || !model.provider.trim()) throw new Error(`${location}.provider must be a non-empty string.`);
   }
   if (typeof model.id !== 'string' || !model.id.trim()) {
     throw new Error(`${location}.id must be a non-empty string.`);
@@ -67,8 +71,7 @@ const RETIRED_LANE_FIELDS = {
 };
 const LANE_FIELDS = new Set(['id', 'advisory', 'protocol', 'request_timeout_ms', 'model_budget_ms', 'first_pass', 'model', 'routes']);
 // The plans a paid API sits behind, the paid APIs that may sit there, and the protocols each API serves.
-// Google serves only its own models (Gemini 4 Hydrogen, Lane B's last route from 2026-12-05), so a google
-// route always brings its model.
+// Google serves only its own models, so a later Google route always brings its model.
 const PLAN_PROVIDERS = ['command-code', 'opencode-go'];
 const PAID_LAST_RESORT = new Set(['anthropic', 'openai']);
 const NATIVE_PROTOCOLS = { anthropic: ['anthropic-messages'], openai: ['openai-responses', 'openai-chat-completions'],
@@ -111,7 +114,7 @@ function validateModelOptions(config, lane, model, location) {
   if (protocol !== 'google-generate-content') {
     throw new Error(`${location}.thinking_level is only supported by google-generate-content.`);
   }
-  if (!['minimal', 'low', 'medium', 'high'].includes(model.thinking_level)) {
+  if (!['minimal', 'low', 'medium', 'high', 'xhigh'].includes(model.thinking_level)) {
     throw new Error(`${location}.thinking_level is not supported.`);
   }
 }
@@ -318,10 +321,20 @@ function validateConfig(config, repository) {
     }
     validateModel(lane.model, `${location}.model`);
     validateModelOptions(config, lane, lane.model, `${location}.model`);
-    // An optional first pass reviews a PR's first commit ahead of the model, on the lane's first
-    // route only. Later commits go straight to the model, so when it cannot serve, the routes do.
+    // The first pass uses one configured provider, defaulting to the first route.
     if (lane.first_pass !== undefined) {
-      validateModel(lane.first_pass, `${location}.first_pass`);
+      validateModel(lane.first_pass, `${location}.first_pass`, { allowProvider: true });
+      const { provider, protocol = lane.protocol } = lane.first_pass;
+      if (provider !== undefined) {
+        const at = `${location}.first_pass`;
+        if (!Array.isArray(lane.routes) || !lane.routes.some((route) => route?.provider === provider)) {
+          throw new Error(`${at}.provider ${provider} must appear in the lane's routes.`);
+        }
+        if (!keySlotFor(config, lane.id, provider)) throw new Error(`${at}.provider ${provider} is not in any key slot.`);
+        if (Object.hasOwn(NATIVE_PROTOCOLS, provider) && !NATIVE_PROTOCOLS[provider].includes(protocol)) {
+          throw new Error(`${at} must use a protocol ${provider} serves (${NATIVE_PROTOCOLS[provider].join(' or ')}).`);
+        }
+      }
       validateModelOptions(config, lane, lane.first_pass, `${location}.first_pass`);
       if (lane.first_pass.id === lane.model.id) throw new Error(`Lane ${lane.id} contains a duplicate first-pass/model id.`);
       if (lane.first_pass.shard !== undefined) throw new Error(`${location}.first_pass.shard is only supported on a lane's model.`);

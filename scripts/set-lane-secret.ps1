@@ -26,7 +26,7 @@ $baseName = "PR_AGENT_LANE_${Lane}_API_BASE"
 
 # Check every target before asking for the key. A slot whose key_slots entry names two providers
 # keeps a version-1 JSON bundle, and a plain key written there would disable it. A plain slot of a
-# paid API (anthropic, openai) holds one key per account, and a single key would drop the others.
+# paid API (anthropic, openai, or Google used for a first pass) holds one key per account.
 # GitHub names are case-insensitive, so configs are matched that way; a target without one
 # has an unknown slot format and is refused as well.
 $configDirectory = [System.IO.Path]::Combine($PSScriptRoot, '..', 'review-action', 'config', 'repositories')
@@ -49,10 +49,20 @@ foreach ($repository in $Repositories) {
         $unknown += $repository
         continue
     }
-    $slot = @((Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json).key_slots.$Lane)
+    $config = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
+    $slot = @($config.key_slots.$Lane)
     if ($slot.Count -eq 0) { $unknown += $repository }
     elseif ($slot.Count -gt 1) { $bundled += $repository }
-    elseif ($slot.Count -eq 1 -and $slot[0] -in @('anthropic', 'openai')) { $multiKey += $repository }
+    elseif ($slot[0] -in @('anthropic', 'openai')) { $multiKey += $repository }
+    elseif ($slot[0] -eq 'google') {
+        # Match keySlotFor: a first pass uses its lane's slot, then the first matching slot in A/B/C order.
+        foreach ($reviewLane in $config.lanes) {
+            if ($reviewLane.first_pass.provider -ne 'google') { continue }
+            $googleSlot = @($reviewLane.id, 'A', 'B', 'C') |
+                Where-Object { $config.key_slots.$_ -contains 'google' } | Select-Object -First 1
+            if ($googleSlot -eq $Lane) { $multiKey += $repository; break }
+        }
+    }
 }
 if ($unknown) {
     throw "No central config in review-action/config/repositories names the Lane $Lane slot (key_slots.$Lane) for $($unknown -join ', '), so its format is unknown. No secrets were written."

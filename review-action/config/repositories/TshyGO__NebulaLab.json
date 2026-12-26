@@ -49,6 +49,18 @@
       "protocol": "openai-chat-completions",
       "request_timeout_ms": 1800000,
       "model_budget_ms": 1800000,
+      "first_pass": {
+        "id": "gemini-helium",
+        "label": "Gemini Helium",
+        "provider": "google",
+        "protocol": "google-generate-content",
+        "thinking_level": "high",
+        "context_profile": "full",
+        "max_output_tokens": 65536,
+        "reporting_calibration": true,
+        "diff_char_budget": 260000,
+        "request_timeout_ms": 900000
+      },
       "model": {
         "id": "deepseek-v4.1-flash",
         "label": "DeepSeek V4.1 Flash",
@@ -65,8 +77,8 @@
         {
           "provider": "google",
           "model": {
-            "id": "gemini-4-hydrogen",
-            "label": "Gemini 4 Hydrogen",
+            "id": "gemini-helium",
+            "label": "Gemini Helium",
             "protocol": "google-generate-content",
             "thinking_level": "high",
             "context_profile": "full",

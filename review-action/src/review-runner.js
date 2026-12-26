@@ -257,6 +257,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
   const fileStatuses = new Map(files.map(({ filename, status }) => [filename, status]));
   const removedFiles = new Set(files.filter((file) => file.status === 'removed').map((file) => file.filename));
   const prCommits = await github.paginate(github.rest.pulls.listCommits, { owner, repo, pull_number: pullNumber, per_page: 100 });
+  const firstPassDue = (lane) => Boolean(lane.first_pass) && !priorFirstPass(lane) && !firstPassHeld(lane);
   const plans = new Map();
   for (const lane of lanes) {
     if (!isManualReview && reusableLaneIds.has(lane.id)) {
@@ -265,7 +266,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     }
     const record = laneRecords.get(lane.id);
     plans.set(lane.id, planLane({ lane, state: record?.state ?? null, evidence: record?.evidence ?? null, base: pull.base.ref, fingerprint: identity.fingerprint,
-      promptVersion: PROMPT_VERSION, manual: isManualReview, firstPassDue: Boolean(lane.first_pass) && !priorFirstPass(lane) && !firstPassHeld(lane) }));
+      promptVersion: PROMPT_VERSION, manual: isManualReview, firstPassDue: firstPassDue(lane) }));
   }
   const skipReason = (state) => {
     const scope = sinceReviewScope({ commits: prCommits, reviewedHead: state.head });
@@ -548,8 +549,8 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     return incremental.packs.get(budget);
   }
   // A lane plans its incremental round on its own model's budget. A model with a smaller budget that
-  // cannot take the whole change (Gemini 4 Hydrogen, a later route's own model since 2026-12-05) reviews
-  // the round in full within its own budget instead of a cut-down incremental pack; its record says full
+  // cannot take the whole change (such as Gemini on Google) reviews the round in full within its
+  // own budget instead of a cut-down incremental pack; its record says full
   // (ci-central #104 final review, option a).
   function incrementalFor(model, laneId = model.review_lane_id) {
     // One part of a review in parts is always a full review of that part.
@@ -653,7 +654,8 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       }
     } else if (plan.mode === 'full') {
       console.log(`[Lane ${lane.id}] plan=full reason=${plan.reason}`);
-      if (fullReasons[plan.reason]) initialStatus.set(lane.id, { state: 'running', detail: fullReasons[plan.reason] });
+      if (fullReasons[plan.reason]) initialStatus.set(lane.id, { state: 'running', detail: fullReasons[plan.reason],
+        served: firstPassDue(lane) ? lane.first_pass.id : null });
     }
   }
   // A later route's own model may review an incremental round in full (incrementalFor), so its prompt
@@ -1124,15 +1126,15 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
   }
 
   // A later route of the lane: the same model on another provider, through the slot that holds
-  // that provider's keys, on its first key. Another lane's spent keys are never read: lanes run in
+  // that provider's keys, starting on its first key. Another lane's spent keys are never read: lanes run in
   // parallel, so they would make the account depend on timing.
-  function laterRoute(lane, model, route) {
-    const via = routeTo(lane, route.model ?? model, route);
+  function laterRoute(lane, model, route, key) {
+    const via = routeTo(lane, route.model ?? model, route, key);
     if (!via) {
       console.log(`[Lane ${lane.id}/${model.id}] the ${route.provider} route is configured, but the Lane ${slotOf(lane, route.provider)} secret slot is not provisioned.`);
       return null;
     }
-    // A route that brings its own model (Gemini 4 Hydrogen on Google, 2026-12-05) serves that model, with
+    // A route that brings its own model (Gemini on Google) serves that model, with
     // its own options, context budget and window, under the model's label.
     if (route.model) return { ...via, label: route.model.label, model: route.model };
     // A label marks an explicitly different model, not a provider alias.
@@ -1222,18 +1224,16 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       reasoningUnit: reasoningLength ? 'chars' : null, complete, finishReason: normalizedFinishReason || 'missing' };
   }
 
-  // A lane asks its routes in order. A first pass that is due goes to the first route only. The
-  // model goes to the first route, and when that route's slot holds several keys and one fails for
-  // an account reason, once more to each later key (separate accounts, so not a retry of the same
-  // route). When that yields no usable review, for any reason, the same request goes once to each
-  // later route. A last route marked plans_spent is a paid API, asked only when every route before
-  // it reported a spent plan quota. A first route with slow_resend (Go only) stops a stream whose
+  // A first pass stays on one provider. If it cannot serve, the lane model tries its routes in
+  // order. Only an account failure advances to the next key on a route. A last route marked
+  // plans_spent is a paid API, asked only when every route before it reported a spent plan quota.
+  // A first route with slow_resend (Go only) stops a stream whose
   // output over its first after_ms is below min_chars_per_second and sends the same request once
   // more to that route, on the same key, with the rest of the window and no second check.
   // `shard` is one part of a review in parts: the same chain of routes, on that part's material only.
   async function requestReview(lane, shard = null) {
     const model = lane.model;
-    const firstPass = !shard && lane.first_pass && !priorFirstPass(lane) && !firstPassHeld(lane) ? lane.first_pass : null;
+    const firstPass = !shard && firstPassDue(lane) ? lane.first_pass : null;
     if (firstPass) {
       console.log(`[Lane ${lane.id}] this PR has no first-pass review yet; ${firstPass.id} leads, and later commits go to ${model.id}.`);
     } else if (!shard && lane.first_pass && !priorFirstPass(lane)) {
@@ -1273,12 +1273,27 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
         ].join('\n'),
       };
     }
-    const own = routeTo(lane, model, first);
-    if (!own) console.log(`[Lane ${lane.id}] the ${first.provider} route is configured, but the Lane ${slotOf(lane, first.provider)} secret slot is not provisioned.`);
-    const keyCount = own ? credentialsFor(own.credentialLane, first.provider).keys.length : 0;
-    if (keyCount > 1) {
-      console.log(`[Lane ${lane.id}] the secret slot holds ${keyCount} keys, used in order; PR #${pullNumber} starts on the first one that has not failed.`);
+    function stageFor(provider, lead, crosses) {
+      const credentialLane = slotOf(lane, provider);
+      const slot = credentialsFor(credentialLane, provider);
+      const keyCount = slot?.apiKey && slot.baseUrl ? slot.keys.length : 0;
+      const spent = new Set();
+      if (!keyCount) console.log(`[Lane ${lane.id}] the ${provider} route is configured, but the Lane ${credentialLane} secret slot is not provisioned.`);
+      if (keyCount > 1) {
+        console.log(`[Lane ${lane.id}] the secret slot holds ${keyCount} keys, used in order; PR #${pullNumber} starts on the first one that has not failed.`);
+      }
+      return {
+        provider, credentialLane, keyCount, crosses, firstPass: lead, available: keyCount > 0,
+        startKey: () => firstUnspent(keyCount, spent),
+        route: (current, key) => ({ provider, credentialLane, modelId: current.id, keyIndex: key }),
+        spent, creditSpent: new Set(),
+      };
     }
+    const ownStage = stageFor(first.provider, firstPass, true);
+    const firstPassProvider = firstPass?.provider ?? first.provider;
+    const firstPassStage = firstPassProvider === first.provider ? ownStage : stageFor(firstPassProvider, firstPass, false);
+    // Snapshot this before the regular model can spend any more keys on a shared stage.
+    let firstPassExhausted = false;
     const tried = [];
     let lastResponse;
     let lastResponseText = '';
@@ -1336,39 +1351,46 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
         routeNotes.push({ key, text: `${route.provider} 所用的 Lane ${slotOf(lane, route.provider) ?? lane.id} 槽位未配置` });
       }
     }
-    if (!own) noteUnprovisioned(first);
-    // One model on one stage: the stage provider's first key this lane has not seen fail, each later
-    // key of that slot after an account failure, then, for the lane's model on its first route, the
-    // later routes.
+    if (!ownStage.available) noteUnprovisioned(first);
+    if (!firstPassStage.available && firstPassStage !== ownStage) noteUnprovisioned(firstPassStage);
+    function hasModelMaterial(model, provider) {
+      if (hasMaterial(contextFor(model, lane.id, shard).pack)) return true;
+      onlyQuota = false;
+      if (provider === first.provider) primaryNonQuota = true;
+      lastOutcome = 'no inspectable material for the configured context profile';
+      lastNonQuota = { response: null, responseText: '', requestError: '', failureKind: 'no-material',
+        reportError: '', outcome: lastOutcome, provider, closedStream: null };
+      tried.push(`${model.id} -> ${lastOutcome} (0 attempt(s))`);
+      return false;
+    }
     async function attemptModel(model, stage) {
-      const supplied = contextFor(model, lane.id, shard).pack;
-      if (!supplied.coverage.some(file => file.patch_available && file.supplied_hunks)) {
-        onlyQuota = false;
-        if (!stage.lastResort) primaryNonQuota = true;
-        lastOutcome = 'no inspectable material for the configured context profile';
-        lastNonQuota = { response: null, responseText: '', requestError: '', failureKind: 'no-material',
-          reportError: '', outcome: lastOutcome, provider: stage.lastResort ? paid.provider : first.provider, closedStream: null };
-        tried.push(`${model.id} -> ${lastOutcome} (0 attempt(s))`);
-        return null;
-      }
+      if (!hasModelMaterial(model, stage.provider)) return null;
       let ownQuota = null;
       const crosses = stage.crosses && model === lane.model;
       // The first route on its first unspent key, then each other key after an account failure, then the later routes.
-      const steps = stage.available ? [{ key: stage.startKey() }] : crosses ? later.map((route) => ({ cross: route })) : [];
+      const steps = stage.available ? [{ key: stage.startKey() }] : [];
+      if (crosses) steps.push(...later.map((cross) => ({ cross, key: 0 })));
       const keysTried = new Set();
-      for (const { cross, key, from, resend } of steps) {
-        const via = cross ? laterRoute(lane, model, cross) : null;
+      while (steps.length) {
+        const { cross, key, from, resend } = steps.shift();
+        const via = cross ? laterRoute(lane, model, cross, key) : null;
+        // The first pass already recorded the quota note. A timeout, rejected key or rate
+        // limit is not evidence that the entire slot is out of credit.
+        if (firstPassExhausted && via && via.provider === firstPassStage.provider
+            && via.credentialLane === firstPassStage.credentialLane) continue;
         if (cross && !via) {
           noteUnprovisioned(cross);
           continue;
         }
-        if (via) {
+        if (via && !from) {
+          if (via.model && !hasModelMaterial(via.model, via.provider)) continue;
           console.log(`[Lane ${lane.id}/${model.id}] no usable review from ${first.provider}; sending the same request once to ${via.modelId} on ${via.provider} through the Lane ${via.credentialLane} secret slot.`);
           await update(lane.id, via.label ? 'cross_model' : 'cross', `${via.modelId} @ ${via.provider}`, ownQuota?.status);
         }
-        if (from) await update(lane.id, 'account', `${model.id} @ key ${key + 1}`);
+        if (from) await update(lane.id, 'account', `${via?.modelId ?? model.id} @ key ${key + 1}`);
         const route = via ?? stage.route(model, key);
-        const servedKey = !via && stage.keyCount > 1 ? { index: key, count: stage.keyCount, from } : null;
+        const keyCount = via ? credentialsFor(via.credentialLane, via.provider).keys.length : stage.keyCount;
+        const servedKey = keyCount > 1 ? { index: key, count: keyCount, from } : null;
         const servedVia = via ?? (stage.lastResort ? { ...route, lastResort: true } : null);
         if (!via) keysTried.add(key);
         finalStage = stage;
@@ -1376,7 +1398,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
         // owner's decision, 2026-11-19): on Go a request lands on a fast or a slow backend at random.
         // Only the first route gets here: later routes come as `via`, the paid one as a last resort.
         // A later key of the first route is checked too when the key before it never streamed.
-        const checkSlow = !via && !stage.lastResort && !resend && slowResendsLeft > 0;
+        const checkSlow = route.provider === 'opencode-go' && !via && !stage.lastResort && !resend && slowResendsLeft > 0;
         // A resend gets what is left of the first request's window, counted to the same end time,
         // under a fresh session so a gateway that keeps a session on one backend draws again.
         const resendWindowMs = resend ? Math.max(1, resend.endsAt - Date.now()) : undefined;
@@ -1387,9 +1409,10 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
         const outcome = await callModel(lane, withShard(served), { route,
           ...(resend ? { windowMs: resendWindowMs, spentMs: resend.totalMs - resendWindowMs, sessionSuffix: '-resend' } : {}),
           ...(checkSlow ? { slowStream: { afterMs: first.slow_resend.after_ms, minCharsPerSecond: first.slow_resend.min_chars_per_second } } : {}) });
-        const attemptLabel = via ? `${model.id} via ${via.provider} ${via.modelId}`
-          : stage.lastResort ? `${model.id} on ${route.provider} (last resort${servedKey ? `, key ${key + 1}/${stage.keyCount}` : ''})`
-            : servedKey ? `${model.id} (key ${key + 1}/${stage.keyCount})` : model.id;
+        const keyLabel = servedKey ? `key ${key + 1}/${keyCount}` : '';
+        const attemptLabel = via ? `${model.id} via ${via.provider} ${via.modelId}${keyLabel ? ` (${keyLabel})` : ''}`
+          : stage.lastResort ? `${model.id} on ${route.provider} (last resort${keyLabel ? `, ${keyLabel}` : ''})`
+            : keyLabel ? `${model.id} (${keyLabel})` : model.id;
         const { response, responseText, requestError, attempts, failureKind } = outcome;
         // A stream the provider accepted and then closed before a finish reason has no response
         // object. Name it with how long it ran, so it is not read as a rate limit or auth failure.
@@ -1478,10 +1501,10 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
           tried.push(`${attemptLabel} -> ${slowText} (${attempts ?? 0} attempt(s))`);
           console.log(`[Lane ${lane.id}/${model.id}] ${route.provider} streamed ${outcome.slowChars} chars/s over the first ${Math.round(first.slow_resend.after_ms / 1000)} s, below ${first.slow_resend.min_chars_per_second}; sending the same request once more to ${route.provider} with the remaining ${Math.round(remainingMs / 1000)} s.`);
           await update(lane.id, 'slow_resend', `${model.id} @ ${route.provider}`);
-          steps.push({ key, resend: { endsAt, totalMs: outcome.windowMs, slow: { charsPerSecond: outcome.slowChars, provider: route.provider } } });
+          steps.unshift({ key, resend: { endsAt, totalMs: outcome.windowMs, slow: { charsPerSecond: outcome.slowChars, provider: route.provider } } });
           continue;
         }
-        const onPrimaryRoute = !cross && !stage.lastResort;
+        const onPrimaryRoute = !cross && stage === ownStage;
         if (quotaNote) {
           if (onPrimaryRoute) primaryHadQuota = true;
         } else {
@@ -1496,42 +1519,40 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
             : slowText || `HTTP ${response?.status ?? 'request failed'}${quotaNote ? `, ${quotaNote.tried}` : ''}`;
         tried.push(`${attemptLabel} -> ${lastFailureKind === 'report-invalid' ? `evidence contract rejected: ${lastReportError}` : lastOutcome || failed} (${attempts ?? 0} attempt(s))`);
         noteRoute(route.provider, outcome, quotaNote && { key: quotaKey, text: quotaNote.status }, resend);
-        if (cross) continue;
-        if (stage.keyCount > 1 && accountFailure(outcome)) {
-          // A rate limit passes; a spent credit or a refused key stays that way for this run.
-          if (outcome.failureKind === 'quota-exhausted' || outcome.failureKind === 'authentication-failed') stage.spent.add(key);
-          if (outcome.failureKind === 'quota-exhausted') stage.creditSpent.add(key);
-          const next = Array.from({ length: stage.keyCount - 1 }, (_, step) => (key + step + 1) % stage.keyCount)
-            .find((index) => !keysTried.has(index) && !stage.spent.has(index));
-          if (next !== undefined) {
-            const reason = accountReason(outcome, route.provider);
-            console.log(`[Lane ${lane.id}/${model.id}] key ${key + 1} of ${stage.keyCount} could not serve (${outcome.failureKind || 'rate limited'}, HTTP ${outcome.httpStatus ?? 'none'}); sending the same request once with key ${next + 1} of the Lane ${route.credentialLane} slot.`);
-            steps.push({ key: next, from: { index: key, reason } });
-            continue;
+        if (!accountFailure(outcome)) continue;
+        let next;
+        if (cross) {
+          // Finish this route's accounts before moving to another provider.
+          if (key + 1 < keyCount) next = key + 1;
+        } else {
+          if (quotaNote) stage.creditSpent.add(key);
+          if (keyCount > 1) {
+            // A rate limit passes; a spent credit or a refused key stays that way for this run.
+            if (quotaNote || outcome.failureKind === 'authentication-failed') stage.spent.add(key);
+            next = Array.from({ length: keyCount - 1 }, (_, step) => (key + step + 1) % keyCount)
+              .find((index) => !keysTried.has(index) && !stage.spent.has(index));
           }
         }
-        if (crosses) steps.push(...later.map((later) => ({ cross: later })));
+        if (next !== undefined) {
+          const reason = accountReason(outcome, route.provider);
+          console.log(`[Lane ${lane.id}/${route.modelId}] key ${key + 1} of ${keyCount} could not serve (${outcome.failureKind || 'rate limited'}, HTTP ${outcome.httpStatus ?? 'none'}); sending the same request once with key ${next + 1} of the Lane ${route.credentialLane} slot.`);
+          steps.unshift({ cross, key: next, from: { index: key, reason } });
+        }
       }
       return null;
     }
 
-    const ownSpent = new Set();
-    const ownStage = {
-      keyCount, crosses: true, lastResort: false, firstPass, available: Boolean(own),
-      startKey: () => firstUnspent(keyCount, ownSpent),
-      route: (current, key) => ({ provider: own.provider, credentialLane: own.credentialLane, modelId: current.id, keyIndex: key }),
-      spent: ownSpent,
-      // The spent keys whose credit or plan ran out, as opposed to a refused key.
-      creditSpent: new Set(),
-    };
     for (const current of chain) {
       // After a first pass that could not serve, the model is the lane's normal path, not a fallback.
       if (current !== chain[0]) await update(lane.id, 'running', current.id);
-      const served = await attemptModel(current, ownStage);
+      const served = await attemptModel(current, current === firstPass ? firstPassStage : ownStage);
       if (served) return served;
       // A first pass that failed only because its quota or balance ran out is held for a while: the
       // lane comment carries a mark, and automatic rounds review on the lane's normal plan until then.
-      if (current === firstPass) firstPassOutcomes.set(lane.id, primaryHadQuota && !primaryNonQuota && !bestPartial ? 'quota' : 'tried');
+      if (current === firstPass) {
+        firstPassExhausted = firstPassStage.keyCount > 0 && firstPassStage.creditSpent.size === firstPassStage.keyCount;
+        firstPassOutcomes.set(lane.id, firstPassExhausted && !bestPartial ? 'quota' : 'tried');
+      }
     }
 
     // The paid route (the owner's decision, 2026-11-03): a paid API asked only when every plan
@@ -1543,17 +1564,10 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       if (!resort) {
         console.log(`[Lane ${lane.id}] ${plans.join(' and ')} all report a spent quota, but the Lane ${slotOf(lane, paid.provider)} slot holds no ${paid.provider} credentials for the last resort.`);
       } else {
-        const resortKeys = credentialsFor(resort.credentialLane, paid.provider).keys.length;
         const lastFirst = paid.first_pass && !priorFirstPass(lane) && !incrementalContexts.has(lane.id) ? paid.first_pass : null;
-        const spent = new Set();
-        const resortStage = {
-          keyCount: resortKeys, crosses: false, lastResort: true, firstPass: lastFirst, available: true,
-          reason: quotaNotes.map((note) => `${note.provider} ${note.banner}`).join('；'),
-          startKey: () => firstUnspent(resortKeys, spent),
-          route: (current, key) => ({ provider: paid.provider, credentialLane: resort.credentialLane, modelId: current.id, keyIndex: key }),
-          spent,
-          creditSpent: new Set(),
-        };
+        const resortStage = stageFor(paid.provider, lastFirst, false);
+        resortStage.lastResort = true;
+        resortStage.reason = quotaNotes.map((note) => `${note.provider} ${note.banner}`).join('；');
         for (const current of [lastFirst, paid.model ?? model].filter(Boolean)) {
           console.log(`[Lane ${lane.id}] ${plans.join(' and ')} all report a spent quota; the last resort sends the review to ${current.id} on ${paid.provider} through the Lane ${resort.credentialLane} secret slot${current === lastFirst ? ' as this PR\'s first pass' : ''}.`);
           await update(lane.id, 'last_resort', `${current.id} @ ${paid.provider}`);
@@ -1828,13 +1842,13 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     const servedModelId = servedVia?.modelId ?? servedBy?.id;
     const keyText = servedKey ? ` · key ${servedKey.index + 1}/${servedKey.count}` : '';
     const viaText = servedVia?.lastResort ? ` via ${servedVia.provider} (last resort: plan quotas spent)${keyText}`
-      : servedVia ? ` via ${servedVia.provider} ${servedVia.modelId} (${ownProvider(lane)} unavailable)` : keyText;
+      : servedVia ? ` via ${servedVia.provider} ${servedVia.modelId} (${ownProvider(lane)} unavailable)${keyText}` : keyText;
     // Only a valid first-pass review is marked; later reviews carry it, folded and unchanged.
     const isFirstPass = firstPass === true && status === 'valid';
     const prior = isFirstPass ? null : priorFirstPass(lane);
     const parts = result.sharded;
     const modelLine = (crossLabel
-      ? `Lane ${lane.id}: ${servedModelId} via ${servedVia.provider} (${servedBy.id} on ${ownProvider(lane)} unavailable)`
+      ? `Lane ${lane.id}: ${servedModelId} via ${servedVia.provider} (${servedBy.id} on ${ownProvider(lane)} unavailable)${keyText}`
       : `Lane ${lane.id}: ${servedBy?.id ?? laneModel.id}${isFirstPass ? ' (first pass)' : ''}${viaText}`)
       + (parts ? ` · ${parts.count} parts` : '');
     // A first pass held after a spent quota or balance: this run's failure writes the mark, a run that
@@ -1880,7 +1894,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     // The policy model id keeps its fallback's findings eligible for re-review.
     const record = status === 'valid' && result.record ? { v: 1, lane: lane.id, head: reviewHeadSha, workflow: workflowSha, base: pull.base.ref,
       prompt: PROMPT_VERSION, model: servedBy.id, mode: incremental ? 'incremental' : 'full', at: contextAt,
-      served_model: servedModelId, served_provider: servedVia?.provider ?? ownProvider(lane),
+      served_model: servedModelId, served_provider: servedVia?.provider ?? servedBy.provider ?? ownProvider(lane),
       fp: identity.fingerprint, files: identity.files, findings: result.record.findings, next: result.record.next,
       ...(result.record.coverage?.cov ? { cov: result.record.coverage.cov } : {}),
       ...(result.record.lossy ? { lossy: true } : {}) }

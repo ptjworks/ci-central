@@ -65,8 +65,8 @@
         {
           "provider": "google",
           "model": {
-            "id": "gemini-4-hydrogen",
-            "label": "Gemini 4 Hydrogen",
+            "id": "gemini-helium",
+            "label": "Gemini Helium",
             "protocol": "google-generate-content",
             "thinking_level": "high",
             "context_profile": "full",
