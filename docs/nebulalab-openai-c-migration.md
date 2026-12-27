@@ -5,17 +5,20 @@ uses Command Code or a paid last resort; since 2026-12-05 every repository's Lan
 falls back to Google (Gemini 4 Hydrogen until 2026-12-26, then upgraded to Gemini Helium);
 since 2026-12-24 all eight repositories use DeepSeek V4.1 Flash on OpenCode Go for Lane B
 (NebulaLab retired Anthropic API and simplified `key_slots.B` back to plain `["google"]`;
-the other seven repositories retired `claude-haiku-5-5` and sharding); and since 2026-12-26
+the other seven repositories retired `claude-haiku-5-5` and sharding); since 2026-12-26
 (Scheme A rollout) NebulaLab's Lane B uses Gemini Helium on Google as its `first_pass` while
 all eight repositories upgrade their Lane B Google fallback from Gemini 4 Hydrogen to Gemini
-Helium. No live slot holds a two-provider bundle: each fixed slot holds one provider (see the
-end of this page for what was retired or superseded).
+Helium; and since 2026-12-27 all eight repositories' OpenCode Go slots (15 slots total:
+`PR_AGENT_LANE_A_KEY` in all eight repositories plus `PR_AGENT_LANE_C_KEY` in the seven
+non-NebulaLab repositories) hold two OpenCode Go keys, one per line, used strictly in order
+(primary -> backup on account failure only). No live slot holds a two-provider bundle: each
+fixed slot holds one provider (see the end of this page for what was retired or superseded).
 
 | Lane | First pass | Regular review | Later routes |
 | --- | --- | --- | --- |
-| A | None | Muse Ember 1.1 (xhigh) on Go (approved proxy on szlab) | None |
-| B | Gemini Helium (`gemini-helium`, high, 900 s, 260k diff budget) on Google (B slot, two keys in order, via szlab Mihomo; Sonnet 5.5 on Anthropic retired 2026-12-24) | DeepSeek V4.1 Flash (high, 1800 s window, 1.2M diff budget) on Go (direct on szlab, A slot) | Gemini Helium (`gemini-helium`, high, 900 s, 260k diff budget) on Google (B slot, two keys in order, via szlab Mihomo; skipped in the same round if first pass exhausted all keys' quota) |
-| C | GPT-6.2 Sol on OpenAI, high reasoning | GPT-6.1 Terra on OpenAI, high reasoning | GPT-6 Luna high on Go (A slot) |
+| A | None | Muse Ember 1.1 (xhigh) on Go (A slot, two keys in order; approved proxy on szlab) | None |
+| B | Gemini Helium (`gemini-helium`, high, 900 s, 260k diff budget) on Google (B slot, two keys in order, via szlab Mihomo; Sonnet 5.5 on Anthropic retired 2026-12-24) | DeepSeek V4.1 Flash (high, 1800 s window, 1.2M diff budget) on Go (direct on szlab, A slot, two keys in order) | Gemini Helium (`gemini-helium`, high, 900 s, 260k diff budget) on Google (B slot, two keys in order, via szlab Mihomo; skipped in the same round if first pass exhausted all keys' quota) |
+| C | GPT-6.2 Sol on OpenAI, high reasoning | GPT-6.1 Terra on OpenAI, high reasoning | GPT-6 Luna high on Go (A slot, two keys in order) |
 
 First-pass models stay on a single configured provider (defaulting to `routes[0]`, or an
 explicit `first_pass.provider` present in `lane.routes`, such as `"google"` on NebulaLab
@@ -93,21 +96,30 @@ line, used in order): Line 1 holds the dedicated 1Password Dev key
 and Line 2 holds the shared key `Google Gemini API - AI Review-40$` (account failover only,
 keeping the shared `40$` key untouched for the other seven repositories' fallback).
 `PR_AGENT_LANE_B_API_BASE` holds `https://generativelanguage.googleapis.com/v1beta`
-(replacing the 2026-12-05 Anthropic+Google version-1 JSON bundle). Lane A holds the plain
-Go key (`https://opencode.ai/zen/go/v1`), and NebulaLab's Lane B reaches Go through the
-Lane A slot just like the other seven repositories.
-Every parsed key is masked before requests or diagnostics. The slot's providers come from
-`key_slots`: one provider means a plain value (single- or multi-line), two mean a bundle
+(replacing the 2026-12-05 Anthropic+Google version-1 JSON bundle). Since 2026-12-27 Lane A
+holds two plain OpenCode Go keys, one per line, used strictly in order (base
+`https://opencode.ai/zen/go/v1`): Line 1 holds the primary 1Password Dev key
+`OpenCode Go for AI review` (`credential`) and Line 2 holds the backup key
+`opencodego for group` (`credential`, `username`: `opencode go-Mao`). NebulaLab's Lane B
+(`deepseek-v4.1-flash`) and Lane C fallback (`gpt-6-luna`) both reach Go through the Lane A
+slot, just like Lane B in the other seven repositories.
+Every parsed key is masked before requests or diagnostics, and logs and PR comments redact
+any echoed key values (longest-first, before comment truncation). The slot's providers come
+from `key_slots`: one provider means a plain value (single- or multi-line), two mean a bundle
 whose providers match exactly.
 No live repository currently uses a two-provider JSON bundle, though the bundle parser
 and validation remain implemented in the runner and tested on frozen fixtures.
 A slot whose format does not match the config disables the lanes that use it without
 echoing input. Multiline keys mean separate accounts of one provider,
-used in order — for own routes, first passes, and cross-provider fallback routes (`laterRoute`).
-The other seven repositories keep Go's key in Lanes A and C and a single-key Google slot
+used in order — for own routes (`ownStage`), first passes, and cross-provider fallback routes
+(`laterRoute`), independently per lane.
+The other seven repositories (`ptjworks/ci-central`, `ptjworks/NebulaLab-Docs`,
+`ptjworks/NebulaLab-Plugins`, `ptjworks/resume-form-assistant-plugin`,
+`ptjworks/AI-Thesis-Polisher`, `ptjworks/tools`, `TshyGO/NebulaGraph-License-Service`) hold
+the same two OpenCode Go keys in the same Line 1 -> Line 2 order in both Lanes A and C
+(15 OpenCode Go slots total across all eight repositories) and keep a single-key Google slot
 (`Google Gemini API - AI Review-40$`, base `https://generativelanguage.googleapis.com/v1beta`)
-in Lane B, all plain; their Lane B reaches Go through the Lane A slot, and they need zero
-Secret changes for the 2026-12-26 Helium upgrade.
+in Lane B, all plain; their Lane B reaches Go through the Lane A slot.
 
 Since 2026-11-10 NebulaLab's OpenAI slot holds two accounts' keys, one per line, used in order like every multi-key slot. Every PR
 starts on the first key, so one account's prompt cache serves all of them. The second key
@@ -118,6 +130,20 @@ OpenAI reports a spent balance inside an accepted stream (HTTP 200, then an `err
 `response.failed` with `insufficient_quota` / `credit_balance_exhausted`); the runner reads that
 as an account reason too. Before 2026-11-22 it did not, so when the first account ran out that
 day, every review went straight to Luna on Go without trying the second key.
+
+Since 2026-12-27 all 15 OpenCode Go slots across all eight repositories follow the exact same
+stateless sequential failover semantics: every PR and every commit starts on Key 1
+(`OpenCode Go for AI review`), and Key 2 (`opencodego for group`) is never called when Key 1
+succeeds (`· key 1/2`). Key 2 is attempted once only when Key 1 explicitly fails for an
+account reason: plan quota exhausted (`429 GoUsageLimitError` / `insufficient_quota`),
+billing/credit failure (`402`, `billing_error`, `"credit":"exhausted"` — added on 2026-12-27
+for both `opencode-go` and `openai`), authentication refused (`401`, `403` auth errors), or
+`429` rate limit. Provider-side and non-account failures (`5xx`, `403 RegionError` /
+`unsupported_country_region_territory`, timeouts/deadlines, incomplete streams, invalid
+report contract) do not switch to Key 2 (Lane B moves directly to Google `gemini-helium`).
+Both `ownStage` (Lane A, Lane B Go route, non-NebulaLab Lane C) and `laterRoute`
+cross-provider routes (NebulaLab Lane C `gpt-6-luna` via slot A) apply this sequential order
+independently per lane.
 
 ## Production cutover
 
@@ -158,21 +184,24 @@ put values in files or logs.
 ## Key rotation
 
 `scripts/set-lane-secret.ps1` writes one plain key. Before it asks for the key, it refuses
-every target whose `key_slots` entry names two providers (a bundle), a paid API alone
-(`anthropic` or `openai`), or (since 2026-12-26) a `google` slot used by a lane's
-`first_pass.provider` (`TshyGO/NebulaLab` Lane B). On the default 8-repository list it
-therefore accepts only Lane A and refuses both Lane B (NebulaLab's multi-key Google
-first-pass slot) and Lane C (NebulaLab's multi-key OpenAI slot); pass `-Repositories`
-excluding `TshyGO/NebulaLab` to update the other seven repositories' single-key Lane B
-Google slot or Lane C Go slot. (The bundle guard remains in the script and is tested on
-frozen fixtures.) `scripts/probe-provider.ps1` probes only models served by a lane's first
-route (`routes[0]`), excluding any `first_pass` configured on another provider (such as
-NebulaLab Lane B's Google `gemini-helium` first pass).
+every target whose `key_slots` entry names two providers (a bundle), a multi-account plain
+provider (`opencode-go`, `anthropic`, or `openai` — `opencode-go` added on 2026-12-27), or
+(since 2026-12-26) a `google` slot used by a lane's `first_pass.provider` (`TshyGO/NebulaLab`
+Lane B), reporting `(a multi-account slot)`. On the default 8-repository list it therefore
+refuses Lane A, Lane B, and Lane C alike. Only the seven non-NebulaLab repositories'
+single-key Lane B Google slot (`Google Gemini API - AI Review-40$`) passes when invoked with
+`-Repositories` excluding `TshyGO/NebulaLab`; all 15 OpenCode Go slots (all eight Lane A
+slots plus the seven non-NebulaLab Lane C slots), NebulaLab's Lane B Google slot, and
+NebulaLab's Lane C OpenAI slot must be rewritten whole (both keys, one per line). (The bundle
+guard remains in the script and is tested on frozen fixtures.) `scripts/probe-provider.ps1`
+probes only models served by a lane's first route (`routes[0]`), excluding any `first_pass`
+configured on another provider (such as NebulaLab Lane B's Google `gemini-helium` first pass).
 A key can sit in more than one slot, and each of them has to change:
 
 | Key | Slots |
 | --- | --- |
-| OpenCode Go | Lane A and C of the other seven repositories, and Lane A of NebulaLab (written by the script; pass `-Repositories` excluding NebulaLab for Lane C) |
+| OpenCode Go primary (1Password Dev `OpenCode Go for AI review`, `credential`) | Line 1 of `PR_AGENT_LANE_A_KEY` across all eight repositories (`ptjworks/ci-central`, `TshyGO/NebulaLab`, `ptjworks/NebulaLab-Docs`, `ptjworks/NebulaLab-Plugins`, `ptjworks/resume-form-assistant-plugin`, `ptjworks/AI-Thesis-Polisher`, `ptjworks/tools`, `TshyGO/NebulaGraph-License-Service`) and Line 1 of `PR_AGENT_LANE_C_KEY` across the seven non-NebulaLab repositories (15 slots total; refused by `scripts/set-lane-secret.ps1`; rewrite whole together with Line 2) |
+| OpenCode Go backup (1Password Dev `opencodego for group`, `credential`, `username`: `opencode go-Mao`) | Line 2 of the same 15 OpenCode Go slots (`PR_AGENT_LANE_A_KEY` in all eight repositories and `PR_AGENT_LANE_C_KEY` in the seven non-NebulaLab repositories; refused by `scripts/set-lane-secret.ps1`; rewrite whole together with Line 1) |
 | Google Gemini dedicated 100$ (1Password Dev `Google Gemini API - AI Review-100$`) | Line 1 of `TshyGO/NebulaLab` Lane B (refused by the script; rewrite whole together with Line 2) |
 | Google Gemini shared 40$ (1Password Dev `Google Gemini API - AI Review-40$`) | Lane B of the other seven repositories (written by the script with `-Repositories` excluding NebulaLab), plus Line 2 of `TshyGO/NebulaLab` Lane B (rewrite NebulaLab's Lane B whole) |
 | Anthropic | Retired (no live repository active since 2026-12-24; previously the `anthropic` entry of NebulaLab's Lane B bundle) |
@@ -180,11 +209,12 @@ A key can sit in more than one slot, and each of them has to change:
 
 Rewrite a bundle or multi-account slot whole, key and base together, from the current
 1Password values, piping them through stdin. A slot left on an old key is refused by that
-provider: an open-source Lane A or C (or NebulaLab's Lane A) publishes a diagnostic (it
-has no next route), Lane B of any repository moves from Go on to Gemini (if a Google key
-is refused in a multi-key slot, the next key in that slot is tried before failing with a
-diagnostic), NebulaLab's C moves from OpenAI on to Go with no sign in the comment status,
-and a refused key is not a spent quota, so it never opens the quota-degraded pass.
+provider: in a multi-key slot (including OpenCode Go, OpenAI, and NebulaLab's Google slot),
+the next key in that slot is tried first; only when every key in the slot is refused does an
+open-source Lane A or C (or NebulaLab's Lane A) publish a diagnostic (it has no next route),
+Lane B of any repository move from Go on to Gemini (or publish a diagnostic if Gemini's keys
+are also refused), or NebulaLab's C move from OpenAI on to Go with no sign in the comment
+status. A refused key is never a spent quota, so it never opens the quota-degraded pass.
 
 ## Validation boundary
 
@@ -239,3 +269,24 @@ two-key plain Google `PR_AGENT_LANE_B_KEY` slot (Line 1: `Google Gemini API - AI
 Line 2: `Google Gemini API - AI Review-40$`), while follow-up rounds continue on Go
 `deepseek-v4.1-flash` and reconcile Round 1's findings with the folded first-pass report
 preserved. The other seven repositories require zero Secret changes.
+
+## Rolled out on 2026-12-27 (OpenCode Go two-key sequential failover)
+
+All 15 OpenCode Go secret slots across all eight repositories (`PR_AGENT_LANE_A_KEY` in all
+eight repositories and `PR_AGENT_LANE_C_KEY` in the seven non-NebulaLab repositories) were
+upgraded to two-key sequential slots (Line 1 primary: 1Password Dev
+`OpenCode Go for AI review`, `credential`; Line 2 backup: 1Password Dev
+`opencodego for group`, `credential`, `username`: `opencode go-Mao`). In
+`review-action/src/review-runner.js`, billing/credit failures (`402`, `billing_error`,
+`"credit":"exhausted"`) are now classified as spent credit for both `opencode-go` and
+`openai` (preserving plan window/reset metadata when present); provider-side and regional
+failures (`5xx`, `403 RegionError` / `unsupported_country_region_territory`,
+timeouts/deadlines, incomplete streams, invalid report contract) stay on Key 1 without
+calling Key 2 (Lane B moves directly to Google `gemini-helium`); sequential failover runs
+independently per lane on both `ownStage` and `laterRoute` (including NebulaLab Lane C's
+borrowed-slot `gpt-6-luna`); and logs and PR comments redact echoed credentials
+(longest-first, before comment truncation). `scripts/set-lane-secret.ps1` now guards plain
+`opencode-go` slots as multi-account slots (`(a multi-account slot)`) alongside `anthropic`,
+`openai`, and first-pass `google`, so default 8-repository invocations refuse Lanes A, B, and
+C alike and only the seven non-NebulaLab single-key Lane B Google slots pass when invoked
+with `-Repositories` excluding `TshyGO/NebulaLab`.
