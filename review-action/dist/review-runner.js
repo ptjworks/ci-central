@@ -2544,7 +2544,6 @@ async function runReview({
   const runStartedAt = Date.now();
   let reviewStartedAt = runStartedAt;
   const process2 = { env };
-  const console2 = logger;
   const { setTimeout, clearTimeout } = timers;
   const pullNumber = context.payload.pull_request?.number ?? context.payload.issue?.number;
   const { owner, repo } = context.repo;
@@ -2569,7 +2568,25 @@ async function runReview({
   if (ciGateMode === "preverified" && reviewPolicy.allow_preverified_ci_gate !== true) {
     throw new Error(`Refusing ci_gate_mode=preverified for ${owner}/${repo}: review_policy.allow_preverified_ci_gate must be true.`);
   }
-  const credentialsFor = readCredentials(reviewConfig.key_slots, process2.env, maskSecret);
+  const secrets = /* @__PURE__ */ new Set();
+  const credentialsFor = readCredentials(reviewConfig.key_slots, process2.env, (key) => {
+    if (!key) return;
+    secrets.add(key);
+    maskSecret?.(key);
+  });
+  const longestFirst = [...secrets].sort((a, b) => b.length - a.length);
+  const redactKeys = (text) => {
+    text = String(text ?? "");
+    for (const key of longestFirst) text = text.replaceAll(key, "***");
+    return text;
+  };
+  const console2 = new Proxy(logger, {
+    get(target, prop) {
+      if (prop === "log") return (...args) => target.log(...args.map((arg) => typeof arg === "string" ? redactKeys(arg) : arg));
+      const value = Reflect.get(target, prop, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    }
+  });
   const slotOf = (lane, provider) => keySlotFor(reviewConfig, lane.id, provider);
   const ownProvider = (lane) => lane.routes[0].provider;
   const { data: pull } = await github.rest.pulls.get({
@@ -3315,16 +3332,21 @@ ${googleDeepReviewContract}`), model.review_lane_id, laneMode(model));
     };
   }
   function classifyFailure(response, responseText, requestError, provider, quota) {
+    if (quota) return { kind: "quota-exhausted", creditExhausted: Boolean(quota.credit) };
     const status = response?.status;
     const rawText = `${responseText || ""}
 ${requestError || ""}`;
     const text = rawText.toLowerCase();
-    const quotaExhausted = Boolean(quota) || status === 429 && (text.includes("insufficient_quota") || text.includes("usagelimiterror") || /token[- ]?plan[^\n]*quota[^\n]*(exhausted|reached)/i.test(text) || /weekly[^\n]*quota[^\n]*(exhausted|reached)/i.test(text) || /quota[^\n]*reset at/i.test(text)) || provider === "anthropic" && (status === 402 || text.includes("billing_error") || text.includes('"credit":"exhausted"')) || provider === "command-code" && status === 400 && (text.includes('"credit":"exhausted"') || /\binsufficient credits\b/.test(text)) || provider === "google" && (status === 402 || text.includes('"credit":"exhausted"'));
+    const providerFailure = status >= 500 || status === 403 && /regionerror|unsupported_country_region_territory/.test(text);
+    const planExhausted = status === 429 && (text.includes("insufficient_quota") || text.includes("usagelimiterror") || /token[- ]?plan[^\n]*quota[^\n]*(exhausted|reached)/i.test(text) || /weekly[^\n]*quota[^\n]*(exhausted|reached)/i.test(text) || /quota[^\n]*reset at/i.test(text));
+    const creditExhausted = status >= 400 && status < 500 && (["anthropic", "opencode-go", "openai"].includes(provider) && (status === 402 || text.includes("billing_error") || text.includes('"credit":"exhausted"')) || provider === "command-code" && status === 400 && (text.includes('"credit":"exhausted"') || /\binsufficient credits\b/.test(text)) || provider === "google" && (status === 402 || text.includes('"credit":"exhausted"')));
     const authenticationFailed = status === 401 || status === 403 && /(invalid[_ -]?api[_ -]?key|authentication|unauthori[sz]ed)/i.test(text);
     const gatewayBlocked = /^\s*(<!doctype html|<html\b)/i.test(responseText || "") || !response?.ok && text.includes("\u9A8C\u8BC1\u5931\u8D25");
     const endpointUnavailable = !response && /fetch failed|enotfound|eai_again|getaddrinfo|econnrefused|certificate|\btls\b/i.test(text);
-    if (quotaExhausted) return { kind: "quota-exhausted" };
-    if (authenticationFailed) return { kind: "authentication-failed" };
+    if (!providerFailure) {
+      if (planExhausted || creditExhausted) return { kind: "quota-exhausted", creditExhausted: creditExhausted && !planExhausted };
+      if (authenticationFailed) return { kind: "authentication-failed" };
+    }
     if (gatewayBlocked) return { kind: "gateway-blocked" };
     if (endpointUnavailable) return { kind: "endpoint-unavailable" };
     return { kind: "model-or-upstream-failure" };
@@ -3465,12 +3487,14 @@ ${requestError || ""}`;
     const failure = classifyFailure(response, responseText, requestError, route.provider, quota);
     const usable = response?.ok && !requestError && failure.kind !== "gateway-blocked";
     if (!usable && failure.kind === "quota-exhausted") {
-      quota ??= ["anthropic", "google"].includes(route.provider) || route.provider === "command-code" && response?.status === 400 ? { credit: true } : {};
+      quota ??= failure.creditExhausted || ["anthropic", "google"].includes(route.provider) ? { credit: true } : {};
+    } else {
+      quota = null;
     }
     const elapsedMs = Date.now() - startedAt;
     console2.log(`[Lane ${lane.id}/${route.modelId}] attempt ${attempt} elapsed_ms=${elapsedMs} status=${response?.status ?? httpStatus ?? "request failed"} error_code=${errorCode || "none"}${usable ? "" : ` unserved=${unserved}`}`);
     if (!usable) {
-      console2.log(`[Lane ${lane.id}/${route.modelId}] provider=${route.provider} protocol=${protocolOf(lane, model)} failed: ${(responseText || requestError || "").slice(0, 1e3)}`);
+      console2.log(`[Lane ${lane.id}/${route.modelId}] provider=${route.provider} protocol=${protocolOf(lane, model)} failed: ${redactKeys(responseText || requestError || "").slice(0, 1e3)}`);
     }
     return {
       response,
@@ -3484,7 +3508,7 @@ ${requestError || ""}`;
       localDeadline,
       elapsedMs,
       errorCode,
-      quota: usable ? null : quota,
+      quota,
       windowMs,
       slowChars: usable ? null : slowChars,
       legacy,
@@ -3989,7 +4013,7 @@ ${requestError || ""}`;
     const isServerSide = typeof status === "number" && status >= 500;
     const stoppedSummary = `Review attempts did not produce a usable response. Tried: ${tried.join("; ")}.`;
     const fence = "```";
-    const snippet = failText.replace(/`/g, "'").slice(0, 600);
+    const snippet = redactKeys(failText).replace(/`/g, "'").slice(0, 600);
     const quotaHeadlines = quotaNotes.map((note) => note.headline).join("\uFF1B");
     const primaryQuota = primaryHadQuota && !primaryNonQuota;
     const fallbackOnlyQuota = quotaNotes.every((note) => note.provider !== first.provider);
@@ -4302,7 +4326,7 @@ ${fence}
       "",
       "</details>"
     ] : [];
-    const mainReview = withoutFirstPassMarkers(review);
+    const mainReview = redactKeys(withoutFirstPassMarkers(review));
     const compose = (main, carriedContent) => [
       `<!-- ai-pr-review-bot:lane-${lane.id} -->`,
       `<!-- ai-pr-review-evidence:v2 lane=${lane.id} head=${reviewHeadSha} workflow=${workflowSha} status=${status} -->`,
@@ -4320,7 +4344,7 @@ ${fence}
       ...carried(carriedContent)
     ].join("\n");
     const foldedNote = "> \u9996\u5BA1\u5185\u5BB9\u8FC7\u957F\uFF0C\u672C\u6B21\u66F4\u65B0\u672A\u5C55\u5F00\uFF1B\u53EF\u5728\u672C\u8BC4\u8BBA\u7684\u7F16\u8F91\u5386\u53F2\u4E2D\u67E5\u770B\u3002";
-    let body = compose(mainReview, prior?.review);
+    let body = compose(mainReview, prior ? redactKeys(prior.review) : void 0);
     if (prior && body.length > 65e3) body = compose(mainReview, foldedNote);
     if (body.length > 65e3) {
       const keep = Math.max(0, mainReview.length - (body.length - 64e3));

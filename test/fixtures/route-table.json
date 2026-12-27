@@ -4,34 +4,81 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
+    "tried": null,
+    "action": null
+   }
+  }
+ },
+ "TshyGO__NebulaGraph-License-Service :: go-key1-quota": {
+  "error": null,
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
+    "banners": [
+     "> ℹ️ Lane A 的第 1 把 key 未能服务（套餐用量上限已用完），本条 review 由同一模型经同一 Secret 槽位的第 2 把 key 生成。"
+    ],
+    "footer": "Lane A: muse-ember-1.1 · key 2/2",
+    "tried": null,
+    "action": null
+   },
+   "B": {
+    "attempts": [
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
+    "banners": [
+     "> ℹ️ Lane B 的第 1 把 key 未能服务（套餐用量上限已用完），本条 review 由同一模型经同一 Secret 槽位的第 2 把 key 生成。"
+    ],
+    "footer": "Lane B: deepseek-v4.1-flash · key 2/2",
+    "tried": null,
+    "action": null
+   },
+   "C": {
+    "attempts": [
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane C · Step 5",
+    "banners": [
+     "> ℹ️ Lane C 的第 1 把 key 未能服务（套餐用量上限已用完），本条 review 由同一模型经同一 Secret 槽位的第 2 把 key 生成。"
+    ],
+    "footer": "Lane C: step-5 · key 2/2",
     "tried": null,
     "action": null
    }
@@ -42,7 +89,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -50,12 +98,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "valid",
@@ -69,7 +118,8 @@
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -77,7 +127,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -87,18 +137,18 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 503 (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
      "google gemini-helium gemini-key"
     ],
     "status": "valid",
@@ -112,13 +162,13 @@
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 503 (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    }
   }
@@ -128,18 +178,20 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 401 (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 401 (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 401 (1 attempt(s))",
     "action": "Action needed: repair Lane A credentials or authentication configuration."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "valid",
@@ -153,13 +205,14 @@
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 401 (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 401 (1 attempt(s)); step-5 (key 2/2) -> HTTP 401 (1 attempt(s))",
     "action": "Action needed: repair Lane C credentials or authentication configuration."
    }
   }
@@ -169,34 +222,34 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
     "tried": null,
     "action": null
    }
@@ -207,34 +260,34 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
     "tried": null,
     "action": null
    }
@@ -245,34 +298,34 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
     "tried": null,
     "action": null
    }
@@ -283,7 +336,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -291,12 +345,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "valid",
@@ -310,7 +365,8 @@
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -318,7 +374,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -328,36 +384,36 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 503 (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
      "google gemini-helium gemini-key"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
     "footer": "Lane B: deepseek-v4.1-flash",
-    "tried": "deepseek-v4.1-flash -> HTTP 503 (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 503 (1 attempt(s))",
+    "tried": "deepseek-v4.1-flash (key 1/2) -> HTTP 503 (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 503 (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    }
   }
@@ -367,7 +423,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -375,12 +432,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "diagnostic",
@@ -389,12 +447,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
     ],
     "footer": "Lane B: deepseek-v4.1-flash",
-    "tried": "deepseek-v4.1-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 402, google credit balance exhausted (1 attempt(s))",
+    "tried": "deepseek-v4.1-flash (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 402, google credit balance exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -402,7 +461,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -412,7 +471,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -420,12 +480,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "diagnostic",
@@ -434,12 +495,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane B: deepseek-v4.1-flash",
-    "tried": "deepseek-v4.1-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 503 (1 attempt(s))",
+    "tried": "deepseek-v4.1-flash (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -447,7 +509,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -457,7 +519,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -465,12 +528,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "diagnostic",
@@ -479,12 +543,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
     ],
     "footer": "Lane B: deepseek-v4.1-flash",
-    "tried": "deepseek-v4.1-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 402, google credit balance exhausted (1 attempt(s))",
+    "tried": "deepseek-v4.1-flash (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 402, google credit balance exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -492,7 +557,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -502,34 +567,34 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
     "tried": null,
     "action": null
    }
@@ -540,12 +605,57 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
+    "tried": null,
+    "action": null
+   },
+   "B": {
+    "attempts": [
+     "google gemini-helium gemini-key"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · Gemini Helium · 首审",
+    "banners": [
+     "> ℹ️ 这是本 PR 的首次审核，由 `Gemini Helium` 完成；后续提交由 `DeepSeek V4.1 Flash` 审核，本条首审会折叠保留在评论底部。"
+    ],
+    "footer": "Lane B: gemini-helium (first pass) · key 1/2",
+    "tried": null,
+    "action": null
+   },
+   "C": {
+    "attempts": [
+     "openai gpt-6.2-sol oai-key-1"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane C · GPT-6.2 Sol · 首审",
+    "banners": [
+     "> ℹ️ 这是本 PR 的首次审核，由 `GPT-6.2 Sol` 完成；后续提交由 `GPT-6.1 Terra` 审核，本条首审会折叠保留在评论底部。"
+    ],
+    "footer": "Lane C: gpt-6.2-sol (first pass) · key 1/2",
+    "tried": null,
+    "action": null
+   }
+  }
+ },
+ "TshyGO__NebulaLab :: go-key1-quota": {
+  "error": null,
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
+    "banners": [
+     "> ℹ️ Lane A 的第 1 把 key 未能服务（套餐用量上限已用完），本条 review 由同一模型经同一 Secret 槽位的第 2 把 key 生成。"
+    ],
+    "footer": "Lane A: muse-ember-1.1 · key 2/2",
     "tried": null,
     "action": null
    },
@@ -582,7 +692,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -590,7 +701,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -626,13 +737,13 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 503 (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
@@ -668,13 +779,14 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 401 (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 401 (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 401 (1 attempt(s))",
     "action": "Action needed: repair Lane A credentials or authentication configuration."
    },
    "B": {
@@ -710,12 +822,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
@@ -752,12 +864,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
@@ -796,12 +908,12 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
@@ -823,7 +935,7 @@
      "openai gpt-6.2-sol oai-key-1",
      "openai gpt-6.2-sol oai-key-2",
      "openai gpt-6.1-terra oai-key-1",
-     "opencode-go gpt-6-luna go-key"
+     "opencode-go gpt-6-luna go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · GPT-6 Luna",
@@ -831,7 +943,7 @@
      "> ℹ️ Lane C 的 `GPT-6.1 Terra` 在 `openai` 上未产生可用审核（套餐用量上限已用完），本条 review 由兜底模型 `GPT-6 Luna` 经 `opencode-go`（Lane A 的固定 Secret 槽位）生成。",
      "> ℹ️ 首审模型 `GPT-6.2 Sol` 因额度或余额用完未能完成；6 小时内的自动轮次不再请求首审，按常规计划审核，评论 `/review` 可随时重试。"
     ],
-    "footer": "Lane C: gpt-6-luna via opencode-go (gpt-6.1-terra on openai unavailable)",
+    "footer": "Lane C: gpt-6-luna via opencode-go (gpt-6.1-terra on openai unavailable) · key 1/2",
     "tried": null,
     "action": null
    }
@@ -842,7 +954,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -850,7 +963,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
@@ -888,39 +1001,39 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 503 (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
     "attempts": [
      "google gemini-helium gemini-key",
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
      "google gemini-helium gemini-key"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
     "footer": "Lane B: deepseek-v4.1-flash",
-    "tried": "gemini-helium (key 1/2) -> HTTP 503 (1 attempt(s)); deepseek-v4.1-flash -> HTTP 503 (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium (key 1/2) -> HTTP 503 (1 attempt(s))",
+    "tried": "gemini-helium (key 1/2) -> HTTP 503 (1 attempt(s)); deepseek-v4.1-flash (key 1/2) -> HTTP 503 (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "C": {
     "attempts": [
      "openai gpt-6.2-sol oai-key-1",
      "openai gpt-6.1-terra oai-key-1",
-     "opencode-go gpt-6-luna go-key"
+     "opencode-go gpt-6-luna go-key-1"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · GPT-6.1 Terra",
     "banners": [],
     "footer": "Lane C: gpt-6.1-terra",
-    "tried": "gpt-6.2-sol (key 1/2) -> HTTP 503 (1 attempt(s)); gpt-6.1-terra (key 1/2) -> HTTP 503 (1 attempt(s)); gpt-6.1-terra via opencode-go gpt-6-luna -> HTTP 503 (1 attempt(s))",
+    "tried": "gpt-6.2-sol (key 1/2) -> HTTP 503 (1 attempt(s)); gpt-6.1-terra (key 1/2) -> HTTP 503 (1 attempt(s)); gpt-6.1-terra via opencode-go gpt-6-luna (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    }
   }
@@ -930,7 +1043,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -938,14 +1052,15 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
      "google gemini-helium gemini-key",
      "google gemini-helium gemini-key-2",
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
@@ -954,7 +1069,7 @@
      "> ⛔ 额度用尽，不是限流：`google` 的 API 余额已用完（等待下一次赠送额度或充值）；`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane B: deepseek-v4.1-flash",
-    "tried": "gemini-helium (key 1/2) -> HTTP 402, google credit balance exhausted (1 attempt(s)); gemini-helium (key 2/2) -> HTTP 402, google credit balance exhausted (1 attempt(s)); deepseek-v4.1-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "gemini-helium (key 1/2) -> HTTP 402, google credit balance exhausted (1 attempt(s)); gemini-helium (key 2/2) -> HTTP 402, google credit balance exhausted (1 attempt(s)); deepseek-v4.1-flash (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the google API credit balance is exhausted; the opencode-go plan quota is exhausted (plan usage limit). Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
    },
    "C": {
@@ -962,7 +1077,8 @@
      "openai gpt-6.2-sol oai-key-1",
      "openai gpt-6.2-sol oai-key-2",
      "openai gpt-6.1-terra oai-key-1",
-     "opencode-go gpt-6-luna go-key"
+     "opencode-go gpt-6-luna go-key-1",
+     "opencode-go gpt-6-luna go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · GPT-6.1 Terra",
@@ -971,7 +1087,7 @@
      "> ⛔ 额度用尽，不是限流：`openai` 的套餐用量上限已用完（供应商未给出重置时间）；`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: gpt-6.1-terra",
-    "tried": "gpt-6.2-sol (key 1/2) -> HTTP 429, openai plan usage limit exhausted (1 attempt(s)); gpt-6.2-sol (key 2/2) -> HTTP 429, openai plan usage limit exhausted (1 attempt(s)); gpt-6.1-terra (key 1/2) -> HTTP 429, openai plan usage limit exhausted (1 attempt(s)); gpt-6.1-terra via opencode-go gpt-6-luna -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "gpt-6.2-sol (key 1/2) -> HTTP 429, openai plan usage limit exhausted (1 attempt(s)); gpt-6.2-sol (key 2/2) -> HTTP 429, openai plan usage limit exhausted (1 attempt(s)); gpt-6.1-terra (key 1/2) -> HTTP 429, openai plan usage limit exhausted (1 attempt(s)); gpt-6.1-terra via opencode-go gpt-6-luna (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); gpt-6.1-terra via opencode-go gpt-6-luna (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the openai plan quota is exhausted (plan usage limit); the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -981,7 +1097,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -989,13 +1106,14 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
      "google gemini-helium gemini-key",
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "diagnostic",
@@ -1004,7 +1122,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane B: deepseek-v4.1-flash",
-    "tried": "gemini-helium (key 1/2) -> HTTP 503 (1 attempt(s)); deepseek-v4.1-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium (key 1/2) -> HTTP 503 (1 attempt(s))",
+    "tried": "gemini-helium (key 1/2) -> HTTP 503 (1 attempt(s)); deepseek-v4.1-flash (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "C": {
@@ -1027,7 +1145,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -1035,14 +1154,15 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
      "google gemini-helium gemini-key",
      "google gemini-helium gemini-key-2",
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
@@ -1051,7 +1171,7 @@
      "> ⛔ 额度用尽，不是限流：`google` 的 API 余额已用完（等待下一次赠送额度或充值）；`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane B: deepseek-v4.1-flash",
-    "tried": "gemini-helium (key 1/2) -> HTTP 402, google credit balance exhausted (1 attempt(s)); gemini-helium (key 2/2) -> HTTP 402, google credit balance exhausted (1 attempt(s)); deepseek-v4.1-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "gemini-helium (key 1/2) -> HTTP 402, google credit balance exhausted (1 attempt(s)); gemini-helium (key 2/2) -> HTTP 402, google credit balance exhausted (1 attempt(s)); deepseek-v4.1-flash (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the google API credit balance is exhausted; the opencode-go plan quota is exhausted (plan usage limit). Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
    },
    "C": {
@@ -1074,24 +1194,24 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
      "google gemini-helium gemini-key",
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
@@ -1114,34 +1234,81 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
+    "tried": null,
+    "action": null
+   }
+  }
+ },
+ "ptjworks__AI-Thesis-Polisher :: go-key1-quota": {
+  "error": null,
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
+    "banners": [
+     "> ℹ️ Lane A 的第 1 把 key 未能服务（套餐用量上限已用完），本条 review 由同一模型经同一 Secret 槽位的第 2 把 key 生成。"
+    ],
+    "footer": "Lane A: muse-ember-1.1 · key 2/2",
+    "tried": null,
+    "action": null
+   },
+   "B": {
+    "attempts": [
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
+    "banners": [
+     "> ℹ️ Lane B 的第 1 把 key 未能服务（套餐用量上限已用完），本条 review 由同一模型经同一 Secret 槽位的第 2 把 key 生成。"
+    ],
+    "footer": "Lane B: deepseek-v4.1-flash · key 2/2",
+    "tried": null,
+    "action": null
+   },
+   "C": {
+    "attempts": [
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane C · Step 5",
+    "banners": [
+     "> ℹ️ Lane C 的第 1 把 key 未能服务（套餐用量上限已用完），本条 review 由同一模型经同一 Secret 槽位的第 2 把 key 生成。"
+    ],
+    "footer": "Lane C: step-5 · key 2/2",
     "tried": null,
     "action": null
    }
@@ -1152,7 +1319,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -1160,12 +1328,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "valid",
@@ -1179,7 +1348,8 @@
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -1187,7 +1357,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -1197,18 +1367,18 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 503 (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
      "google gemini-helium gemini-key"
     ],
     "status": "valid",
@@ -1222,13 +1392,13 @@
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 503 (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    }
   }
@@ -1238,18 +1408,20 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 401 (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 401 (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 401 (1 attempt(s))",
     "action": "Action needed: repair Lane A credentials or authentication configuration."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "valid",
@@ -1263,13 +1435,14 @@
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 401 (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 401 (1 attempt(s)); step-5 (key 2/2) -> HTTP 401 (1 attempt(s))",
     "action": "Action needed: repair Lane C credentials or authentication configuration."
    }
   }
@@ -1279,34 +1452,34 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
     "tried": null,
     "action": null
    }
@@ -1317,34 +1490,34 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
     "tried": null,
     "action": null
    }
@@ -1355,34 +1528,34 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
     "tried": null,
     "action": null
    }
@@ -1393,7 +1566,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -1401,12 +1575,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "valid",
@@ -1420,7 +1595,8 @@
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -1428,7 +1604,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -1438,36 +1614,36 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 503 (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
      "google gemini-helium gemini-key"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
     "footer": "Lane B: deepseek-v4.1-flash",
-    "tried": "deepseek-v4.1-flash -> HTTP 503 (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 503 (1 attempt(s))",
+    "tried": "deepseek-v4.1-flash (key 1/2) -> HTTP 503 (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 503 (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    }
   }
@@ -1477,7 +1653,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -1485,12 +1662,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "diagnostic",
@@ -1499,12 +1677,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
     ],
     "footer": "Lane B: deepseek-v4.1-flash",
-    "tried": "deepseek-v4.1-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 402, google credit balance exhausted (1 attempt(s))",
+    "tried": "deepseek-v4.1-flash (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 402, google credit balance exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -1512,7 +1691,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -1522,7 +1701,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -1530,12 +1710,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "diagnostic",
@@ -1544,12 +1725,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane B: deepseek-v4.1-flash",
-    "tried": "deepseek-v4.1-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 503 (1 attempt(s))",
+    "tried": "deepseek-v4.1-flash (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -1557,7 +1739,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -1567,7 +1749,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -1575,12 +1758,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "diagnostic",
@@ -1589,12 +1773,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
     ],
     "footer": "Lane B: deepseek-v4.1-flash",
-    "tried": "deepseek-v4.1-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 402, google credit balance exhausted (1 attempt(s))",
+    "tried": "deepseek-v4.1-flash (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 402, google credit balance exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -1602,7 +1787,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -1612,34 +1797,34 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
     "tried": null,
     "action": null
    }
@@ -1650,34 +1835,81 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
+    "tried": null,
+    "action": null
+   }
+  }
+ },
+ "ptjworks__NebulaLab-Docs :: go-key1-quota": {
+  "error": null,
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
+    "banners": [
+     "> ℹ️ Lane A 的第 1 把 key 未能服务（套餐用量上限已用完），本条 review 由同一模型经同一 Secret 槽位的第 2 把 key 生成。"
+    ],
+    "footer": "Lane A: muse-ember-1.1 · key 2/2",
+    "tried": null,
+    "action": null
+   },
+   "B": {
+    "attempts": [
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
+    "banners": [
+     "> ℹ️ Lane B 的第 1 把 key 未能服务（套餐用量上限已用完），本条 review 由同一模型经同一 Secret 槽位的第 2 把 key 生成。"
+    ],
+    "footer": "Lane B: deepseek-v4.1-flash · key 2/2",
+    "tried": null,
+    "action": null
+   },
+   "C": {
+    "attempts": [
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane C · Step 5",
+    "banners": [
+     "> ℹ️ Lane C 的第 1 把 key 未能服务（套餐用量上限已用完），本条 review 由同一模型经同一 Secret 槽位的第 2 把 key 生成。"
+    ],
+    "footer": "Lane C: step-5 · key 2/2",
     "tried": null,
     "action": null
    }
@@ -1688,7 +1920,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -1696,12 +1929,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "valid",
@@ -1715,7 +1949,8 @@
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -1723,7 +1958,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -1733,18 +1968,18 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 503 (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
      "google gemini-helium gemini-key"
     ],
     "status": "valid",
@@ -1758,13 +1993,13 @@
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 503 (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    }
   }
@@ -1774,18 +2009,20 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 401 (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 401 (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 401 (1 attempt(s))",
     "action": "Action needed: repair Lane A credentials or authentication configuration."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "valid",
@@ -1799,13 +2036,14 @@
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 401 (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 401 (1 attempt(s)); step-5 (key 2/2) -> HTTP 401 (1 attempt(s))",
     "action": "Action needed: repair Lane C credentials or authentication configuration."
    }
   }
@@ -1815,34 +2053,34 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
     "tried": null,
     "action": null
    }
@@ -1853,34 +2091,34 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
     "tried": null,
     "action": null
    }
@@ -1891,34 +2129,34 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
     "tried": null,
     "action": null
    }
@@ -1929,7 +2167,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -1937,12 +2176,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "valid",
@@ -1956,7 +2196,8 @@
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -1964,7 +2205,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -1974,36 +2215,36 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 503 (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
      "google gemini-helium gemini-key"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
     "footer": "Lane B: deepseek-v4.1-flash",
-    "tried": "deepseek-v4.1-flash -> HTTP 503 (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 503 (1 attempt(s))",
+    "tried": "deepseek-v4.1-flash (key 1/2) -> HTTP 503 (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 503 (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    }
   }
@@ -2013,7 +2254,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -2021,12 +2263,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "diagnostic",
@@ -2035,12 +2278,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
     ],
     "footer": "Lane B: deepseek-v4.1-flash",
-    "tried": "deepseek-v4.1-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 402, google credit balance exhausted (1 attempt(s))",
+    "tried": "deepseek-v4.1-flash (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 402, google credit balance exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -2048,7 +2292,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -2058,7 +2302,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -2066,12 +2311,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "diagnostic",
@@ -2080,12 +2326,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane B: deepseek-v4.1-flash",
-    "tried": "deepseek-v4.1-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 503 (1 attempt(s))",
+    "tried": "deepseek-v4.1-flash (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -2093,7 +2340,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -2103,7 +2350,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -2111,12 +2359,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "diagnostic",
@@ -2125,12 +2374,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
     ],
     "footer": "Lane B: deepseek-v4.1-flash",
-    "tried": "deepseek-v4.1-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 402, google credit balance exhausted (1 attempt(s))",
+    "tried": "deepseek-v4.1-flash (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 402, google credit balance exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -2138,7 +2388,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -2148,34 +2398,34 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
     "tried": null,
     "action": null
    }
@@ -2186,34 +2436,81 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
+    "tried": null,
+    "action": null
+   }
+  }
+ },
+ "ptjworks__NebulaLab-Plugins :: go-key1-quota": {
+  "error": null,
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
+    "banners": [
+     "> ℹ️ Lane A 的第 1 把 key 未能服务（套餐用量上限已用完），本条 review 由同一模型经同一 Secret 槽位的第 2 把 key 生成。"
+    ],
+    "footer": "Lane A: muse-ember-1.1 · key 2/2",
+    "tried": null,
+    "action": null
+   },
+   "B": {
+    "attempts": [
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
+    "banners": [
+     "> ℹ️ Lane B 的第 1 把 key 未能服务（套餐用量上限已用完），本条 review 由同一模型经同一 Secret 槽位的第 2 把 key 生成。"
+    ],
+    "footer": "Lane B: deepseek-v4.1-flash · key 2/2",
+    "tried": null,
+    "action": null
+   },
+   "C": {
+    "attempts": [
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane C · Step 5",
+    "banners": [
+     "> ℹ️ Lane C 的第 1 把 key 未能服务（套餐用量上限已用完），本条 review 由同一模型经同一 Secret 槽位的第 2 把 key 生成。"
+    ],
+    "footer": "Lane C: step-5 · key 2/2",
     "tried": null,
     "action": null
    }
@@ -2224,7 +2521,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -2232,12 +2530,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "valid",
@@ -2251,7 +2550,8 @@
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -2259,7 +2559,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -2269,18 +2569,18 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 503 (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
      "google gemini-helium gemini-key"
     ],
     "status": "valid",
@@ -2294,13 +2594,13 @@
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 503 (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    }
   }
@@ -2310,18 +2610,20 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 401 (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 401 (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 401 (1 attempt(s))",
     "action": "Action needed: repair Lane A credentials or authentication configuration."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "valid",
@@ -2335,13 +2637,14 @@
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 401 (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 401 (1 attempt(s)); step-5 (key 2/2) -> HTTP 401 (1 attempt(s))",
     "action": "Action needed: repair Lane C credentials or authentication configuration."
    }
   }
@@ -2351,34 +2654,34 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
     "tried": null,
     "action": null
    }
@@ -2389,34 +2692,34 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
     "tried": null,
     "action": null
    }
@@ -2427,34 +2730,34 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
     "tried": null,
     "action": null
    }
@@ -2465,7 +2768,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -2473,12 +2777,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "valid",
@@ -2492,7 +2797,8 @@
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -2500,7 +2806,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -2510,36 +2816,36 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 503 (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
      "google gemini-helium gemini-key"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
     "footer": "Lane B: deepseek-v4.1-flash",
-    "tried": "deepseek-v4.1-flash -> HTTP 503 (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 503 (1 attempt(s))",
+    "tried": "deepseek-v4.1-flash (key 1/2) -> HTTP 503 (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 503 (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    }
   }
@@ -2549,7 +2855,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -2557,12 +2864,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "diagnostic",
@@ -2571,12 +2879,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
     ],
     "footer": "Lane B: deepseek-v4.1-flash",
-    "tried": "deepseek-v4.1-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 402, google credit balance exhausted (1 attempt(s))",
+    "tried": "deepseek-v4.1-flash (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 402, google credit balance exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -2584,7 +2893,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -2594,7 +2903,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -2602,12 +2912,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "diagnostic",
@@ -2616,12 +2927,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane B: deepseek-v4.1-flash",
-    "tried": "deepseek-v4.1-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 503 (1 attempt(s))",
+    "tried": "deepseek-v4.1-flash (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -2629,7 +2941,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -2639,7 +2951,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -2647,12 +2960,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "diagnostic",
@@ -2661,12 +2975,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
     ],
     "footer": "Lane B: deepseek-v4.1-flash",
-    "tried": "deepseek-v4.1-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 402, google credit balance exhausted (1 attempt(s))",
+    "tried": "deepseek-v4.1-flash (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 402, google credit balance exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -2674,7 +2989,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -2684,34 +2999,34 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
     "tried": null,
     "action": null
    }
@@ -2722,34 +3037,81 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
+    "tried": null,
+    "action": null
+   }
+  }
+ },
+ "ptjworks__ci-central :: go-key1-quota": {
+  "error": null,
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
+    "banners": [
+     "> ℹ️ Lane A 的第 1 把 key 未能服务（套餐用量上限已用完），本条 review 由同一模型经同一 Secret 槽位的第 2 把 key 生成。"
+    ],
+    "footer": "Lane A: muse-ember-1.1 · key 2/2",
+    "tried": null,
+    "action": null
+   },
+   "B": {
+    "attempts": [
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
+    "banners": [
+     "> ℹ️ Lane B 的第 1 把 key 未能服务（套餐用量上限已用完），本条 review 由同一模型经同一 Secret 槽位的第 2 把 key 生成。"
+    ],
+    "footer": "Lane B: deepseek-v4.1-flash · key 2/2",
+    "tried": null,
+    "action": null
+   },
+   "C": {
+    "attempts": [
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane C · Step 5",
+    "banners": [
+     "> ℹ️ Lane C 的第 1 把 key 未能服务（套餐用量上限已用完），本条 review 由同一模型经同一 Secret 槽位的第 2 把 key 生成。"
+    ],
+    "footer": "Lane C: step-5 · key 2/2",
     "tried": null,
     "action": null
    }
@@ -2760,7 +3122,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -2768,12 +3131,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "valid",
@@ -2787,7 +3151,8 @@
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -2795,7 +3160,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -2805,18 +3170,18 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 503 (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
      "google gemini-helium gemini-key"
     ],
     "status": "valid",
@@ -2830,13 +3195,13 @@
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 503 (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    }
   }
@@ -2846,18 +3211,20 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 401 (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 401 (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 401 (1 attempt(s))",
     "action": "Action needed: repair Lane A credentials or authentication configuration."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "valid",
@@ -2871,13 +3238,14 @@
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 401 (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 401 (1 attempt(s)); step-5 (key 2/2) -> HTTP 401 (1 attempt(s))",
     "action": "Action needed: repair Lane C credentials or authentication configuration."
    }
   }
@@ -2887,34 +3255,34 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
     "tried": null,
     "action": null
    }
@@ -2925,34 +3293,34 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
     "tried": null,
     "action": null
    }
@@ -2963,34 +3331,34 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
     "tried": null,
     "action": null
    }
@@ -3001,7 +3369,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -3009,12 +3378,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "valid",
@@ -3028,7 +3398,8 @@
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -3036,7 +3407,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -3046,36 +3417,36 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 503 (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
      "google gemini-helium gemini-key"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
     "footer": "Lane B: deepseek-v4.1-flash",
-    "tried": "deepseek-v4.1-flash -> HTTP 503 (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 503 (1 attempt(s))",
+    "tried": "deepseek-v4.1-flash (key 1/2) -> HTTP 503 (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 503 (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    }
   }
@@ -3085,7 +3456,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -3093,12 +3465,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "diagnostic",
@@ -3107,12 +3480,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
     ],
     "footer": "Lane B: deepseek-v4.1-flash",
-    "tried": "deepseek-v4.1-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 402, google credit balance exhausted (1 attempt(s))",
+    "tried": "deepseek-v4.1-flash (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 402, google credit balance exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -3120,7 +3494,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -3130,7 +3504,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -3138,12 +3513,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "diagnostic",
@@ -3152,12 +3528,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane B: deepseek-v4.1-flash",
-    "tried": "deepseek-v4.1-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 503 (1 attempt(s))",
+    "tried": "deepseek-v4.1-flash (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -3165,7 +3542,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -3175,7 +3552,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -3183,12 +3561,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "diagnostic",
@@ -3197,12 +3576,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
     ],
     "footer": "Lane B: deepseek-v4.1-flash",
-    "tried": "deepseek-v4.1-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 402, google credit balance exhausted (1 attempt(s))",
+    "tried": "deepseek-v4.1-flash (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 402, google credit balance exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -3210,7 +3590,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -3220,34 +3600,34 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
     "tried": null,
     "action": null
    }
@@ -3258,34 +3638,81 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
+    "tried": null,
+    "action": null
+   }
+  }
+ },
+ "ptjworks__resume-form-assistant-plugin :: go-key1-quota": {
+  "error": null,
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
+    "banners": [
+     "> ℹ️ Lane A 的第 1 把 key 未能服务（套餐用量上限已用完），本条 review 由同一模型经同一 Secret 槽位的第 2 把 key 生成。"
+    ],
+    "footer": "Lane A: muse-ember-1.1 · key 2/2",
+    "tried": null,
+    "action": null
+   },
+   "B": {
+    "attempts": [
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
+    "banners": [
+     "> ℹ️ Lane B 的第 1 把 key 未能服务（套餐用量上限已用完），本条 review 由同一模型经同一 Secret 槽位的第 2 把 key 生成。"
+    ],
+    "footer": "Lane B: deepseek-v4.1-flash · key 2/2",
+    "tried": null,
+    "action": null
+   },
+   "C": {
+    "attempts": [
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane C · Step 5",
+    "banners": [
+     "> ℹ️ Lane C 的第 1 把 key 未能服务（套餐用量上限已用完），本条 review 由同一模型经同一 Secret 槽位的第 2 把 key 生成。"
+    ],
+    "footer": "Lane C: step-5 · key 2/2",
     "tried": null,
     "action": null
    }
@@ -3296,7 +3723,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -3304,12 +3732,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "valid",
@@ -3323,7 +3752,8 @@
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -3331,7 +3761,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -3341,18 +3771,18 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 503 (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
      "google gemini-helium gemini-key"
     ],
     "status": "valid",
@@ -3366,13 +3796,13 @@
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 503 (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    }
   }
@@ -3382,18 +3812,20 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 401 (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 401 (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 401 (1 attempt(s))",
     "action": "Action needed: repair Lane A credentials or authentication configuration."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "valid",
@@ -3407,13 +3839,14 @@
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 401 (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 401 (1 attempt(s)); step-5 (key 2/2) -> HTTP 401 (1 attempt(s))",
     "action": "Action needed: repair Lane C credentials or authentication configuration."
    }
   }
@@ -3423,34 +3856,34 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
     "tried": null,
     "action": null
    }
@@ -3461,34 +3894,34 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
     "tried": null,
     "action": null
    }
@@ -3499,34 +3932,34 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
     "tried": null,
     "action": null
    }
@@ -3537,7 +3970,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -3545,12 +3979,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "valid",
@@ -3564,7 +3999,8 @@
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -3572,7 +4008,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -3582,36 +4018,36 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 503 (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
      "google gemini-helium gemini-key"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
     "footer": "Lane B: deepseek-v4.1-flash",
-    "tried": "deepseek-v4.1-flash -> HTTP 503 (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 503 (1 attempt(s))",
+    "tried": "deepseek-v4.1-flash (key 1/2) -> HTTP 503 (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 503 (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    }
   }
@@ -3621,7 +4057,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -3629,12 +4066,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "diagnostic",
@@ -3643,12 +4081,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
     ],
     "footer": "Lane B: deepseek-v4.1-flash",
-    "tried": "deepseek-v4.1-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 402, google credit balance exhausted (1 attempt(s))",
+    "tried": "deepseek-v4.1-flash (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 402, google credit balance exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -3656,7 +4095,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -3666,7 +4105,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -3674,12 +4114,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "diagnostic",
@@ -3688,12 +4129,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane B: deepseek-v4.1-flash",
-    "tried": "deepseek-v4.1-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 503 (1 attempt(s))",
+    "tried": "deepseek-v4.1-flash (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -3701,7 +4143,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -3711,7 +4153,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -3719,12 +4162,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "diagnostic",
@@ -3733,12 +4177,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
     ],
     "footer": "Lane B: deepseek-v4.1-flash",
-    "tried": "deepseek-v4.1-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 402, google credit balance exhausted (1 attempt(s))",
+    "tried": "deepseek-v4.1-flash (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 402, google credit balance exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -3746,7 +4191,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -3756,34 +4201,34 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
     "tried": null,
     "action": null
    }
@@ -3794,34 +4239,81 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
+    "tried": null,
+    "action": null
+   }
+  }
+ },
+ "ptjworks__tools :: go-key1-quota": {
+  "error": null,
+  "lanes": {
+   "A": {
+    "attempts": [
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane A · Muse Ember 1.1",
+    "banners": [
+     "> ℹ️ Lane A 的第 1 把 key 未能服务（套餐用量上限已用完），本条 review 由同一模型经同一 Secret 槽位的第 2 把 key 生成。"
+    ],
+    "footer": "Lane A: muse-ember-1.1 · key 2/2",
+    "tried": null,
+    "action": null
+   },
+   "B": {
+    "attempts": [
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
+    "banners": [
+     "> ℹ️ Lane B 的第 1 把 key 未能服务（套餐用量上限已用完），本条 review 由同一模型经同一 Secret 槽位的第 2 把 key 生成。"
+    ],
+    "footer": "Lane B: deepseek-v4.1-flash · key 2/2",
+    "tried": null,
+    "action": null
+   },
+   "C": {
+    "attempts": [
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
+    ],
+    "status": "valid",
+    "title": "## AI PR Review · Lane C · Step 5",
+    "banners": [
+     "> ℹ️ Lane C 的第 1 把 key 未能服务（套餐用量上限已用完），本条 review 由同一模型经同一 Secret 槽位的第 2 把 key 生成。"
+    ],
+    "footer": "Lane C: step-5 · key 2/2",
     "tried": null,
     "action": null
    }
@@ -3832,7 +4324,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -3840,12 +4333,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "valid",
@@ -3859,7 +4353,8 @@
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -3867,7 +4362,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -3877,18 +4372,18 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 503 (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
      "google gemini-helium gemini-key"
     ],
     "status": "valid",
@@ -3902,13 +4397,13 @@
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 503 (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    }
   }
@@ -3918,18 +4413,20 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 401 (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 401 (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 401 (1 attempt(s))",
     "action": "Action needed: repair Lane A credentials or authentication configuration."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "valid",
@@ -3943,13 +4440,14 @@
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 401 (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 401 (1 attempt(s)); step-5 (key 2/2) -> HTTP 401 (1 attempt(s))",
     "action": "Action needed: repair Lane C credentials or authentication configuration."
    }
   }
@@ -3959,34 +4457,34 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
     "tried": null,
     "action": null
    }
@@ -3997,34 +4495,34 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
     "tried": null,
     "action": null
    }
@@ -4035,34 +4533,34 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
     "tried": null,
     "action": null
    }
@@ -4073,7 +4571,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -4081,12 +4580,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "valid",
@@ -4100,7 +4600,8 @@
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -4108,7 +4609,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -4118,36 +4619,36 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 503 (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
      "google gemini-helium gemini-key"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
     "footer": "Lane B: deepseek-v4.1-flash",
-    "tried": "deepseek-v4.1-flash -> HTTP 503 (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 503 (1 attempt(s))",
+    "tried": "deepseek-v4.1-flash (key 1/2) -> HTTP 503 (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 503 (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    }
   }
@@ -4157,7 +4658,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -4165,12 +4667,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "diagnostic",
@@ -4179,12 +4682,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
     ],
     "footer": "Lane B: deepseek-v4.1-flash",
-    "tried": "deepseek-v4.1-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 402, google credit balance exhausted (1 attempt(s))",
+    "tried": "deepseek-v4.1-flash (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 402, google credit balance exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -4192,7 +4696,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -4202,7 +4706,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -4210,12 +4715,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "diagnostic",
@@ -4224,12 +4730,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane B: deepseek-v4.1-flash",
-    "tried": "deepseek-v4.1-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 503 (1 attempt(s))",
+    "tried": "deepseek-v4.1-flash (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 503 (1 attempt(s))",
     "action": "Action needed: a 5xx originates from the model gateway/account, not from GitHub access. Check the upstream response above — most often quota/balance exhausted, an invalid or expired key, a wrong model name, or a provider-side outage."
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -4237,7 +4744,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -4247,7 +4754,8 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1",
+     "opencode-go muse-ember-1.1 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
@@ -4255,12 +4763,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane A: muse-ember-1.1",
-    "tried": "muse-ember-1.1 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "muse-ember-1.1 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); muse-ember-1.1 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key",
+     "opencode-go deepseek-v4.1-flash go-key-1",
+     "opencode-go deepseek-v4.1-flash go-key-2",
      "google gemini-helium gemini-key"
     ],
     "status": "diagnostic",
@@ -4269,12 +4778,13 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）；`google` 的 API 余额已用完（等待下一次赠送额度或充值）。"
     ],
     "footer": "Lane B: deepseek-v4.1-flash",
-    "tried": "deepseek-v4.1-flash -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 402, google credit balance exhausted (1 attempt(s))",
+    "tried": "deepseek-v4.1-flash (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); deepseek-v4.1-flash via google gemini-helium -> HTTP 402, google credit balance exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit); the google API credit balance is exhausted. Wait for the plan quota to reset or add API credit; retrying another model on the same plan or account cannot recover the review."
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1",
+     "opencode-go step-5 go-key-2"
     ],
     "status": "diagnostic",
     "title": "## AI PR Review · Lane C · Step 5",
@@ -4282,7 +4792,7 @@
      "> ⛔ 额度用尽，不是限流：`opencode-go` 的套餐用量上限已用完（供应商未给出重置时间）。"
     ],
     "footer": "Lane C: step-5",
-    "tried": "step-5 -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
+    "tried": "step-5 (key 1/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s)); step-5 (key 2/2) -> HTTP 429, opencode-go plan usage limit exhausted (1 attempt(s))",
     "action": "Action needed: the opencode-go plan quota is exhausted (plan usage limit). This is a plan quota, not a rate limit: retrying before the reset, or another model on the same plan, cannot recover the review."
    }
   }
@@ -4292,34 +4802,34 @@
   "lanes": {
    "A": {
     "attempts": [
-     "opencode-go muse-ember-1.1 go-key"
+     "opencode-go muse-ember-1.1 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane A · Muse Ember 1.1",
     "banners": [],
-    "footer": "Lane A: muse-ember-1.1",
+    "footer": "Lane A: muse-ember-1.1 · key 1/2",
     "tried": null,
     "action": null
    },
    "B": {
     "attempts": [
-     "opencode-go deepseek-v4.1-flash go-key"
+     "opencode-go deepseek-v4.1-flash go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane B · DeepSeek V4.1 Flash",
     "banners": [],
-    "footer": "Lane B: deepseek-v4.1-flash",
+    "footer": "Lane B: deepseek-v4.1-flash · key 1/2",
     "tried": null,
     "action": null
    },
    "C": {
     "attempts": [
-     "opencode-go step-5 go-key"
+     "opencode-go step-5 go-key-1"
     ],
     "status": "valid",
     "title": "## AI PR Review · Lane C · Step 5",
     "banners": [],
-    "footer": "Lane C: step-5",
+    "footer": "Lane C: step-5 · key 1/2",
     "tried": null,
     "action": null
    }

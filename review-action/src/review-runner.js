@@ -72,7 +72,6 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
   // (preparation before the wait still counts).
   let reviewStartedAt = runStartedAt;
   const process = { env };
-  const console = logger;
   const { setTimeout, clearTimeout } = timers;
   const pullNumber = context.payload.pull_request?.number ?? context.payload.issue?.number;
   const { owner, repo } = context.repo;
@@ -99,7 +98,26 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
   }
   // A fixed secret slot may hold several keys of its provider, one per line: separate accounts,
   // each with its own credit. GitHub masks every line of a multi-line secret on its own.
-  const credentialsFor = readCredentials(reviewConfig.key_slots, process.env, maskSecret);
+  const secrets = new Set();
+  const credentialsFor = readCredentials(reviewConfig.key_slots, process.env, (key) => {
+    if (!key) return;
+    secrets.add(key);
+    maskSecret?.(key);
+  });
+  // Actions masks logs, but an upstream error can echo a key into a PR diagnostic too.
+  const longestFirst = [...secrets].sort((a, b) => b.length - a.length);
+  const redactKeys = (text) => {
+    text = String(text ?? '');
+    for (const key of longestFirst) text = text.replaceAll(key, '***');
+    return text;
+  };
+  const console = new Proxy(logger, {
+    get(target, prop) {
+      if (prop === 'log') return (...args) => target.log(...args.map((arg) => typeof arg === 'string' ? redactKeys(arg) : arg));
+      const value = Reflect.get(target, prop, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
   // A lane asks its routes' providers in order; each request uses the slot that holds that
   // provider's keys, the lane's own slot first.
   const slotOf = (lane, provider) => keySlotFor(reviewConfig, lane.id, provider);
@@ -879,28 +897,32 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
   }
 
   function classifyFailure(response, responseText, requestError, provider, quota) {
+    // An explicit SDK verdict also covers credit exhaustion inside an accepted stream.
+    if (quota) return { kind: 'quota-exhausted', creditExhausted: Boolean(quota.credit) };
     const status = response?.status;
     const rawText = `${responseText || ''}\n${requestError || ''}`;
     const text = rawText.toLowerCase();
-    const quotaExhausted = Boolean(quota) || (status === 429 && (
+    // A gateway outage or region block can mention billing or authentication without rejecting the key.
+    const providerFailure = status >= 500 || (status === 403 && /regionerror|unsupported_country_region_territory/.test(text));
+    const planExhausted = status === 429 && (
       text.includes('insufficient_quota')
       // OpenCode Go plan limits surface as GoUsageLimitError (or Free/Black variants).
       || text.includes('usagelimiterror')
       || /token[- ]?plan[^\n]*quota[^\n]*(exhausted|reached)/i.test(text)
       || /weekly[^\n]*quota[^\n]*(exhausted|reached)/i.test(text)
       || /quota[^\n]*reset at/i.test(text)
-    ))
-      // An exhausted Anthropic credit balance: 402 billing_error, or the SDK client's boolean
-      // for a 400 "credit balance is too low". It covers every model on the account. Only the
-      // Anthropic route reads it this way.
-      || (provider === 'anthropic'
+    );
+    // An accepted stream may quote billing errors from the reviewed diff.
+    const creditExhausted = status >= 400 && status < 500 && (
+      (['anthropic', 'opencode-go', 'openai'].includes(provider)
         && (status === 402 || text.includes('billing_error') || text.includes('"credit":"exhausted"')))
       // Command Code's spent credits: a 400 "You have insufficient credits to make this request",
       // the same for every model and protocol (seen 2026-11-03).
       || (provider === 'command-code' && status === 400
         && (text.includes('"credit":"exhausted"') || /\binsufficient credits\b/.test(text)))
       // A spent Gemini Prepay balance: 402, or the SDK client's boolean for it (2026-12-05).
-      || (provider === 'google' && (status === 402 || text.includes('"credit":"exhausted"')));
+      || (provider === 'google' && (status === 402 || text.includes('"credit":"exhausted"')))
+    );
     const authenticationFailed = status === 401 || (
       status === 403
       && /(invalid[_ -]?api[_ -]?key|authentication|unauthori[sz]ed)/i.test(text)
@@ -911,8 +933,10 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       /fetch failed|enotfound|eai_again|getaddrinfo|econnrefused|certificate|\btls\b/i.test(text)
     );
 
-    if (quotaExhausted) return { kind: 'quota-exhausted' };
-    if (authenticationFailed) return { kind: 'authentication-failed' };
+    if (!providerFailure) {
+      if (planExhausted || creditExhausted) return { kind: 'quota-exhausted', creditExhausted: creditExhausted && !planExhausted };
+      if (authenticationFailed) return { kind: 'authentication-failed' };
+    }
     if (gatewayBlocked) return { kind: 'gateway-blocked' };
     if (endpointUnavailable) return { kind: 'endpoint-unavailable' };
     return { kind: 'model-or-upstream-failure' };
@@ -1082,20 +1106,20 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     }
     const failure = classifyFailure(response, responseText, requestError, route.provider, quota);
     const usable = response?.ok && !requestError && failure.kind !== 'gateway-blocked';
-    // A quota read from a raw body (no SDK verdict) still names the plan, without a window or reset.
+    // Preserve the SDK's plan window/reset. Raw Go and OpenAI plan limits have no such metadata.
     if (!usable && failure.kind === 'quota-exhausted') {
-      // Command Code's 429 is its plan window; its 400 is the spent credits. A Google quota the SDK client
-      // named no window for is its spent Prepay balance.
-      quota ??= ['anthropic', 'google'].includes(route.provider) || (route.provider === 'command-code' && response?.status === 400) ? { credit: true } : {};
+      quota ??= failure.creditExhausted || ['anthropic', 'google'].includes(route.provider) ? { credit: true } : {};
+    } else {
+      quota = null;
     }
     const elapsedMs = Date.now() - startedAt;
     console.log(`[Lane ${lane.id}/${route.modelId}] attempt ${attempt} elapsed_ms=${elapsedMs} status=${response?.status ?? httpStatus ?? 'request failed'} error_code=${errorCode || 'none'}${usable ? '' : ` unserved=${unserved}`}`);
     if (!usable) {
-      console.log(`[Lane ${lane.id}/${route.modelId}] provider=${route.provider} protocol=${protocolOf(lane, model)} failed: ${(responseText || requestError || '').slice(0, 1000)}`);
+      console.log(`[Lane ${lane.id}/${route.modelId}] provider=${route.provider} protocol=${protocolOf(lane, model)} failed: ${redactKeys(responseText || requestError || '').slice(0, 1000)}`);
     }
     return { response, responseText, requestError, attempts: attempt, failureKind: usable ? '' : failure.kind,
       unserved: !usable && unserved, httpStatus: response?.status ?? httpStatus, retryAfterMs, localDeadline, elapsedMs, errorCode,
-      quota: usable ? null : quota, windowMs, slowChars: usable ? null : slowChars, legacy, requestChars, startedAt };
+      quota, windowMs, slowChars: usable ? null : slowChars, legacy, requestChars, startedAt };
   }
 
   // One line per model request for the usage ledger (R1): who was asked, for what, how large the request
@@ -1602,7 +1626,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     const isServerSide = typeof status === 'number' && status >= 500;
     const stoppedSummary = `Review attempts did not produce a usable response. Tried: ${tried.join('; ')}.`;
     const fence = '```';
-    const snippet = failText.replace(/`/g, "'").slice(0, 600);
+    const snippet = redactKeys(failText).replace(/`/g, "'").slice(0, 600);
     const quotaHeadlines = quotaNotes.map((note) => note.headline).join('；');
     const primaryQuota = primaryHadQuota && !primaryNonQuota;
     const fallbackOnlyQuota = quotaNotes.every((note) => note.provider !== first.provider);
@@ -1924,7 +1948,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       `<details><summary>首审 · ${priorLabel} · 提交 ${prior.head.slice(0, 7)}</summary>`, '',
       firstPassBegin(lane.id, prior.head, prior.model), content, FIRST_PASS_END, '', '</details>'] : [];
     // Model output is untrusted: no review may carry a first-pass mark the runner did not write.
-    const mainReview = withoutFirstPassMarkers(review);
+    const mainReview = redactKeys(withoutFirstPassMarkers(review));
     const compose = (main, carriedContent) => [
       `<!-- ai-pr-review-bot:lane-${lane.id} -->`,
       `<!-- ai-pr-review-evidence:v2 lane=${lane.id} head=${reviewHeadSha} workflow=${workflowSha} status=${status} -->`,
@@ -1945,7 +1969,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     // gets a second first pass: the folded text yields to the edit history first, then the
     // review itself is trimmed rather than losing the whole comment.
     const foldedNote = '> 首审内容过长，本次更新未展开；可在本评论的编辑历史中查看。';
-    let body = compose(mainReview, prior?.review);
+    let body = compose(mainReview, prior ? redactKeys(prior.review) : undefined);
     if (prior && body.length > 65000) body = compose(mainReview, foldedNote);
     if (body.length > 65000) {
       const keep = Math.max(0, mainReview.length - (body.length - 64000));
