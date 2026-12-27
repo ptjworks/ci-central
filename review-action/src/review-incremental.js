@@ -181,6 +181,7 @@ function validState(state, laneId) {
     && typeof served_provider === 'string' && served_provider.trim();
   const cov = files === null ? null : validCoverage(state.cov, Buffer.from(files, 'base64url').length / FILE_HASH_BYTES);
   return { v: STATE_VERSION, lane: laneId, head, workflow, base, prompt, model, mode, at, fp, files, findings: checked, next,
+    ...(typeof state.base_sha === 'string' && SHA.test(state.base_sha) ? { base_sha: state.base_sha } : {}),
     ...(hasServedRoute ? { served_model, served_provider } : {}),
     ...(cov ? { cov } : {}),
     ...(lossy ? { lossy } : {}) };
@@ -302,14 +303,14 @@ function trustedState(lane, state, promptVersion) {
   return state?.prompt === promptVersion && runsRecordedModel(lane, state);
 }
 
-function planLane({ lane, state, evidence, base, fingerprint, promptVersion, manual, firstPassDue }) {
+function planLane({ lane, state, evidence, base, baseSha, fingerprint, promptVersion, manual, firstPassDue }) {
   if (manual) return { mode: 'full', reason: 'manual' };
   // A first pass that is still due runs on the next commit, whether or not its diff changed.
   if (firstPassDue) return { mode: 'full', reason: 'first-pass-due' };
   if (!state) return { mode: 'full', reason: 'no-previous-review' };
   if (!trustedState(lane, state, promptVersion)) return { mode: 'full', reason: 'untrusted-state' };
   // Retargeting a PR changes its whole diff, while its commits since the review may look linear.
-  if (state.base !== base) return { mode: 'full', reason: 'base-changed' };
+  if (state.base !== base || (baseSha !== undefined && state.base_sha !== baseSha)) return { mode: 'full', reason: 'base-changed' };
   if (state.fp === fingerprint) {
     // A later failed round replaced the comment text, so there is no review left to point at.
     if (evidence?.status !== 'valid' || evidence.head !== state.head) return { mode: 'full', reason: 'unchanged-not-shown' };

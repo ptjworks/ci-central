@@ -6,8 +6,7 @@ const { CI_WAIT_MAX_MINUTES } = require('./index.js');
 // On 2026-11-29..12-06, 19 of 295 automatic rounds were reviewed in full on a commit whose CI had already
 // failed, and 15 of those failures were known within 8 minutes of the push, while a review takes 3 to 5
 // minutes and resume-form-assistant-plugin's slowest check takes 20 to 30. So the review waits at most a
-// few minutes: it starts as soon as every check passed, does not run when one failed, and starts anyway
-// once the limit is reached with slow checks still running.
+// few minutes by default. Only best effort may proceed without a verified pass.
 const CI_WAIT_DEFAULT_MINUTES = 10;
 const CI_POLL_MS = 30000;
 // Workflow runs of one push are created together, but a listing a moment after the push may not show
@@ -22,7 +21,7 @@ const CI_GRACE_MS = 60000;
 // belongs to another PR stacked on this branch. No caller runs CI on it (checked 2026-12-06).
 const CI_EVENTS = new Set(['pull_request', 'push']);
 const FAILED = new Set(['failure', 'timed_out', 'startup_failure']);
-// A run that waits for someone's approval never finishes on its own; the limit ends that wait.
+// Best effort waits for approval until the limit. Strict treats action_required as a blocker.
 const UNFINISHED = new Set(['action_required']);
 
 // One check per workflow and event: its newest run decides, so a failure that a later run of the same
@@ -31,7 +30,7 @@ const UNFINISHED = new Set(['action_required']);
 // continue-on-error report failure while their run passes (NebulaLab's network fuzz on pull_request), so
 // reading jobs would stop reviews of heads whose CI passes; and the four CI failures of 11-29..12-06 that
 // came later than 10 minutes all came from a job that itself ran past 10 minutes.
-function summarizeCi(runs, { workflowId, runId } = {}) {
+function summarizeCi(runs, { workflowId, runId, strict = false } = {}) {
   const newest = new Map();
   for (const run of runs ?? []) {
     if (!run || !CI_EVENTS.has(run.event) || run.workflow_id === workflowId || run.id === runId) continue;
@@ -42,53 +41,65 @@ function summarizeCi(runs, { workflowId, runId } = {}) {
     if (!current || at > currentAt || (at === currentAt && run.id > current.id)) newest.set(key, run);
   }
   const failed = [], pending = [];
-  let finished = 0;
+  let finished = 0, total = 0;
   for (const run of newest.values()) {
+    // Paths that don't match create no run. An if-gated workflow may be skipped entirely,
+    // or succeed with skipped jobs. Ignore a skipped run only after selecting the newest.
+    // NebulaLab expects Runner placement even on docs PRs, so an empty or skipped-only
+    // listing after the grace period is 'none', never proof of a strict pass.
+    if (strict && run.status === 'completed' && run.conclusion === 'skipped') continue;
+    total++;
     const name = String(run.name || `workflow ${run.workflow_id}`);
-    if (run.status !== 'completed' || !run.conclusion || UNFINISHED.has(run.conclusion)) {
+    if (run.status !== 'completed' || !run.conclusion || (!strict && UNFINISHED.has(run.conclusion))) {
       if (!pending.includes(name)) pending.push(name);
     } else {
       finished++;
-      if (FAILED.has(run.conclusion) && !failed.includes(name)) failed.push(name);
+      const blocked = strict ? run.conclusion !== 'success' : FAILED.has(run.conclusion);
+      if (blocked && !failed.includes(name)) failed.push(name);
     }
   }
-  return { total: newest.size, finished, failed, pending };
+  return { total, finished, failed, pending };
 }
 
 // Returns how the wait ended: 'passed' (every check finished, none failed), 'failed' (a check failed;
 // checks still running do not matter), 'timeout' (the limit was reached with checks running), 'none' (no
-// CI ran for this head), 'disabled' (a limit of 0) or 'unavailable' (the CI state could not be read; the
-// wait is an optimisation and never blocks a review). The limit runs from the start of this run, so a
-// job that queued for a runner waits only for what is left of it.
+// eligible CI ran for this head), 'disabled' (a limit of 0) or 'unavailable' (CI could not be read).
+// The caller requires 'passed' for strict automatic reviews.
 async function waitForCi({ github, owner, repo, head, runId, maxMinutes = CI_WAIT_DEFAULT_MINUTES, sleep,
-  now = Date.now, logger = console, onWaiting, pollMs = CI_POLL_MS, graceMs = CI_GRACE_MS }) {
+  strict = false, now = Date.now, logger = console, onWaiting, pollMs = CI_POLL_MS, graceMs = CI_GRACE_MS }) {
   if (maxMinutes === 0) {
     logger.log('CI wait: disabled for this repository (ci_wait_minutes 0).');
     return { outcome: 'disabled', failed: [], pending: [], total: 0, finished: 0, deadline: null };
   }
   const waitStarted = now();
-  let deadline, settled, workflowId;
+  let deadline = null, settled, workflowId;
+  const unavailable = (subject, error) => {
+    const action = strict ? 'automatic review blocked; comment /review to override' : 'reviewing without waiting';
+    logger.log(`::warning::CI wait ${strict ? 'unavailable' : 'skipped'}: the CI state of ${subject} could not be read (${error.message}); ${action}.`);
+    return { outcome: 'unavailable', failed: [], pending: [], total: 0, finished: 0, deadline };
+  };
   try {
     const { data: current } = await github.rest.actions.getWorkflowRun({ owner, repo, run_id: runId });
     workflowId = current.workflow_id;
+    if (strict && !workflowId) throw new Error('Missing review workflow ID');
     const started = Date.parse(current.run_started_at || current.created_at);
-    deadline = (Number.isFinite(started) ? started : waitStarted) + maxMinutes * 60000;
+    // Only best effort counts time queued for a review runner against the wait budget.
+    deadline = (!strict && Number.isFinite(started) ? started : waitStarted) + maxMinutes * 60000;
     // created_at is the event's time, also on a re-run, whose run_started_at is the re-run's.
     const created = Date.parse(current.created_at || current.run_started_at);
     settled = (Number.isFinite(created) ? created : waitStarted) + graceMs;
   } catch (error) {
-    logger.log(`::warning::CI wait skipped: the CI state of this run could not be read (${error.message}); reviewing without waiting.`);
-    return { outcome: 'unavailable', failed: [], pending: [], total: 0, finished: 0, deadline: null };
+    return unavailable('this run', error);
   }
   let announced = false;
   for (;;) {
     let summary;
     try {
       const runs = await github.paginate(github.rest.actions.listWorkflowRunsForRepo, { owner, repo, head_sha: head, per_page: 100 });
-      summary = summarizeCi(runs, { workflowId, runId });
+      if (strict && !Array.isArray(runs)) throw new Error('Missing workflow run listing');
+      summary = summarizeCi(runs, { workflowId, runId, strict });
     } catch (error) {
-      logger.log(`::warning::CI wait skipped: the CI state of head ${head.slice(0, 7)} could not be read (${error.message}); reviewing without waiting.`);
-      return { outcome: 'unavailable', failed: [], pending: [], total: 0, finished: 0, deadline };
+      return unavailable(`head ${head.slice(0, 7)}`, error);
     }
     const at = now();
     const waited = Math.round((at - waitStarted) / 1000);

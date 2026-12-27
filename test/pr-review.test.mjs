@@ -360,7 +360,7 @@ const patch = (filename, size) => ({ filename, status: 'modified', additions: 2,
 const files = [patch('src/a.ts', 100), patch('tests/a.test.ts', 100)];
 const headSha = 'deadbeef'.repeat(5);
 const workflowSha = 'feedface'.repeat(5);
-const pull = { number: 42, title: 'Test', state: 'open', user: { login: 'octocat' }, base: { ref: 'main' }, head: { ref: 'feature', sha: headSha }, body: '' };
+const pull = { number: 42, title: 'Test', state: 'open', user: { login: 'octocat' }, base: { ref: 'main', sha: 'b'.repeat(40) }, head: { ref: 'feature', sha: headSha }, body: '' };
 const context = { eventName: 'pull_request', payload: { pull_request: { number: 42, head: { sha: headSha } } }, repo: { owner: 'TshyGO', repo: 'NebulaLab' }, serverUrl: 'https://github.com', runId: 1 };
 const env = {
   LANE_A_KEY: 'lane-a-key', LANE_A_API_BASE: 'https://lane-a.example.test/v1/',
@@ -3740,6 +3740,67 @@ r = await withClock((advance) => scenario(reviewing, shardedEnv, toolsHead(H1, {
   onList: (which) => { if (which === 'commits') advance(36 * 60000); } })));
 check('36 minutes of preparation before the wait still stop new parts', haikuCalls(r).length === 0
   && laneBBody(r).includes('本片没有发送'));
+
+// Exercise the deployed NebulaLab policy through the workflow bridge. The clock jumps on
+// the second poll, so no test waits for the real 40-minute timeout.
+for (const useBundle of [false, true]) {
+  const strictRound = (options) => scenario(healthy, liveNebulaEgress, { useBundle, ...options });
+  const blocked = (round) => round.captured.length === 0 && round.posted.length === 0
+    && round.error?.message.includes('no model was called') && !round.logs.some((line) => line.includes('AI_REVIEW_COST'))
+    && round.statusUpdates.at(-1)?.includes('未请求模型') && round.statusUpdates.at(-1).includes('`/review`');
+  const passed = ciRun('Runner placement');
+  for (const conclusion of ['failure', 'timed_out', 'startup_failure', 'cancelled', 'neutral', 'stale', 'action_required']) {
+    r = await strictRound({ ciRuns: [passed, ciRun('Network', { conclusion })] });
+    check(`strict ${conclusion} blocks every model (bundle ${useBundle})`, blocked(r) && r.statusUpdates.at(-1).includes('CI 未通过：Network'));
+  }
+  for (const options of [{ rejectActions: true }, { rejectPagination: 'workflow-runs' }]) {
+    r = await strictRound(options);
+    check(`strict Actions API error blocks review (${Object.keys(options)}, bundle ${useBundle})`, blocked(r)
+      && r.error.message.includes('(unavailable)') && r.statusUpdates.at(-1).includes('GitHub Actions API')
+      && r.logs.some((line) => line.includes('automatic review blocked') && line.includes('/review'))
+      && !r.logs.some((line) => line.includes('reviewing without waiting')));
+  }
+  for (const ciRuns of [[], [ciRun('Code', { conclusion: 'skipped' })]]) {
+    r = await withClock((advance) => strictRound({ ciRuns, onCiListing: (i) => { if (i) advance(60000); } }));
+    check(`strict ${ciRuns.length ? 'skipped-only' : 'absent'} CI after grace blocks review (bundle ${useBundle})`, blocked(r)
+      && r.error.message.includes('(none)') && r.statusUpdates.at(-1).includes('未找到可确认通过的 CI'));
+  }
+  const pendingCi = [passed, ciRun('Network', { status: 'in_progress' }), ciRun('Build', { status: 'queued' })];
+  r = await strictRound({ ciRuns: pendingCi, onCiListing: (i) => { if (i) throw new Error('API unavailable'); } });
+  check(`strict listing failure while waiting updates the same status and stops dispatch (bundle ${useBundle})`,
+    blocked(r) && r.comments.length === 1 && r.statusUpdates[0].includes('等待 CI') && r.comments[0].body.includes('GitHub Actions API'));
+  const queuedAt = new Date(Date.now() - 60 * 60000).toISOString();
+  r = await withClock((advance) => strictRound({ runStartedAt: queuedAt, ciRuns: pendingCi,
+    onCiListing: (i) => { if (i) advance(40 * 60000); } }));
+  check(`strict timeout updates the waiting comment with pending checks and recovery (bundle ${useBundle})`,
+    blocked(r) && r.error.message.includes('(timeout)') && r.statusUpdates[0].includes('等待 CI')
+    && r.comments.length === 1 && r.comments[0].body.includes('40 分钟，以下检查仍未完成：Network、Build')
+    && r.comments[0].body.includes('推送新提交'));
+  r = await strictRound({ runStartedAt: queuedAt, ciListings: [pendingCi, [passed, ciRun('Network'), ciRun('Build')]] });
+  check(`strict queued review waits for green before dispatch (bundle ${useBundle})`, !r.error && r.captured.length === 3
+    && r.timeouts.includes(30000) && r.logs.some((line) => line.startsWith('CI wait: passed')));
+  r = await strictRound({ ...manualAt(headSha), rejectActions: true, ciRuns: pendingCi });
+  check(`strict manual /review bypasses CI (bundle ${useBundle})`, !r.error && r.captured.length === 3
+    && !r.apiCalls.some((call) => call.startsWith('run ') || call === 'list workflow-runs'));
+
+  const round = await strictRound({ ciRuns: [passed, ciRun('Code', { conclusion: 'skipped' })] });
+  const comments = round.posted.map((body) => ({ body }));
+  r = await strictRound({ comments });
+  check(`strict conditional skip permits review and matching base reuse (bundle ${useBundle})`,
+    !round.error && round.captured.length === 3 && !r.error && r.captured.length === 0 && !r.apiCalls.includes('run 1'));
+  r = await strictRound({ comments: comments.slice(0, 2), rejectActions: true });
+  check(`strict API failure preserves existing quorum but blocks the remaining lane (bundle ${useBundle})`,
+    !r.error && !r.captured.length && !r.posted.length && !costLines(r).length
+    && r.statusUpdates.at(-1).includes('有效发布：2/3') && r.statusUpdates.at(-1).includes('GitHub Actions API'));
+  for (const base of [{ ...pull.base, ref: 'release' }, { ...pull.base, sha: 'c'.repeat(40) }]) {
+    r = await strictRound({ comments, pulls: [{ ...pull, base }] });
+    check(`strict same-head ${base.ref} base change invalidates reuse even with identical files (bundle ${useBundle})`,
+      !r.error && r.captured.length === 3 && r.apiCalls.includes('run 1'));
+  }
+  const legacy = comments.map(({ body }) => ({ body: body.replace(/,"base_sha":"[a-f0-9]{40}"/, '') }));
+  r = await strictRound({ comments: legacy, rejectActions: true });
+  check(`strict legacy evidence cannot bypass CI without a base SHA (bundle ${useBundle})`, blocked(r));
+}
 
 // Last, after every check above has run.
 if (checks.some((value) => !value)) process.exitCode = 1;
