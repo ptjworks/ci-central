@@ -19,11 +19,12 @@ const base = { 'opencode-go': 'https://go.example.test/v1', 'command-code': 'htt
   anthropic: 'https://anthropic.example.test/v1', openai: 'https://openai.example.test/v1', google: 'https://google.example.test/v1beta' };
 const providerOf = (url) => Object.keys(base).find((provider) => url.startsWith(base[provider])) ?? '?';
 function slotsFor(repository) {
+  const goKeys = ['go-key-1', 'go-key-2'].join('\n');
   const slotC = repository === 'TshyGO/NebulaLab'
     ? { LANE_C_KEY: ['oai-key-1', 'oai-key-2'].join('\n'), LANE_C_API_BASE: base.openai }
-    : { LANE_C_KEY: 'go-key', LANE_C_API_BASE: base['opencode-go'] };
+    : { LANE_C_KEY: goKeys, LANE_C_API_BASE: base['opencode-go'] };
   return {
-    LANE_A_KEY: 'go-key', LANE_A_API_BASE: base['opencode-go'],
+    LANE_A_KEY: goKeys, LANE_A_API_BASE: base['opencode-go'],
     LANE_B_KEY: repository === 'TshyGO/NebulaLab' ? 'gemini-key\ngemini-key-2' : 'gemini-key', LANE_B_API_BASE: base.google,
     ...slotC,
   };
@@ -46,6 +47,7 @@ const outcomes = {
 // Each scenario names the outcome per provider; `keys` and `models` override it for one key or model.
 const scenarios = {
   'all-ok': {},
+  'go-key1-quota': { keys: { 'go-key-1': 'quota' } },
   'go-quota': { 'opencode-go': 'quota' },
   'go-down': { 'opencode-go': 'down' },
   'go-auth': { 'opencode-go': 'auth' },
@@ -136,6 +138,14 @@ for (const file of fs.readdirSync(configDir).filter((name) => name.endsWith('.js
   const config = JSON.parse(fs.readFileSync(path.join(configDir, file), 'utf8'));
   for (const name of Object.keys(scenarios)) {
     const { error, lanes } = await run(config, name);
+    if (name === 'all-ok' || name === 'go-key1-quota') {
+      const expectedKeys = name === 'all-ok' ? ['go-key-1'] : ['go-key-1', 'go-key-2'];
+      for (const id of config.repository === 'TshyGO/NebulaLab' ? ['A'] : ['A', 'B', 'C']) {
+        assert.deepEqual(lanes[id].attempts.map((attempt) => attempt.split(' ').at(-1)), expectedKeys,
+          `${config.repository} Lane ${id} ${name}`);
+        assert.equal(lanes[id].status, 'valid');
+      }
+    }
     results[`${file.replace('.json', '')} :: ${name}`] = { error, lanes };
   }
 }

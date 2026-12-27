@@ -436,7 +436,7 @@ const ciRun = (name, { status = 'completed', conclusion = 'success', workflow = 
   ({ id: workflow * 10, name, event, status, conclusion: status === 'completed' ? conclusion : null, workflow_id: workflow,
     head_sha: headSha, created_at: '2026-12-06T12:00:00Z' });
 async function scenario(route, overrides = {}, options = {}) {
-  const posted = [], statusUpdates = [], captured = [], logs = [], timeouts = [], apiCalls = [];
+  const posted = [], statusUpdates = [], captured = [], logs = [], timeouts = [], apiCalls = [], masked = [];
   const comments = (options.comments || []).map((comment, index) => ({
     id: index + 1,
     user: { login: 'github-actions[bot]' },
@@ -534,11 +534,11 @@ async function scenario(route, overrides = {}, options = {}) {
       if (name !== './.ci-central/review-action/dist/review-runner.js') throw new Error('Unexpected workflow require');
       return { runReview: (args) => (options.useBundle ? bundledRunner : runner).runReview({ ...args, fetch, logger: { log: (...xs) => logs.push(xs.join(' ')) }, timers: { setTimeout: (fn, ms) => { timeouts.push(ms); return setTimeout(fn, 0); }, clearTimeout }, sdk: { requestChatCompletion: stubSdkRequest(fetch) } }) };
     };
-    await runScript(github, options.context || context, { env: { RUNNER_ENVIRONMENT: 'github-hosted', ...env, ...overrides } }, fetch, (fn, ms) => { timeouts.push(ms); return setTimeout(fn, 0); }, clearTimeout, { log: (...xs) => logs.push(xs.join(' ')) }, requireSdk, { setSecret: () => {} });
+    await runScript(github, options.context || context, { env: { RUNNER_ENVIRONMENT: 'github-hosted', ...env, ...overrides } }, fetch, (fn, ms) => { timeouts.push(ms); return setTimeout(fn, 0); }, clearTimeout, { log: (...xs) => logs.push(xs.join(' ')) }, requireSdk, { setSecret: (value) => masked.push(value) });
   } catch (caught) {
     error = caught;
   }
-  return { posted, statusUpdates, captured, comments, logs, error, pullGets, timeouts, apiCalls };
+  return { posted, statusUpdates, captured, comments, logs, error, pullGets, timeouts, apiCalls, masked };
 }
 
 // System and user text of a captured request, whatever its protocol.
@@ -3860,6 +3860,145 @@ for (const useBundle of [false, true]) {
     r = await strictRound({ comments, pulls: [current], files: diff });
     check(`strict ${current.base.ref} with ${diff === files ? 'unchanged' : 'changed'} diff reviews all lanes (bundle ${useBundle})`,
       !r.error && r.captured.length === 3 && r.apiCalls.includes('run 1'));
+  }
+}
+
+// Live two-account Go slots. Distinct C keys catch a route borrowing A by mistake.
+// The mock's call.lane identifies the credential slot, while the cost line names the reviewing lane.
+const goSlots = { A: ['go-key-1', 'go-key-2'], C: ['go-key-c-1', 'go-key-c-2'] };
+const goEnv = { ...geminiEnv, LANE_A_KEY: goSlots.A.join('\n'), LANE_C_KEY: goSlots.C.join('\n') };
+const goNebula = { ...heliumEnv, LANE_A_KEY: goEnv.LANE_A_KEY, LANE_C_KEY: 'openai-one\nopenai-two' };
+const goRoutes = [
+  ['A', 'muse-ember-1.1', 'A'],
+  ['B', 'deepseek-v4.1-flash', 'A'],
+  ['C', 'step-5', 'C'],
+];
+const lunaRoute = ['C', 'gpt-6-luna', 'A'];
+const nebulaGoRoutes = [...goRoutes.slice(0, 2), lunaRoute];
+const goCosts = (result, lane) => costLines(result).filter((line) => line.lane === lane && line.provider === 'opencode-go');
+const goOrder = (result, [lane, model, slot], count) => {
+  const calls = result.captured.filter((call) => call.model === model);
+  const costs = goCosts(result, lane);
+  return calls.length === count && costs.length === count && calls.every((call, i) =>
+    call.lane === slot && keyOf(call) === goSlots[slot][i] && costs[i].key === i + 1 && costs[i].model === model
+    && costs[i].route === (model === 'gpt-6-luna' ? 'cross' : 'own'));
+};
+const goServed = (result, route, count) => {
+  const [lane, model] = route;
+  const body = laneComment(result, lane);
+  return goOrder(result, route, count) && goCosts(result, lane).at(-1).outcome === 'valid'
+    && body.includes('status=valid') && body.includes(`· key ${count}/2 ·`)
+    && (model !== 'gpt-6-luna' || body.includes('gpt-6-luna via opencode-go (gpt-6.1-terra on openai unavailable)'))
+    && (count === 1 || (body.includes(`> ℹ️ Lane ${lane} 的第 1 把 key 未能服务（`) && body.includes('第 2 把 key 生成')
+      && result.statusUpdates.some((text) => text.includes(`key 未能服务，同模型换同一 Secret 槽位的下一把 key 运行中 | ${model} @ key 2 |`))));
+};
+const goProtected = (result, routes) => !leaksKey(result) && !leaksOpenaiKey(result)
+  && routes.every(([, , slot]) => goSlots[slot].every((key) => result.masked.includes(key)));
+const goPayment = () => reply(402, 'Payment required');
+const goAccountFailures = [
+  ...['5h', 'weekly', 'monthly', 'daily'].map((window) => [`429 ${window}`, () => Promise.reject(quotaError({
+    type: 'GoUsageLimitError', window, resetAt: '2026-10-20T03:30:00.000Z',
+  })), 'plan', window]),
+  ['429 raw GoUsageLimitError', goQuotaReply, 'plan'],
+  ['429 rate limit', () => Promise.reject(unserved(429, { providerType: 'rate_limit_error' })), null],
+  ['401', () => reply(401, 'invalid key'), null],
+  ...['invalid_api_key', 'authentication_error', 'unauthorized'].map((code) =>
+    [`403 ${code}`, () => Promise.reject(unserved(403, { providerCode: code })), null]),
+  ['402 payment required', goPayment, 'credit'],
+  ['402 billing_error', billing, 'credit'],
+  ['400 billing_error', () => reply(400, '{"error":{"type":"billing_error"}}'), 'credit'],
+  ['400 SDK credit verdict', () => Promise.reject(unserved(400, { creditExhausted: true })), 'credit'],
+  ['stream credit verdict', openaiStreamSpent, 'credit'],
+];
+const goOtherFailures = [
+  ['500', () => reply(500, 'upstream failure')],
+  ['503', () => Promise.reject(unserved(503))],
+  ['503 billing service outage', () => reply(503, '{"error":{"type":"billing_error","message":"billing service down"}}')],
+  ['403 RegionError', () => reply(403, '{"error":{"type":"RegionError","message":"Unauthorized in this region"}}')],
+  ['403 unsupported region', () => Promise.reject(unserved(403, {
+    providerType: 'authentication_error', providerCode: 'unsupported_country_region_territory',
+  }))],
+  ['deadline', () => Promise.reject(deadlineError())],
+  ['incomplete stream', () => Promise.reject(closedStream)],
+  ['invalid report', () => report({ summary: 'missing evidence' })],
+];
+for (const useBundle of [false, true]) {
+  const toolsGoRound = (route, options) => scenario((call) => isHelium(call) ? healthy(call) : route(call),
+    goEnv, onTools({ ...options, useBundle }));
+  // Force both first passes and Terra off their providers, so all three lanes independently use A.
+  const nebulaGoRound = (route, options) => scenario((call) => openaiUnavailable(call) || isHelium(call)
+    ? reply(503, 'unavailable') : route(call), goNebula, { ...options, useBundle });
+  for (const [repo, run, routes] of [['tools', toolsGoRound, goRoutes], ['NebulaLab', nebulaGoRound, nebulaGoRoutes]]) {
+    const label = `${repo} Go (bundle ${useBundle})`;
+    for (const number of [42, 43]) {
+      const round = await run(healthy, prNumbered(number));
+      check(`${label}: PR #${number} starts every Go route on key 1`, !round.error && goProtected(round, routes)
+        && routes.every((route) => goServed(round, route, 1)));
+    }
+    for (const [failure, fail, kind, window] of goAccountFailures) {
+      const round = await run((call) => keyOf(call) === goSlots[call.lane][0] ? fail() : healthy(call));
+      const quota = kind ? { kind, window: window ?? null, reset_at: window ? '2026-10-20T03:30:00Z' : null } : null;
+      check(`${label}: ${failure} hands each model to key 2 exactly once`, !round.error && goProtected(round, routes)
+        && routes.every((route) => {
+          const [lane] = route;
+          const cost = goCosts(round, lane)[0];
+          const reason = kind === 'credit' ? 'API 余额已用完' : kind === 'plan' ? '用量上限已用完'
+            : failure.startsWith('429') ? '账号限流' : 'key 被拒绝';
+          return goServed(round, route, 2) && isDeepStrictEqual(cost.quota, quota)
+            && cost.outcome === (kind ? 'quota' : 'failed') && laneComment(round, lane).includes(reason);
+        }));
+      if (fail === goPayment) {
+        const follow = await run(healthy, { ...commit(nextHead), comments: round.posted.map((body) => ({ body })) });
+        check(`${label}: a changed head after using key 2 starts again on key 1`, !follow.error && goProtected(follow, routes)
+          && routes.every((route) => goServed(follow, route, 1)));
+      }
+    }
+  }
+  const independent = await nebulaGoRound((call) => call.model === 'muse-ember-1.1' && keyOf(call) === 'go-key-1'
+    ? goQuotaReply() : healthy(call));
+  check(`Go (bundle ${useBundle}): spending A's key 1 leaves it first for DeepSeek and Luna`, !independent.error
+    && nebulaGoRoutes.every((route) => goServed(independent, route, route[0] === 'A' ? 2 : 1)) && goProtected(independent, nebulaGoRoutes));
+
+  for (const [failure, fail] of goOtherFailures) {
+    const round = await toolsGoRound(fail);
+    const cross = await nebulaGoRound((call) => lunaOnGo(call) ? fail() : healthy(call));
+    check(`Go (bundle ${useBundle}): ${failure} skips key 2, only B continues to Google`,
+      /Only 1 of 3 lanes/.test(round.error?.message || '') && goRoutes.every((route) => goOrder(round, route, 1))
+      && bSequence(round) === 'review/opencode-go/1,review/google/1' && laneBBody(round).includes('status=valid')
+      && !round.logs.some((line) => line.includes('Quorum gate: degraded')) && goProtected(round, goRoutes)
+      && !cross.error && goOrder(cross, lunaRoute, 1) && laneCBody(cross).includes('status=diagnostic')
+      && goProtected(cross, nebulaGoRoutes));
+  }
+
+  for (const [second, fail, onlyQuota] of [
+    ['plan', goQuotaReply, true], ['balance', goPayment, true],
+    ['401', () => reply(401, 'refused go-key-2 go-key-c-2'), false],
+    ['503', () => reply(503, 'down'), false],
+    ['rate limit', () => reply(429, 'too many requests'), false],
+  ]) {
+    const round = await toolsGoRound((call) => keyOf(call) === goSlots[call.lane][0]
+      ? reply(429, JSON.stringify({ error: { type: 'GoUsageLimitError', message: keyOf(call) } })) : fail());
+    const status = round.statusUpdates.at(-1);
+    check(`Go (bundle ${useBundle}): plan then ${second} ${onlyQuota ? 'allows' : 'blocks'} degraded quorum`,
+      (onlyQuota ? !round.error : /Only 1 of 3 lanes/.test(round.error?.message || ''))
+      && goRoutes.every((route) => goOrder(round, route, 2)) && goProtected(round, goRoutes)
+      && bSequence(round) === 'review/opencode-go/1,review/opencode-go/2,review/google/1'
+      && laneBBody(round).includes('status=valid') && laneBBody(round).includes('gemini-helium via google')
+      && ['A', 'C'].every((lane) => laneComment(round, lane).includes('status=diagnostic')
+        && laneComment(round, lane).includes('> ⛔ 额度用尽，不是限流') === onlyQuota
+        && status.split('\n').find((line) => line.startsWith(`| ${lane} |`))?.includes('供应商额度用尽') === onlyQuota)
+      && round.logs.some((line) => line.includes('Quorum gate: degraded, 1/3 valid')) === onlyQuota
+      && status.includes('额度降级放行') === onlyQuota);
+  }
+
+  for (const [failure, fail, kind] of goAccountFailures.filter(([, , kind]) => kind === 'credit')) {
+    const round = await scenario((call) => keyOf(call) === 'openai-one' ? fail() : healthy(call), goNebula, { useBundle });
+    const costs = costLines(round).filter((cost) => cost.lane === 'C');
+    check(`OpenAI (bundle ${useBundle}): ${failure} moves Sol to key 2 as a credit failure`, !round.error
+      && laneCKeys(round) === 'gpt-6.2-sol@openai-one,gpt-6.2-sol@openai-two'
+      && costs.map((cost) => cost.key).join() === '1,2' && costs[0].quota?.kind === kind
+      && laneCBody(round).includes('第 1 把 key 未能服务（API 余额已用完') && laneCBody(round).includes('· key 2/2 ·')
+      && !leaksOpenaiKey(round));
   }
 }
 

@@ -48,22 +48,23 @@ function withFixtureTree(configs, body) {
   }
 }
 
-test('Lane C refuses the default list because NebulaLab holds multiple OpenAI accounts', { skip }, () => {
-  const result = run('-Lane C -ApiBase https://lane.invalid/v1');
-  assert.notEqual(result.status, 0);
-  assert.match(result.output, /one key per account in TshyGO\/NebulaLab/);
-  assert.doesNotMatch(result.output, /^Read-Host\|/m);
-  assert.equal(result.ghCalled, false);
-});
-
-test('the open-source tier holds plain keys, so every lane rotation reaches the key prompt', { skip }, () => {
-  const names = openSourceCallers.map((name) => `'${name}'`).join(',');
-  for (const lane of ['A', 'B', 'C']) {
-    const result = run(`-Lane ${lane} -ApiBase https://go.invalid/v1 -Repositories ${names}`);
-    assert.doesNotMatch(result.output, /provider credential bundle|one key per account/, lane);
-    assert.match(result.output, /^Read-Host\|/m, lane);
+test('Lane A and C refuse all eight multi-account slots before asking for a key', { skip }, () => {
+  for (const lane of ['A', 'C']) {
+    const result = run(`-Lane ${lane} -ApiBase https://lane.invalid/v1`);
+    assert.notEqual(result.status, 0, lane);
+    const targets = /one key per account in (.*) \(a multi-account slot\)/.exec(result.output);
+    assert.deepEqual(targets?.[1].split(', ').sort(), [...openSourceCallers, 'TshyGO/NebulaLab'].sort(), lane);
+    assert.doesNotMatch(result.output, /^Read-Host\|/m, lane);
     assert.equal(result.ghCalled, false, lane);
   }
+});
+
+test('the seven open-source Lane B Google slots still reach the key prompt', { skip }, () => {
+  const names = openSourceCallers.map((name) => `'${name}'`).join(',');
+  const result = run(`-Lane B -ApiBase https://google.invalid/v1beta -Repositories ${names}`);
+  assert.doesNotMatch(result.output, /provider credential bundle|one key per account/);
+  assert.match(result.output, /^Read-Host\|/m);
+  assert.equal(result.ghCalled, false);
 });
 
 test('Lane B refuses any list containing the Google first-pass slot before asking for a key', { skip }, () => {
@@ -74,7 +75,7 @@ test('Lane B refuses any list containing the Google first-pass slot before askin
   ]) {
     const result = run(`-Lane B -ApiBase https://generativelanguage.googleapis.com/v1beta ${targets}`);
     assert.notEqual(result.status, 0, targets);
-    assert.match(result.output, /one key per account in TshyGO\/NebulaLab \(a paid API slot\)/, targets);
+    assert.match(result.output, /one key per account in TshyGO\/NebulaLab \(a multi-account slot\)/, targets);
     assert.doesNotMatch(result.output, /^Read-Host\|/m, targets);
     assert.equal(result.ghCalled, false, targets);
   }
@@ -97,7 +98,7 @@ test('Google first-pass protection follows the resolved slot, with a lane-local 
 
 test('a two-provider bundle slot is refused, alone and next to a plain one', { skip }, () => {
   const bundled = JSON.stringify({ ...JSON.parse(bundleFixture), repository: 'ptjworks/NebulaLab-Docs' });
-  const plain = JSON.stringify({ repository: 'ptjworks/tools', key_slots: { A: ['opencode-go'], B: ['opencode-go'], C: ['opencode-go'] } });
+  const plain = JSON.stringify({ repository: 'ptjworks/tools', key_slots: { A: ['command-code'], B: ['command-code'], C: ['command-code'] } });
   withFixtureTree({ 'ptjworks__NebulaLab-Docs': bundled, ptjworks__tools: plain }, (scriptPath) => {
     for (const [args, reason] of [
       [`-Lane C -ApiBase https://cc.invalid/v1 -Repositories 'ptjworks/NebulaLab-Docs'`, /provider credential bundle in ptjworks\/NebulaLab-Docs\./],
@@ -109,9 +110,9 @@ test('a two-provider bundle slot is refused, alone and next to a plain one', { s
       assert.doesNotMatch(result.output, /^Read-Host\|/m, args);
       assert.equal(result.ghCalled, false, args);
     }
-    // Lane A holds a plain Go key in both, so it still reaches the prompt.
-    const plainLane = run(`-Lane A -ApiBase https://go.invalid/v1 -Repositories 'ptjworks/tools','ptjworks/NebulaLab-Docs'`, scriptPath);
+    const plainLane = run(`-Lane A -ApiBase https://cc.invalid/v1 -Repositories 'ptjworks/tools'`, scriptPath);
     assert.match(plainLane.output, /^Read-Host\|/m);
+    assert.equal(plainLane.ghCalled, false);
   });
 });
 
@@ -130,14 +131,15 @@ test('a differently cased name still finds its config, and a target without a co
   }
 });
 
-test('plain Lane A slots still reach the key prompt', { skip }, () => {
-  for (const args of [
-    '-Lane A -ApiBase https://go.invalid/v1',
-    `-Lane A -ApiBase https://go.invalid/v1 -Repositories 'TSHYGO/NebulaLab','ptjworks/nebulalab-docs'`,
-  ]) {
-    const result = run(args);
-    assert.doesNotMatch(result.output, /provider credential bundle|one key per account/, args);
-    assert.match(result.output, /^Read-Host\|/m, args);
-    assert.equal(result.ghCalled, false, args);
-  }
+test('plain Go, OpenAI and Anthropic slots each protect the other accounts', { skip }, () => {
+  const config = JSON.stringify({ key_slots: { A: ['opencode-go'], B: ['openai'], C: ['anthropic'] } });
+  withFixtureTree({ ptjworks__tools: config }, (scriptPath) => {
+    for (const lane of ['A', 'B', 'C']) {
+      const result = run(`-Lane ${lane} -ApiBase https://lane.invalid/v1 -Repositories 'PTJWORKS/tools'`, scriptPath);
+      assert.notEqual(result.status, 0, lane);
+      assert.match(result.output, /one key per account in PTJWORKS\/tools/, lane);
+      assert.doesNotMatch(result.output, /^Read-Host\|/m, lane);
+      assert.equal(result.ghCalled, false, lane);
+    }
+  });
 });

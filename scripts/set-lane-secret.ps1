@@ -25,8 +25,8 @@ $keyName = "PR_AGENT_LANE_${Lane}_KEY"
 $baseName = "PR_AGENT_LANE_${Lane}_API_BASE"
 
 # Check every target before asking for the key. A slot whose key_slots entry names two providers
-# keeps a version-1 JSON bundle, and a plain key written there would disable it. A plain slot of a
-# paid API (anthropic, openai, or Google used for a first pass) holds one key per account.
+# keeps a version-1 JSON bundle, and a plain key written there would disable it. Multi-account
+# plain slots (opencode-go, anthropic, openai, or first-pass Google) hold one key per line.
 # GitHub names are case-insensitive, so configs are matched that way; a target without one
 # has an unknown slot format and is refused as well.
 $configDirectory = [System.IO.Path]::Combine($PSScriptRoot, '..', 'review-action', 'config', 'repositories')
@@ -53,7 +53,7 @@ foreach ($repository in $Repositories) {
     $slot = @($config.key_slots.$Lane)
     if ($slot.Count -eq 0) { $unknown += $repository }
     elseif ($slot.Count -gt 1) { $bundled += $repository }
-    elseif ($slot[0] -in @('anthropic', 'openai')) { $multiKey += $repository }
+    elseif ($slot[0] -in @('opencode-go', 'anthropic', 'openai')) { $multiKey += $repository }
     elseif ($slot[0] -eq 'google') {
         # Match keySlotFor: a first pass uses its lane's slot, then the first matching slot in A/B/C order.
         foreach ($reviewLane in $config.lanes) {
@@ -71,7 +71,7 @@ if ($bundled) {
     throw "Lane $Lane uses a version-1 provider credential bundle in $($bundled -join ', '). This script writes a plain key and would disable it. Leave those repositories out with -Repositories and update their bundle as docs/nebulalab-openai-c-migration.md describes. No secrets were written."
 }
 if ($multiKey) {
-    throw "Lane $Lane holds one key per account in $($multiKey -join ', ') (a paid API slot). This script writes a single key and would drop the other accounts. Leave those repositories out with -Repositories and rewrite the slot with every account's key, one per line. No secrets were written."
+    throw "Lane $Lane holds one key per account in $($multiKey -join ', ') (a multi-account slot). This script writes a single key and would drop the other accounts. Leave those repositories out with -Repositories and rewrite the slot with every account's key, one per line. No secrets were written."
 }
 
 $secureKey = Read-Host "Enter the new Lane $Lane API key" -AsSecureString
