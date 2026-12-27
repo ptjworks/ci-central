@@ -2311,12 +2311,12 @@ var require_review_incremental = __commonJS({
     function trustedState(lane, state, promptVersion) {
       return state?.prompt === promptVersion && runsRecordedModel2(lane, state);
     }
-    function planLane2({ lane, state, evidence, base, baseSha, fingerprint, promptVersion, manual, firstPassDue }) {
+    function planLane2({ lane, state, evidence, base, fingerprint, promptVersion, manual, firstPassDue }) {
       if (manual) return { mode: "full", reason: "manual" };
       if (firstPassDue) return { mode: "full", reason: "first-pass-due" };
       if (!state) return { mode: "full", reason: "no-previous-review" };
       if (!trustedState(lane, state, promptVersion)) return { mode: "full", reason: "untrusted-state" };
-      if (state.base !== base || baseSha !== void 0 && state.base_sha !== baseSha) return { mode: "full", reason: "base-changed" };
+      if (state.base !== base) return { mode: "full", reason: "base-changed" };
       if (state.fp === fingerprint) {
         if (evidence?.status !== "valid" || evidence.head !== state.head) return { mode: "full", reason: "unchanged-not-shown" };
         return { mode: "skip", reason: "unchanged" };
@@ -2696,8 +2696,6 @@ async function runReview({
       evidence: record?.evidence ?? null,
       base: pull.base.ref,
       fingerprint: identity.fingerprint,
-      // The unchanged-diff shortcut must not recover same-head evidence rejected above.
-      baseSha: strictCi && record?.state?.head === reviewHeadSha ? pull.base.sha ?? null : void 0,
       promptVersion: PROMPT_VERSION,
       manual: isManualReview,
       firstPassDue: firstPassDue(lane)

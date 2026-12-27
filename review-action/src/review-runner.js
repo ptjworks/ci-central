@@ -114,7 +114,8 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
 
   // A bot comment is reusable only when its machine-readable evidence proves that
   // this exact Lane completed a valid review for both the current PR head and the
-  // current reusable-workflow revision. Strict reviews also bind this shortcut to the PR base.
+  // current reusable-workflow revision. In strict mode a moved or unknown base SHA requires
+  // comparing the current PR diff before deciding whether a review can be reused.
   // Replies from this moment on are for the next round. It is taken before the comments are read and
   // a minute early, so a reply in the same second or under runner clock skew is shown again rather
   // than never: a duplicate costs a few characters, a lost answer re-raises a settled finding.
@@ -268,8 +269,6 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     }
     const record = laneRecords.get(lane.id);
     plans.set(lane.id, planLane({ lane, state: record?.state ?? null, evidence: record?.evidence ?? null, base: pull.base.ref, fingerprint: identity.fingerprint,
-      // The unchanged-diff shortcut must not recover same-head evidence rejected above.
-      baseSha: strictCi && record?.state?.head === reviewHeadSha ? pull.base.sha ?? null : undefined,
       promptVersion: PROMPT_VERSION, manual: isManualReview, firstPassDue: firstPassDue(lane) }));
   }
   const skipReason = (state) => {

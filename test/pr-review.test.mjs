@@ -3792,14 +3792,28 @@ for (const useBundle of [false, true]) {
   check(`strict API failure preserves existing quorum but blocks the remaining lane (bundle ${useBundle})`,
     !r.error && !r.captured.length && !r.posted.length && !costLines(r).length
     && r.statusUpdates.at(-1).includes('有效发布：2/3') && r.statusUpdates.at(-1).includes('GitHub Actions API'));
-  for (const base of [{ ...pull.base, ref: 'release' }, { ...pull.base, sha: 'c'.repeat(40) }]) {
-    r = await strictRound({ comments, pulls: [{ ...pull, base }] });
-    check(`strict same-head ${base.ref} base change invalidates reuse even with identical files (bundle ${useBundle})`,
+  const moved = { ...pull, base: { ...pull.base, sha: 'c'.repeat(40) } };
+  const retargeted = { ...pull, base: { ...pull.base, ref: 'release' } };
+  const legacy = comments.map(({ body }) => ({ body: body.replace(/,"base_sha":"[a-f0-9]{40}"/, '') }));
+  for (const [why, current, previous] of [['moved', moved, comments], ['unrecorded', pull, legacy]]) {
+    r = await strictRound({ comments: previous, pulls: [current] });
+    check(`strict ${why} base SHA requires matching diff fingerprints before reuse (bundle ${useBundle})`,
+      !r.error && !r.captured.length && !r.apiCalls.includes('run 1')
+      && r.logs.filter((line) => line.includes('plan=skip reason=unchanged')).length === 3);
+    r = await strictRound({ comments: previous, pulls: [current], rejectPagination: 'files' });
+    check(`strict ${why} base SHA cannot reuse evidence without the diff (bundle ${useBundle})`,
+      r.error?.message === 'pagination failed' && !r.captured.length);
+  }
+  const failedB = comments.map(({ body }) => ({ body: body.includes('lane=B ') ? body.replace('status=valid', 'status=diagnostic') : body }));
+  r = await strictRound({ comments: failedB, pulls: [moved] });
+  check(`strict retry after main advances only requests the failed Lane B (bundle ${useBundle})`,
+    !r.error && r.apiCalls.includes('run 1') && r.captured.length === 1 && r.posted.length === 1 && laneBBody(r).includes('status=valid'));
+  const changed = [patch('src/a.ts', 101), files[1]];
+  for (const [current, diff] of [[moved, changed], [retargeted, changed], [retargeted, files]]) {
+    r = await strictRound({ comments, pulls: [current], files: diff });
+    check(`strict ${current.base.ref} with ${diff === files ? 'unchanged' : 'changed'} diff reviews all lanes (bundle ${useBundle})`,
       !r.error && r.captured.length === 3 && r.apiCalls.includes('run 1'));
   }
-  const legacy = comments.map(({ body }) => ({ body: body.replace(/,"base_sha":"[a-f0-9]{40}"/, '') }));
-  r = await strictRound({ comments: legacy, rejectActions: true });
-  check(`strict legacy evidence cannot bypass CI without a base SHA (bundle ${useBundle})`, blocked(r));
 }
 
 // Last, after every check above has run.
