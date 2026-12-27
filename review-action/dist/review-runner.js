@@ -253,6 +253,10 @@ var require_index = __commonJS({
       if (ciPolicy !== void 0 && !["best_effort", "strict"].includes(ciPolicy)) {
         throw new Error("review_policy.ci_wait_policy must be best_effort or strict when configured.");
       }
+      const allowPreverified = config.review_policy.allow_preverified_ci_gate;
+      if (allowPreverified !== void 0 && typeof allowPreverified !== "boolean") {
+        throw new Error("review_policy.allow_preverified_ci_gate must be a boolean when configured.");
+      }
       const ciWait = config.review_policy.ci_wait_minutes;
       if (ciPolicy === "strict" && ciWait === 0) {
         throw new Error("review_policy.ci_wait_minutes cannot be 0 with strict CI waiting.");
@@ -1680,7 +1684,8 @@ var require_review_ci_wait = __commonJS({
       logger = console,
       onWaiting,
       pollMs = CI_POLL_MS,
-      graceMs = CI_GRACE_MS
+      graceMs = CI_GRACE_MS,
+      maxTransientErrors = 4
     }) {
       if (maxMinutes === 0) {
         logger.log("CI wait: disabled for this repository (ci_wait_minutes 0).");
@@ -1688,13 +1693,30 @@ var require_review_ci_wait = __commonJS({
       }
       const waitStarted = now();
       let deadline = null, settled, workflowId;
+      const errorMessage = (error) => String(error?.message ?? error).replace(/[\r\n]+/g, " ").slice(0, 240);
+      const readActions = async (read) => {
+        const limit = deadline ?? waitStarted + maxMinutes * 6e4;
+        for (let retries = 0; ; retries++) {
+          try {
+            return await read();
+          } catch (error) {
+            const status = error?.status;
+            const transient = !Number.isFinite(status) || status >= 500 || status === 429 || status === 408;
+            const remaining = limit - now();
+            if (!transient || retries >= maxTransientErrors || remaining <= 0) throw error;
+            logger.log(`::warning::CI wait: transient API error (attempt ${retries + 1}/${maxTransientErrors}): ${errorMessage(error)}; retrying.`);
+            await sleep(Math.min(pollMs, remaining));
+            if (now() >= limit) throw error;
+          }
+        }
+      };
       const unavailable = (subject, error) => {
         const action = strict ? "automatic review blocked; comment /review to override" : "reviewing without waiting";
-        logger.log(`::warning::CI wait ${strict ? "unavailable" : "skipped"}: the CI state of ${subject} could not be read (${error.message}); ${action}.`);
+        logger.log(`::warning::CI wait ${strict ? "unavailable" : "skipped"}: the CI state of ${subject} could not be read (${errorMessage(error)}); ${action}.`);
         return { outcome: "unavailable", failed: [], pending: [], total: 0, finished: 0, deadline };
       };
       try {
-        const { data: current } = await github.rest.actions.getWorkflowRun({ owner, repo, run_id: runId });
+        const { data: current } = await readActions(() => github.rest.actions.getWorkflowRun({ owner, repo, run_id: runId }));
         workflowId = current.workflow_id;
         if (strict && !workflowId) throw new Error("Missing review workflow ID");
         const started = Date.parse(current.run_started_at || current.created_at);
@@ -1708,7 +1730,10 @@ var require_review_ci_wait = __commonJS({
       for (; ; ) {
         let summary;
         try {
-          const runs = await github.paginate(github.rest.actions.listWorkflowRunsForRepo, { owner, repo, head_sha: head, per_page: 100 });
+          const runs = await readActions(() => github.paginate(
+            github.rest.actions.listWorkflowRunsForRepo,
+            { owner, repo, head_sha: head, per_page: 100 }
+          ));
           if (strict && !Array.isArray(runs)) throw new Error("Missing workflow run listing");
           summary = summarizeCi(runs, { workflowId, runId, strict });
         } catch (error) {
@@ -2537,6 +2562,13 @@ async function runReview({
   const lanes = reviewConfig.lanes;
   const reviewPolicy = reviewConfig.review_policy;
   const strictCi = reviewPolicy.ci_wait_policy === "strict";
+  const ciGateMode = (env.PR_REVIEW_CI_GATE_MODE || "policy").trim().toLowerCase();
+  if (!["policy", "preverified"].includes(ciGateMode)) {
+    throw new Error("ci_gate_mode must be policy or preverified.");
+  }
+  if (ciGateMode === "preverified" && reviewPolicy.allow_preverified_ci_gate !== true) {
+    throw new Error(`Refusing ci_gate_mode=preverified for ${owner}/${repo}: review_policy.allow_preverified_ci_gate must be true.`);
+  }
   const credentialsFor = readCredentials(reviewConfig.key_slots, process2.env, maskSecret);
   const slotOf = (lane, provider) => keySlotFor(reviewConfig, lane.id, provider);
   const ownProvider = (lane) => lane.routes[0].provider;
@@ -4126,7 +4158,10 @@ ${fence}
     record.coverage = reviewCoverage(identity, supplied, merged.reviewed_files, void 0);
     return { ...common, review: renderReview(merged, { ...supplied, textPatchFiles, issues: issues.manifest }), record, status: "valid" };
   }
-  if (!isManualReview && lanesToReview.length) {
+  const needsCiGate = !isManualReview && lanesToReview.length > 0;
+  if (needsCiGate && ciGateMode === "preverified") {
+    console2.log("CI wait: preverified by caller DAG (ci_gate_mode=preverified); starting review immediately.");
+  } else if (needsCiGate) {
     const waitingIds = lanesToReview.map((lane) => lane.id);
     const ciWaitMinutes = reviewPolicy.ci_wait_minutes ?? CI_WAIT_DEFAULT_MINUTES;
     const names = (list) => list.map((name) => safeText(String(name))).join("\u3001");

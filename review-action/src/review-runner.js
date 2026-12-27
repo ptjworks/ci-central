@@ -90,6 +90,13 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
   const lanes = reviewConfig.lanes;
   const reviewPolicy = reviewConfig.review_policy;
   const strictCi = reviewPolicy.ci_wait_policy === 'strict';
+  const ciGateMode = (env.PR_REVIEW_CI_GATE_MODE || 'policy').trim().toLowerCase();
+  if (!['policy', 'preverified'].includes(ciGateMode)) {
+    throw new Error('ci_gate_mode must be policy or preverified.');
+  }
+  if (ciGateMode === 'preverified' && reviewPolicy.allow_preverified_ci_gate !== true) {
+    throw new Error(`Refusing ci_gate_mode=preverified for ${owner}/${repo}: review_policy.allow_preverified_ci_gate must be true.`);
+  }
   // A fixed secret slot may hold several keys of its provider, one per line: separate accounts,
   // each with its own credit. GitHub masks every line of a multi-line secret on its own.
   const credentialsFor = readCredentials(reviewConfig.key_slots, process.env, maskSecret);
@@ -1763,7 +1770,10 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
 
   // This is the last gate before any lane can dispatch. Manual /review bypasses it.
   // Already reviewed lanes can still satisfy quorum without any new model requests.
-  if (!isManualReview && lanesToReview.length) {
+  const needsCiGate = !isManualReview && lanesToReview.length > 0;
+  if (needsCiGate && ciGateMode === 'preverified') {
+    console.log('CI wait: preverified by caller DAG (ci_gate_mode=preverified); starting review immediately.');
+  } else if (needsCiGate) {
     const waitingIds = lanesToReview.map((lane) => lane.id);
     const ciWaitMinutes = reviewPolicy.ci_wait_minutes ?? CI_WAIT_DEFAULT_MINUTES;
     const names = (list) => list.map((name) => safeText(String(name))).join('、');

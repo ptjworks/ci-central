@@ -20,6 +20,11 @@ on:
         required: false
         default: hosted
         type: string
+      ci_gate_mode:
+        description: CI gate mode (policy or preverified)
+        required: false
+        default: 'policy'
+        type: string
     secrets:
       PR_AGENT_LANE_A_KEY:
         required: false
@@ -57,14 +62,22 @@ jobs:
       issues: write
       pull-requests: write
     steps:
-      - name: Validate runner tier
+      - name: Validate runner tier and CI gate mode
         env:
           RUNNER_TIER: ${{ inputs.runner_tier }}
+          CI_GATE_MODE: ${{ inputs.ci_gate_mode }}
         run: |
           case "${RUNNER_TIER}" in
             hosted|review|build) ;;
             *)
               echo "::error::runner_tier must be hosted, review, or build; got '${RUNNER_TIER}'." >&2
+              exit 1
+              ;;
+          esac
+          case "${CI_GATE_MODE}" in
+            policy|preverified) ;;
+            *)
+              echo "::error::ci_gate_mode must be policy or preverified." >&2
               exit 1
               ;;
           esac
@@ -169,6 +182,7 @@ jobs:
           LANE_C_KEY: ${{ secrets.PR_AGENT_LANE_C_KEY }}
           LANE_C_API_BASE: ${{ secrets.PR_AGENT_LANE_C_API_BASE }}
           PR_REVIEW_CONFIG: ${{ steps.review-config.outputs.config }}
+          PR_REVIEW_CI_GATE_MODE: ${{ inputs.ci_gate_mode }}
           PR_REVIEW_WORKFLOW_SHA: ${{ steps.central-ref.outputs.sha }}
         with:
           script: |

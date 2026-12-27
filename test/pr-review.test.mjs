@@ -36,12 +36,20 @@ const trustedReviewEnv = {
   LANE_C_KEY: '${{ secrets.PR_AGENT_LANE_C_KEY }}',
   LANE_C_API_BASE: '${{ secrets.PR_AGENT_LANE_C_API_BASE }}',
   PR_REVIEW_CONFIG: '${{ steps.review-config.outputs.config }}',
+  PR_REVIEW_CI_GATE_MODE: '${{ inputs.ci_gate_mode }}',
   PR_REVIEW_WORKFLOW_SHA: '${{ steps.central-ref.outputs.sha }}',
 };
 const runnerValidationScript = `case "\${RUNNER_TIER}" in
   hosted|review|build) ;;
   *)
     echo "::error::runner_tier must be hosted, review, or build; got '\${RUNNER_TIER}'." >&2
+    exit 1
+    ;;
+esac
+case "\${CI_GATE_MODE}" in
+  policy|preverified) ;;
+  *)
+    echo "::error::ci_gate_mode must be policy or preverified." >&2
     exit 1
     ;;
 esac
@@ -244,7 +252,7 @@ function checkoutContract(text) {
     || runSteps.length !== 1
     || literalBlock(text, runSteps[0], 'run') !== runnerValidationScript
     || !exactStepFields(steps[0], ['name', 'env', 'run'])
-    || !exactObject(steps[0].env, { RUNNER_TIER: '${{ inputs.runner_tier }}' })
+    || !exactObject(steps[0].env, { RUNNER_TIER: '${{ inputs.runner_tier }}', CI_GATE_MODE: '${{ inputs.ci_gate_mode }}' })
     || !exactStepFields(steps[1], ['name', 'id', 'uses', 'env', 'with'])
     || !exactObject(steps[1].env, trustedResolverEnv)
     || !exactObject(steps[1].with, { script: '|' })
@@ -580,10 +588,17 @@ async function resolverScenario(env, central = liveCentral('ptjworks/ci-central'
   return { outputs, warnings, requests, error };
 }
 
-check('workflow exposes only immutable central SHA metadata and a runner tier, never model, provider, fallback, prompt, or budget inputs',
-  workflowCallInputs.join(',') === 'central_workflow_sha,runner_tier'
+check('workflow exposes only immutable central SHA metadata, runner tier and CI gate mode, never model, provider, fallback, prompt, or budget inputs',
+  workflowCallInputs.join(',') === 'central_workflow_sha,runner_tier,ci_gate_mode'
   && !['model:', 'provider:', 'fallback:', 'system_prompt:', 'max_output_tokens:', 'model_budget_ms:', 'request_timeout_ms:']
     .some((name) => workflowText.slice(0, workflowText.indexOf('secrets:')).includes(name)));
+const gateInput = (/^      ci_gate_mode:\n((?:        .*\n)+)/m.exec(workflowCallInputsBlock)?.[1] || '').split('\n');
+const gateFields = mappingAtIndent(gateInput, 0, gateInput.length, 8);
+check('ci_gate_mode is an optional string defaulting to policy', gateFields.valid
+  && gateFields.mapping.required === 'false' && gateFields.mapping.type === 'string' && gateFields.mapping.default === 'policy');
+check('workflow rejects weakening the CI gate validation or hardcoding preverified',
+  !checkoutContract(replaceExactlyOnce(workflowText, 'policy|preverified) ;;', '*) ;;'))
+  && !checkoutContract(replaceExactlyOnce(workflowText, 'PR_REVIEW_CI_GATE_MODE: ${{ inputs.ci_gate_mode }}', 'PR_REVIEW_CI_GATE_MODE: preverified')));
 // runner_tier is infrastructure, not policy - but it still decides which machine receives
 // the Lane credentials, so a caller must only ever pick from a closed set of tiers. If the
 // label could be interpolated straight from the input, a caller could name any runner.
@@ -3749,6 +3764,35 @@ for (const useBundle of [false, true]) {
     && round.error?.message.includes('no model was called') && !round.logs.some((line) => line.includes('AI_REVIEW_COST'))
     && round.statusUpdates.at(-1)?.includes('未请求模型') && round.statusUpdates.at(-1).includes('`/review`');
   const passed = ciRun('Runner placement');
+  const preverified = { ...liveNebulaEgress, PR_REVIEW_CI_GATE_MODE: 'preverified' };
+  const noPoll = (round) => !round.apiCalls.some((call) => call.startsWith('run ') || call === 'list workflow-runs')
+    && !round.timeouts.includes(30000);
+  const dagRound = await scenario(healthy, preverified, { useBundle, rejectActions: true });
+  check(`preverified starts immediately and records strict base evidence (bundle ${useBundle})`,
+    !dagRound.error && dagRound.captured.length === 3 && noPoll(dagRound)
+    && dagRound.logs.some((line) => line.startsWith('CI wait: preverified by caller DAG'))
+    && dagRound.posted.length === 3 && dagRound.posted.every((body) => body.includes(`"base_sha":"${pull.base.sha}"`)));
+  const dagComments = dagRound.posted.map((body) => ({ body }));
+  r = await scenario(healthy, preverified, { useBundle, comments: dagComments, ...manualAt(headSha) });
+  check(`preverified manual review still forces all lanes (bundle ${useBundle})`,
+    !r.error && r.captured.length === 3 && noPoll(r) && r.logs.some((line) => line.startsWith('Manual /review')));
+  for (const allowed of [false, undefined]) {
+    const config = structuredClone(liveNebulaConfig);
+    config.review_policy.allow_preverified_ci_gate = allowed;
+    r = await scenario(healthy, { ...preverified, PR_REVIEW_CONFIG: JSON.stringify(config) }, { useBundle });
+    check(`preverified requires opt-in (allowed ${allowed}, bundle ${useBundle})`, !r.captured.length && noPoll(r)
+      && r.error?.message.includes('ci_gate_mode=preverified') && r.error.message.includes(config.repository));
+  }
+  r = await scenario(healthy, { ...liveNebulaEgress, PR_REVIEW_CI_GATE_MODE: 'unknown' }, { useBundle });
+  check(`invalid CI gate fails before dispatch (bundle ${useBundle})`, !r.captured.length && noPoll(r)
+    && r.error?.message.includes('ci_gate_mode must be policy or preverified'));
+  r = await scenario(healthy, { ...liveNebulaEgress, PR_REVIEW_CI_GATE_MODE: 'policy' },
+    { useBundle, ciRuns: [ciRun('Network', { conclusion: 'cancelled' })] });
+  check(`explicit policy still enforces strict CI (bundle ${useBundle})`, blocked(r) && r.apiCalls.includes('list workflow-runs'));
+  r = await strictRound({ onCiListing: (i) => { if (!i) throw new Error('fetch failed'); } });
+  check(`strict review recovers after a transient listing failure (bundle ${useBundle})`,
+    !r.error && r.captured.length === 3 && r.apiCalls.filter((call) => call === 'list workflow-runs').length === 2
+    && r.timeouts.includes(30000) && r.logs.some((line) => line.includes('attempt 1/4')));
   for (const conclusion of ['failure', 'timed_out', 'startup_failure', 'cancelled', 'neutral', 'stale', 'action_required']) {
     r = await strictRound({ ciRuns: [passed, ciRun('Network', { conclusion })] });
     check(`strict ${conclusion} blocks every model (bundle ${useBundle})`, blocked(r) && r.statusUpdates.at(-1).includes('CI 未通过：Network'));
@@ -3793,6 +3837,9 @@ for (const useBundle of [false, true]) {
     !r.error && !r.captured.length && !r.posted.length && !costLines(r).length
     && r.statusUpdates.at(-1).includes('有效发布：2/3') && r.statusUpdates.at(-1).includes('GitHub Actions API'));
   const moved = { ...pull, base: { ...pull.base, sha: 'c'.repeat(40) } };
+  r = await scenario(healthy, preverified, { useBundle, comments: dagComments, pulls: [moved], rejectPagination: 'files' });
+  check(`preverified still requires diff verification on base change (bundle ${useBundle})`,
+    r.error?.message === 'pagination failed' && !r.captured.length && noPoll(r));
   const retargeted = { ...pull, base: { ...pull.base, ref: 'release' } };
   const legacy = comments.map(({ body }) => ({ body: body.replace(/,"base_sha":"[a-f0-9]{40}"/, '') }));
   for (const [why, current, previous] of [['moved', moved, comments], ['unrecorded', pull, legacy]]) {
