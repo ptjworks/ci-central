@@ -2570,14 +2570,20 @@ async function runReview({
   }
   const secrets = /* @__PURE__ */ new Set();
   const credentialsFor = readCredentials(reviewConfig.key_slots, process2.env, (key) => {
+    if (!key) return;
     secrets.add(key);
     maskSecret?.(key);
   });
+  const longestFirst = [...secrets].sort((a, b) => b.length - a.length);
   const redactKeys = (text) => {
-    for (const key of secrets) text = text.replaceAll(key, "***");
+    text = String(text ?? "");
+    for (const key of longestFirst) text = text.replaceAll(key, "***");
     return text;
   };
-  const console2 = { log: (message) => logger.log(redactKeys(message)) };
+  const console2 = {
+    ...logger,
+    log: (...args) => logger.log(...args.map((arg) => typeof arg === "string" ? redactKeys(arg) : arg))
+  };
   const slotOf = (lane, provider) => keySlotFor(reviewConfig, lane.id, provider);
   const ownProvider = (lane) => lane.routes[0].provider;
   const { data: pull } = await github.rest.pulls.get({
@@ -4316,7 +4322,7 @@ ${fence}
       "",
       "</details>"
     ] : [];
-    const mainReview = withoutFirstPassMarkers(review);
+    const mainReview = redactKeys(withoutFirstPassMarkers(review));
     const compose = (main, carriedContent) => [
       `<!-- ai-pr-review-bot:lane-${lane.id} -->`,
       `<!-- ai-pr-review-evidence:v2 lane=${lane.id} head=${reviewHeadSha} workflow=${workflowSha} status=${status} -->`,
@@ -4334,7 +4340,7 @@ ${fence}
       ...carried(carriedContent)
     ].join("\n");
     const foldedNote = "> \u9996\u5BA1\u5185\u5BB9\u8FC7\u957F\uFF0C\u672C\u6B21\u66F4\u65B0\u672A\u5C55\u5F00\uFF1B\u53EF\u5728\u672C\u8BC4\u8BBA\u7684\u7F16\u8F91\u5386\u53F2\u4E2D\u67E5\u770B\u3002";
-    let body = compose(mainReview, prior?.review);
+    let body = compose(mainReview, prior ? redactKeys(prior.review) : void 0);
     if (prior && body.length > 65e3) body = compose(mainReview, foldedNote);
     if (body.length > 65e3) {
       const keep = Math.max(0, mainReview.length - (body.length - 64e3));
@@ -4342,7 +4348,6 @@ ${fence}
 
 > \u5BA1\u6838\u5185\u5BB9\u8D85\u8FC7 GitHub \u8BC4\u8BBA\u957F\u5EA6\u4E0A\u9650\uFF0C\u5DF2\u622A\u65AD\u3002`, prior ? foldedNote : void 0);
     }
-    body = redactKeys(body);
     try {
       const marker = `<!-- ai-pr-review-bot:lane-${lane.id} -->`;
       const priorLaneComments = existingComments.filter((comment) => comment.user?.login === "github-actions[bot]" && comment.body?.startsWith(marker + "\n"));

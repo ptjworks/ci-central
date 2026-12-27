@@ -100,15 +100,21 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
   // each with its own credit. GitHub masks every line of a multi-line secret on its own.
   const secrets = new Set();
   const credentialsFor = readCredentials(reviewConfig.key_slots, process.env, (key) => {
+    if (!key) return;
     secrets.add(key);
     maskSecret?.(key);
   });
   // Actions masks logs, but an upstream error can echo a key into a PR diagnostic too.
+  const longestFirst = [...secrets].sort((a, b) => b.length - a.length);
   const redactKeys = (text) => {
-    for (const key of secrets) text = text.replaceAll(key, '***');
+    text = String(text ?? '');
+    for (const key of longestFirst) text = text.replaceAll(key, '***');
     return text;
   };
-  const console = { log: (message) => logger.log(redactKeys(message)) };
+  const console = {
+    ...logger,
+    log: (...args) => logger.log(...args.map((arg) => typeof arg === 'string' ? redactKeys(arg) : arg)),
+  };
   // A lane asks its routes' providers in order; each request uses the slot that holds that
   // provider's keys, the lane's own slot first.
   const slotOf = (lane, provider) => keySlotFor(reviewConfig, lane.id, provider);
@@ -1934,7 +1940,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       `<details><summary>首审 · ${priorLabel} · 提交 ${prior.head.slice(0, 7)}</summary>`, '',
       firstPassBegin(lane.id, prior.head, prior.model), content, FIRST_PASS_END, '', '</details>'] : [];
     // Model output is untrusted: no review may carry a first-pass mark the runner did not write.
-    const mainReview = withoutFirstPassMarkers(review);
+    const mainReview = redactKeys(withoutFirstPassMarkers(review));
     const compose = (main, carriedContent) => [
       `<!-- ai-pr-review-bot:lane-${lane.id} -->`,
       `<!-- ai-pr-review-evidence:v2 lane=${lane.id} head=${reviewHeadSha} workflow=${workflowSha} status=${status} -->`,
@@ -1955,13 +1961,12 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     // gets a second first pass: the folded text yields to the edit history first, then the
     // review itself is trimmed rather than losing the whole comment.
     const foldedNote = '> 首审内容过长，本次更新未展开；可在本评论的编辑历史中查看。';
-    let body = compose(mainReview, prior?.review);
+    let body = compose(mainReview, prior ? redactKeys(prior.review) : undefined);
     if (prior && body.length > 65000) body = compose(mainReview, foldedNote);
     if (body.length > 65000) {
       const keep = Math.max(0, mainReview.length - (body.length - 64000));
       body = compose(`${mainReview.slice(0, keep)}\n\n> 审核内容超过 GitHub 评论长度上限，已截断。`, prior ? foldedNote : undefined);
     }
-    body = redactKeys(body);
     try {
       const marker = `<!-- ai-pr-review-bot:lane-${lane.id} -->`;
       const priorLaneComments = existingComments.filter((comment) =>
