@@ -111,10 +111,13 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     for (const key of longestFirst) text = text.replaceAll(key, '***');
     return text;
   };
-  const console = {
-    ...logger,
-    log: (...args) => logger.log(...args.map((arg) => typeof arg === 'string' ? redactKeys(arg) : arg)),
-  };
+  const console = new Proxy(logger, {
+    get(target, prop) {
+      if (prop === 'log') return (...args) => target.log(...args.map((arg) => typeof arg === 'string' ? redactKeys(arg) : arg));
+      const value = Reflect.get(target, prop, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
   // A lane asks its routes' providers in order; each request uses the slot that holds that
   // provider's keys, the lane's own slot first.
   const slotOf = (lane, provider) => keySlotFor(reviewConfig, lane.id, provider);
@@ -894,6 +897,8 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
   }
 
   function classifyFailure(response, responseText, requestError, provider, quota) {
+    // An explicit SDK verdict also covers credit exhaustion inside an accepted stream.
+    if (quota) return { kind: 'quota-exhausted', creditExhausted: Boolean(quota.credit) };
     const status = response?.status;
     const rawText = `${responseText || ''}\n${requestError || ''}`;
     const text = rawText.toLowerCase();
@@ -907,14 +912,17 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       || /weekly[^\n]*quota[^\n]*(exhausted|reached)/i.test(text)
       || /quota[^\n]*reset at/i.test(text)
     );
-    const creditExhausted = (['anthropic', 'opencode-go', 'openai'].includes(provider)
-      && (status === 402 || text.includes('billing_error') || text.includes('"credit":"exhausted"')))
+    // An accepted stream may quote billing errors from the reviewed diff.
+    const creditExhausted = status >= 400 && status < 500 && (
+      (['anthropic', 'opencode-go', 'openai'].includes(provider)
+        && (status === 402 || text.includes('billing_error') || text.includes('"credit":"exhausted"')))
       // Command Code's spent credits: a 400 "You have insufficient credits to make this request",
       // the same for every model and protocol (seen 2026-11-03).
       || (provider === 'command-code' && status === 400
         && (text.includes('"credit":"exhausted"') || /\binsufficient credits\b/.test(text)))
       // A spent Gemini Prepay balance: 402, or the SDK client's boolean for it (2026-12-05).
-      || (provider === 'google' && (status === 402 || text.includes('"credit":"exhausted"')));
+      || (provider === 'google' && (status === 402 || text.includes('"credit":"exhausted"')))
+    );
     const authenticationFailed = status === 401 || (
       status === 403
       && /(invalid[_ -]?api[_ -]?key|authentication|unauthori[sz]ed)/i.test(text)
@@ -926,7 +934,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     );
 
     if (!providerFailure) {
-      if (quota || planExhausted || creditExhausted) return { kind: 'quota-exhausted', creditExhausted: creditExhausted && !planExhausted };
+      if (planExhausted || creditExhausted) return { kind: 'quota-exhausted', creditExhausted: creditExhausted && !planExhausted };
       if (authenticationFailed) return { kind: 'authentication-failed' };
     }
     if (gatewayBlocked) return { kind: 'gateway-blocked' };

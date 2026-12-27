@@ -532,7 +532,8 @@ async function scenario(route, overrides = {}, options = {}) {
     // actual bundled SDK against real socket/SSE responses separately.
     const requireSdk = (name) => {
       if (name !== './.ci-central/review-action/dist/review-runner.js') throw new Error('Unexpected workflow require');
-      return { runReview: (args) => (options.useBundle ? bundledRunner : runner).runReview({ ...args, fetch, logger: { log: (...xs) => logs.push(xs.join(' ')) }, timers: { setTimeout: (fn, ms) => { timeouts.push(ms); return setTimeout(fn, 0); }, clearTimeout }, sdk: { requestChatCompletion: stubSdkRequest(fetch) } }) };
+      const logger = options.logger ?? { log: (...xs) => logs.push(xs.join(' ')) };
+      return { runReview: (args) => (options.useBundle ? bundledRunner : runner).runReview({ ...args, fetch, logger, timers: { setTimeout: (fn, ms) => { timeouts.push(ms); return setTimeout(fn, 0); }, clearTimeout }, sdk: { requestChatCompletion: stubSdkRequest(fetch) } }) };
     };
     await runScript(github, options.context || context, { env: { RUNNER_ENVIRONMENT: 'github-hosted', ...env, ...overrides } }, fetch, (fn, ms) => { timeouts.push(ms); return setTimeout(fn, 0); }, clearTimeout, { log: (...xs) => logs.push(xs.join(' ')) }, requireSdk, { setSecret: (value) => masked.push(value) });
   } catch (caught) {
@@ -3900,6 +3901,9 @@ const goAccountFailures = [
     type: 'GoUsageLimitError', window, resetAt: '2026-10-20T03:30:00.000Z',
   })), 'plan', window]),
   ['429 raw GoUsageLimitError', goQuotaReply, 'plan'],
+  ['SDK-verified quota despite a 403 region code', () => Promise.reject(quotaError({
+    status: 403, code: 'RegionError', window: 'daily', resetAt: '2026-10-20T03:30:00.000Z',
+  })), 'plan', 'daily'],
   ['429 rate limit', () => Promise.reject(unserved(429, { providerType: 'rate_limit_error' })), null],
   ['401', () => reply(401, 'invalid key'), null],
   ...['invalid_api_key', 'authentication_error', 'unauthorized'].map((code) =>
@@ -3920,11 +3924,30 @@ const goOtherFailures = [
   }))],
   ['deadline', () => Promise.reject(deadlineError())],
   ['incomplete stream', () => Promise.reject(closedStream)],
+  // The SDK error produces a synthetic HTTP 200 body containing billing_error and a nonempty requestError.
+  ['200 incomplete stream mentioning billing_error', () => Promise.reject(
+    streamError('billing_error', 'REVIEW_INCOMPLETE_STREAM', { status: 200 }))],
   ['invalid report', () => report({ summary: 'missing evidence' })],
 ];
 for (const useBundle of [false, true]) {
   const toolsGoRound = (route, options) => scenario((call) => isHelium(call) ? healthy(call) : route(call),
     goEnv, onTools({ ...options, useBundle }));
+  class ReviewLogger {
+    #lines = [];
+    log(...args) { this.info(...args); }
+    info(...args) { this.#lines.push(args.join(' ')); }
+    get lines() { return this.#lines; }
+  }
+  const logger = new ReviewLogger();
+  // Wrapping the instance must not eagerly read unrelated enumerable properties.
+  let readUnused = false;
+  Object.defineProperty(logger, 'unused', { enumerable: true, get() { readUnused = true; } });
+  const logged = await toolsGoRound((call) => keyOf(call) === 'go-key-1'
+    ? Promise.reject(unserved(401, { code: keyOf(call) })) : healthy(call), { logger });
+  check(`Go (bundle ${useBundle}): class logger keeps prototype methods, private state and key redaction`,
+    !logged.error && !readUnused && logger.lines.some((line) => line.includes('error_code=***'))
+    && logger.lines.every((line) => !line.includes('go-key-')));
+
   // Force both first passes and Terra off their providers, so all three lanes independently use A.
   const nebulaGoRound = (route, options) => scenario((call) => openaiUnavailable(call) || isHelium(call)
     ? reply(503, 'unavailable') : route(call), goNebula, { ...options, useBundle });

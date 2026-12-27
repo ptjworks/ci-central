@@ -2580,10 +2580,13 @@ async function runReview({
     for (const key of longestFirst) text = text.replaceAll(key, "***");
     return text;
   };
-  const console2 = {
-    ...logger,
-    log: (...args) => logger.log(...args.map((arg) => typeof arg === "string" ? redactKeys(arg) : arg))
-  };
+  const console2 = new Proxy(logger, {
+    get(target, prop) {
+      if (prop === "log") return (...args) => target.log(...args.map((arg) => typeof arg === "string" ? redactKeys(arg) : arg));
+      const value = Reflect.get(target, prop, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    }
+  });
   const slotOf = (lane, provider) => keySlotFor(reviewConfig, lane.id, provider);
   const ownProvider = (lane) => lane.routes[0].provider;
   const { data: pull } = await github.rest.pulls.get({
@@ -3329,18 +3332,19 @@ ${googleDeepReviewContract}`), model.review_lane_id, laneMode(model));
     };
   }
   function classifyFailure(response, responseText, requestError, provider, quota) {
+    if (quota) return { kind: "quota-exhausted", creditExhausted: Boolean(quota.credit) };
     const status = response?.status;
     const rawText = `${responseText || ""}
 ${requestError || ""}`;
     const text = rawText.toLowerCase();
     const providerFailure = status >= 500 || status === 403 && /regionerror|unsupported_country_region_territory/.test(text);
     const planExhausted = status === 429 && (text.includes("insufficient_quota") || text.includes("usagelimiterror") || /token[- ]?plan[^\n]*quota[^\n]*(exhausted|reached)/i.test(text) || /weekly[^\n]*quota[^\n]*(exhausted|reached)/i.test(text) || /quota[^\n]*reset at/i.test(text));
-    const creditExhausted = ["anthropic", "opencode-go", "openai"].includes(provider) && (status === 402 || text.includes("billing_error") || text.includes('"credit":"exhausted"')) || provider === "command-code" && status === 400 && (text.includes('"credit":"exhausted"') || /\binsufficient credits\b/.test(text)) || provider === "google" && (status === 402 || text.includes('"credit":"exhausted"'));
+    const creditExhausted = status >= 400 && status < 500 && (["anthropic", "opencode-go", "openai"].includes(provider) && (status === 402 || text.includes("billing_error") || text.includes('"credit":"exhausted"')) || provider === "command-code" && status === 400 && (text.includes('"credit":"exhausted"') || /\binsufficient credits\b/.test(text)) || provider === "google" && (status === 402 || text.includes('"credit":"exhausted"')));
     const authenticationFailed = status === 401 || status === 403 && /(invalid[_ -]?api[_ -]?key|authentication|unauthori[sz]ed)/i.test(text);
     const gatewayBlocked = /^\s*(<!doctype html|<html\b)/i.test(responseText || "") || !response?.ok && text.includes("\u9A8C\u8BC1\u5931\u8D25");
     const endpointUnavailable = !response && /fetch failed|enotfound|eai_again|getaddrinfo|econnrefused|certificate|\btls\b/i.test(text);
     if (!providerFailure) {
-      if (quota || planExhausted || creditExhausted) return { kind: "quota-exhausted", creditExhausted: creditExhausted && !planExhausted };
+      if (planExhausted || creditExhausted) return { kind: "quota-exhausted", creditExhausted: creditExhausted && !planExhausted };
       if (authenticationFailed) return { kind: "authentication-failed" };
     }
     if (gatewayBlocked) return { kind: "gateway-blocked" };
