@@ -282,6 +282,10 @@ function validateConfig(config, repository) {
   if (ciPolicy !== undefined && !['best_effort', 'strict'].includes(ciPolicy)) {
     throw new Error('review_policy.ci_wait_policy must be best_effort or strict when configured.');
   }
+  const allowPreverified = config.review_policy.allow_preverified_ci_gate;
+  if (allowPreverified !== undefined && typeof allowPreverified !== 'boolean') {
+    throw new Error('review_policy.allow_preverified_ci_gate must be a boolean when configured.');
+  }
   const ciWait = config.review_policy.ci_wait_minutes;
   if (ciPolicy === 'strict' && ciWait === 0) {
     throw new Error('review_policy.ci_wait_minutes cannot be 0 with strict CI waiting.');

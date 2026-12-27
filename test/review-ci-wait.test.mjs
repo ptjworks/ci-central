@@ -20,7 +20,8 @@ function fixture(listings, { startedAt = T0, clock = T0, listError, runError } =
     rest: { actions: {
       getWorkflowRun: async ({ run_id }) => {
         calls.push(`run ${run_id}`);
-        if (runError) throw runError;
+        const error = Array.isArray(runError) ? runError.shift() : runError;
+        if (error) throw error;
         return { data: { id: run_id, workflow_id: OWN_WORKFLOW, run_started_at: new Date(startedAt).toISOString(), created_at: new Date(startedAt).toISOString() } };
       },
       listWorkflowRunsForRepo: 'workflow-runs',
@@ -28,7 +29,9 @@ function fixture(listings, { startedAt = T0, clock = T0, listError, runError } =
     paginate: async (which, parameters) => {
       calls.push(`list ${which} ${parameters.head_sha}`);
       if (listError) throw listError;
-      return listings[Math.min(listed++, listings.length - 1)];
+      const listing = listings[Math.min(listed++, listings.length - 1)];
+      if (listing instanceof Error) throw listing;
+      return listing;
     },
   };
   const options = (extra = {}) => ({ github, owner: 'ptjworks', repo: 'sample', head, runId: 1, maxMinutes: 10,
@@ -187,6 +190,68 @@ test('a limit of 0 disables the wait without an API call', async () => {
   const result = await waitForCi(f.options({ maxMinutes: 0 }));
   assert.equal(result.outcome, 'disabled');
   assert.deepEqual(f.calls, []);
+});
+
+const apiError = (status) => Object.assign(new Error(status ? `HTTP ${status}` : 'fetch failed'), { status });
+
+test('a transient run lookup or listing error recovers on retries one through four', async () => {
+  const errors = [apiError(), apiError(502), apiError(503), apiError(429)];
+  for (const lookup of [true, false]) {
+    for (let count = 1; count <= errors.length; count++) {
+      const failures = errors.slice(0, count);
+      const passed = [run('Test')];
+      const f = lookup ? fixture([passed], { runError: failures }) : fixture([...failures, passed]);
+      assert.equal((await waitForCi(f.options({ strict: true, graceMs: 0 }))).outcome, 'passed');
+      assert.deepEqual(f.sleeps, Array(count).fill(30000));
+      assert.equal(f.calls.length, count + 2);
+      assert.equal(f.logs.filter((line) => line.startsWith('::warning::CI wait: transient API error')).length, count);
+      assert.ok(f.logs[count - 1].includes(`attempt ${count}/4`));
+    }
+  }
+});
+
+test('persistent transient errors exhaust only the configured retries and fail closed', async () => {
+  for (const failure of [{ runError: apiError(408) }, { listError: apiError(500) }]) {
+    for (const maxTransientErrors of [0, 2, 4]) {
+      const f = fixture([], failure);
+      const result = await waitForCi(f.options({ strict: true, maxTransientErrors, pollMs: 100 }));
+      assert.equal(result.outcome, 'unavailable');
+      assert.equal(f.calls.length, maxTransientErrors + (failure.runError ? 1 : 2));
+      assert.deepEqual(f.sleeps, Array(maxTransientErrors).fill(100));
+      assert.match(f.logs.at(-1), /automatic review blocked/);
+    }
+  }
+});
+
+test('client and authorization failures do not retry either API', async () => {
+  for (const status of [400, 401, 403, 404]) {
+    for (const failure of [{ runError: apiError(status) }, { listError: apiError(status) }]) {
+      const f = fixture([], failure);
+      assert.equal((await waitForCi(f.options({ strict: true }))).outcome, 'unavailable');
+      assert.deepEqual(f.sleeps, []);
+      assert.equal(f.calls.length, failure.runError ? 1 : 2);
+    }
+  }
+});
+
+test('each successful read resets the retry budget, even with CI pending', async () => {
+  const f = fixture([apiError(429), [run('Test', { status: 'queued' })], apiError(), [run('Test')]],
+    { runError: [apiError(503)] });
+  assert.equal((await waitForCi(f.options({ maxTransientErrors: 1 }))).outcome, 'passed');
+  assert.deepEqual(f.sleeps, [30000, 30000, 30000, 30000]);
+  assert.equal(f.waiting.length, 1);
+});
+
+test('retry sleeps stop at the wait budget, including during the initial lookup', async () => {
+  for (const failure of [{ runError: apiError() }, { listError: apiError(502) }]) {
+    const f = fixture([], failure);
+    assert.equal((await waitForCi(f.options({ strict: true, maxMinutes: 1, pollMs: 40000 }))).outcome, 'unavailable');
+    assert.deepEqual(f.sleeps, [40000, 20000]);
+    assert.equal(f.now(), T0 + 60000);
+  }
+  const f = fixture([], { clock: T0 + 59000, listError: apiError() });
+  assert.equal((await waitForCi(f.options({ maxMinutes: 1 }))).outcome, 'unavailable');
+  assert.deepEqual(f.sleeps, [1000]);
 });
 
 test('best effort reports an unreadable CI state and proceeds', async () => {

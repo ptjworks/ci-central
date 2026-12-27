@@ -72,6 +72,7 @@ for (const repository of repositories) {
   assert.equal(fromSource.review_policy.max_attempts, 1);
   assert.equal(fromSource.review_policy.ci_wait_policy, isNebula ? 'strict' : undefined);
   assert.equal(fromSource.review_policy.ci_wait_minutes, isNebula ? 40 : undefined);
+  assert.equal(fromSource.review_policy.allow_preverified_ci_gate, isNebula ? true : undefined);
   assert.deepEqual(fromBundle, fromSource, `${repository} source and dist loaders disagree`);
   assert.deepEqual(fromSource.lanes.map((lane) => lane.id), ['A', 'B', 'C']);
   const bModel = 'deepseek-v4.1-flash';
@@ -378,6 +379,16 @@ for (const loader of [source, bundled]) {
 
 // Only best effort may disable waiting. Unknown policy values must not silently fail open.
 for (const loader of [source, bundled]) {
+  for (const value of [true, false]) {
+    const config = structuredClone(nebula);
+    config.review_policy.allow_preverified_ci_gate = value;
+    assert.equal(loader.validateConfig(config, nebula.repository).review_policy.allow_preverified_ci_gate, value);
+  }
+  for (const invalid of ['true', 'false', 0, 1, null, [], {}]) {
+    const config = structuredClone(nebula);
+    config.review_policy.allow_preverified_ci_gate = invalid;
+    assert.throws(() => loader.validateConfig(config, nebula.repository), /allow_preverified_ci_gate must be a boolean/);
+  }
   for (const valid of [0, 10, 15, 40, 45]) {
     const config = structuredClone(nebula);
     if (!valid) config.review_policy.ci_wait_policy = 'best_effort';

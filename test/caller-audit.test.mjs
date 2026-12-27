@@ -109,6 +109,12 @@ test('rollout audit distinguishes old branch pins from inconsistent callers and 
   assert.equal(inspectCaller(wrongSection, sha).diagnosis, 'secret_mapping_mismatch');
   assert.equal(inspectCaller(text + '\n      EXTRA_KEY: ${{ secrets.EXTRA_KEY }}', sha).diagnosis, 'secret_mapping_mismatch');
 });
+test('a caller DAG and CI gate input preserve the pin and secret mapping checks', () => {
+  const caller = text.replace('    uses: TshyGO/', '    needs: [ci-verdict]\n    uses: ptjworks/')
+    .replace('    with:\n', '    with:\n      ci_gate_mode: preverified\n');
+  assert.equal(inspectCaller(caller, sha, 'ptjworks/ci-central').diagnosis, 'current');
+  assert.equal(inspectCaller(caller.replace(slots[0] + ':', 'wrong:'), sha).diagnosis, 'secret_mapping_mismatch');
+});
 test('rollout audit requires callers to name the live ci-central identity', () => {
   const moved = text.replace('uses: TshyGO/ci-central/', 'uses: ptjworks/ci-central/');
   assert.equal(inspectCaller(moved, sha).central, 'ptjworks/ci-central');

@@ -66,20 +66,40 @@ function summarizeCi(runs, { workflowId, runId, strict = false } = {}) {
 // eligible CI ran for this head), 'disabled' (a limit of 0) or 'unavailable' (CI could not be read).
 // The caller requires 'passed' for strict automatic reviews.
 async function waitForCi({ github, owner, repo, head, runId, maxMinutes = CI_WAIT_DEFAULT_MINUTES, sleep,
-  strict = false, now = Date.now, logger = console, onWaiting, pollMs = CI_POLL_MS, graceMs = CI_GRACE_MS }) {
+  strict = false, now = Date.now, logger = console, onWaiting, pollMs = CI_POLL_MS, graceMs = CI_GRACE_MS,
+  maxTransientErrors = 4 }) {
   if (maxMinutes === 0) {
     logger.log('CI wait: disabled for this repository (ci_wait_minutes 0).');
     return { outcome: 'disabled', failed: [], pending: [], total: 0, finished: 0, deadline: null };
   }
   const waitStarted = now();
   let deadline = null, settled, workflowId;
+  const errorMessage = (error) => String(error?.message ?? error).replace(/[\r\n]+/g, ' ').slice(0, 240);
+  // Each successful read ends an error streak. Keep response validation outside the retry loop.
+  // Before the run timestamp is available the runner's own wait budget bounds lookup retries.
+  const readActions = async (read) => {
+    const limit = deadline ?? (waitStarted + maxMinutes * 60000);
+    for (let retries = 0; ; retries++) {
+      try {
+        return await read();
+      } catch (error) {
+        const status = error?.status;
+        const transient = !Number.isFinite(status) || status >= 500 || status === 429 || status === 408;
+        const remaining = limit - now();
+        if (!transient || retries >= maxTransientErrors || remaining <= 0) throw error;
+        logger.log(`::warning::CI wait: transient API error (attempt ${retries + 1}/${maxTransientErrors}): ${errorMessage(error)}; retrying.`);
+        await sleep(Math.min(pollMs, remaining));
+        if (now() >= limit) throw error;
+      }
+    }
+  };
   const unavailable = (subject, error) => {
     const action = strict ? 'automatic review blocked; comment /review to override' : 'reviewing without waiting';
-    logger.log(`::warning::CI wait ${strict ? 'unavailable' : 'skipped'}: the CI state of ${subject} could not be read (${error.message}); ${action}.`);
+    logger.log(`::warning::CI wait ${strict ? 'unavailable' : 'skipped'}: the CI state of ${subject} could not be read (${errorMessage(error)}); ${action}.`);
     return { outcome: 'unavailable', failed: [], pending: [], total: 0, finished: 0, deadline };
   };
   try {
-    const { data: current } = await github.rest.actions.getWorkflowRun({ owner, repo, run_id: runId });
+    const { data: current } = await readActions(() => github.rest.actions.getWorkflowRun({ owner, repo, run_id: runId }));
     workflowId = current.workflow_id;
     if (strict && !workflowId) throw new Error('Missing review workflow ID');
     const started = Date.parse(current.run_started_at || current.created_at);
@@ -95,7 +115,8 @@ async function waitForCi({ github, owner, repo, head, runId, maxMinutes = CI_WAI
   for (;;) {
     let summary;
     try {
-      const runs = await github.paginate(github.rest.actions.listWorkflowRunsForRepo, { owner, repo, head_sha: head, per_page: 100 });
+      const runs = await readActions(() => github.paginate(github.rest.actions.listWorkflowRunsForRepo,
+        { owner, repo, head_sha: head, per_page: 100 }));
       if (strict && !Array.isArray(runs)) throw new Error('Missing workflow run listing');
       summary = summarizeCi(runs, { workflowId, runId, strict });
     } catch (error) {
