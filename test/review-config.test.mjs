@@ -70,6 +70,8 @@ for (const repository of repositories) {
   const isNebula = repository === 'TshyGO/NebulaLab';
   assert.equal(fromSource.schema_version, 2);
   assert.equal(fromSource.review_policy.max_attempts, 1);
+  assert.equal(fromSource.review_policy.ci_wait_policy, isNebula ? 'strict' : undefined);
+  assert.equal(fromSource.review_policy.ci_wait_minutes, isNebula ? 40 : undefined);
   assert.deepEqual(fromBundle, fromSource, `${repository} source and dist loaders disagree`);
   assert.deepEqual(fromSource.lanes.map((lane) => lane.id), ['A', 'B', 'C']);
   const bModel = 'deepseek-v4.1-flash';
@@ -374,18 +376,27 @@ for (const loader of [source, bundled]) {
   }
 }
 
-// How long an automatic review waits for CI (option C, 2026-12-06): 0 to 15 minutes, 10 when unset.
+// Only best effort may disable waiting. Unknown policy values must not silently fail open.
 for (const loader of [source, bundled]) {
-  for (const valid of [0, 10, 15]) {
+  for (const valid of [0, 10, 15, 40, 45]) {
     const config = structuredClone(nebula);
+    if (!valid) config.review_policy.ci_wait_policy = 'best_effort';
     config.review_policy.ci_wait_minutes = valid;
     assert.equal(loader.validateConfig(config, 'TshyGO/NebulaLab').review_policy.ci_wait_minutes, valid);
   }
-  for (const invalid of [-1, 16, 2.5, '10', null]) {
+  const disabled = structuredClone(nebula);
+  disabled.review_policy.ci_wait_minutes = 0;
+  assert.throws(() => loader.validateConfig(disabled, nebula.repository), /cannot be 0 with strict/);
+  for (const invalid of ['STRICT', '', null, true, ['strict']]) {
+    const config = structuredClone(nebula);
+    config.review_policy.ci_wait_policy = invalid;
+    assert.throws(() => loader.validateConfig(config, nebula.repository), /ci_wait_policy must be best_effort or strict/);
+  }
+  for (const invalid of [-1, 46, 2.5, '10', null]) {
     const config = structuredClone(nebula);
     config.review_policy.ci_wait_minutes = invalid;
     assert.throws(() => loader.validateConfig(config, 'TshyGO/NebulaLab'),
-      /review_policy\.ci_wait_minutes must be an integer from 0 to 15 when configured\./, String(invalid));
+      /review_policy\.ci_wait_minutes must be an integer from 0 to 45 when configured\./, String(invalid));
   }
 }
 

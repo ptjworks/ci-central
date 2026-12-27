@@ -73,11 +73,15 @@ async function run(config, scenarioName, runnerEnv = { RUNNER_ENVIRONMENT: 'gith
   const requests = [];
   const comments = [];
   const headSha = 'deadbeef'.repeat(5);
-  const pull = { number: 42, title: 'Test', state: 'open', user: { login: 'octocat' }, base: { ref: 'main' },
+  const pull = { number: 42, title: 'Test', state: 'open', user: { login: 'octocat' }, base: { ref: 'main', sha: 'a'.repeat(40) },
     head: { ref: 'feature', sha: headSha }, body: '' };
   const files = [{ filename: 'src/a.ts', status: 'modified', additions: 2, deletions: 1, patch: '@@ -1,1 +1,2 @@\n-a\n+b\n+c' }];
   const github = {
     rest: {
+      actions: {
+        getWorkflowRun: async () => ({ data: { workflow_id: 1, created_at: '2026-01-01T00:00:00Z' } }),
+        listWorkflowRunsForRepo: 'workflow-runs',
+      },
       pulls: { get: async () => ({ data: pull }), listFiles: 'files', listCommits: 'commits' },
       repos: { getContent: async () => { throw new Error('not found'); }, compareCommitsWithBasehead: async () => { throw new Error('none'); } },
       issues: {
@@ -87,7 +91,9 @@ async function run(config, scenarioName, runnerEnv = { RUNNER_ENVIRONMENT: 'gith
         deleteComment: async () => {},
       },
     },
-    paginate: async (which) => which === 'files' ? files : which === 'comments' ? comments : which === 'commits' ? [{ sha: headSha, commit: { message: 'test' } }] : [],
+    paginate: async (which) => which === 'workflow-runs'
+      ? [{ id: 2, workflow_id: 2, event: 'pull_request', head_sha: headSha, status: 'completed', conclusion: 'success' }]
+      : which === 'files' ? files : which === 'comments' ? comments : which === 'commits' ? [{ sha: headSha, commit: { message: 'test' } }] : [],
   };
   const requestChatCompletion = async ({ apiKey, baseURL, payload, protocol, proxyUrl, sessionId, slowStream, timeoutMs }) => {
     const provider = providerOf(baseURL);

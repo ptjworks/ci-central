@@ -30,9 +30,8 @@ const MIN_RESEND_WINDOW_MS = 60000;
 const FIRST_PASS_HOLD_MS = 6 * 3600000;
 // The machine-readable record of one model request, read by the usage ledger (R1, 2026-12-06).
 const COST_RECORD = 'AI_REVIEW_COST';
-// A review in parts starts no new part this long after the review started (its preparation included; the
-// wait for CI not, review-ci-wait.js): the job stops at 85 minutes, at most 15 of them waiting for CI, and a
-// part started later could not finish its own window and a later route's before then. Unsent parts fail the round.
+// A review in parts counts preparation but excludes the CI wait. The 85-minute job timeout
+// still applies to the entire round. Unsent parts fail the round.
 const SHARD_START_LIMIT_MS = 35 * 60000;
 
 // A spent plan quota as the SDK client reports it, checked again here: only a known window and
@@ -90,6 +89,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
   }
   const lanes = reviewConfig.lanes;
   const reviewPolicy = reviewConfig.review_policy;
+  const strictCi = reviewPolicy.ci_wait_policy === 'strict';
   // A fixed secret slot may hold several keys of its provider, one per line: separate accounts,
   // each with its own credit. GitHub masks every line of a multi-line secret on its own.
   const credentialsFor = readCredentials(reviewConfig.key_slots, process.env, maskSecret);
@@ -114,8 +114,8 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
 
   // A bot comment is reusable only when its machine-readable evidence proves that
   // this exact Lane completed a valid review for both the current PR head and the
-  // current reusable-workflow revision. Legacy, diagnostic, partial, edited, or
-  // previous-workflow comments are deliberately not reusable.
+  // current reusable-workflow revision. In strict mode a moved or unknown base SHA requires
+  // comparing the current PR diff before deciding whether a review can be reused.
   // Replies from this moment on are for the next round. It is taken before the comments are read and
   // a minute early, so a reply in the same second or under runner clock skew is shown again rather
   // than never: a duplicate costs a few characters, a lost answer re-raises a settled finding.
@@ -146,13 +146,16 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       continue;
     }
     const evidence = evidencePattern.exec(laneComments[0].body || '');
-    laneRecords.set(lane.id, { state: readState(laneComments[0].body, lane.id), evidence: evidence?.[1].toUpperCase() === lane.id
+    const state = readState(laneComments[0].body, lane.id);
+    laneRecords.set(lane.id, { state, evidence: evidence?.[1].toUpperCase() === lane.id
       ? { head: evidence[2].toLowerCase(), workflow: evidence[3].toLowerCase(), status: evidence[4].toLowerCase() } : null });
     if (!evidence) continue;
     const [, laneId, headSha, evidenceWorkflowSha, status] = evidence;
     if (laneId.toUpperCase() === lane.id
         && headSha.toLowerCase() === reviewHeadSha.toLowerCase()
         && evidenceWorkflowSha.toLowerCase() === workflowSha
+        && (!strictCi || (state?.head === reviewHeadSha && state.workflow === workflowSha
+          && state.base === pull.base.ref && state.base_sha && state.base_sha === pull.base.sha))
         && status.toLowerCase() === 'valid') {
       reusableLaneIds.add(lane.id);
     }
@@ -1758,23 +1761,19 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     return { ...common, review: renderReview(merged, { ...supplied, textPatchFiles, issues: issues.manifest }), record, status: 'valid' };
   }
 
-  // An automatic round about to ask a model first waits for the head's CI (the owner's option C,
-  // 2026-12-06): at most ci_wait_minutes (10 unless configured) from the start of this run. It starts as
-  // soon as every check passed or the limit is reached; a failed check ends the round without a model
-  // request and fails the job, since this head then has no review, unless the lanes that need no model
-  // (same-head reuse, unchanged diff) already meet the gate. A manual /review never waits, and a round
-  // that needs no model returned above without waiting.
+  // This is the last gate before any lane can dispatch. Manual /review bypasses it.
+  // Already reviewed lanes can still satisfy quorum without any new model requests.
   if (!isManualReview && lanesToReview.length) {
     const waitingIds = lanesToReview.map((lane) => lane.id);
     const ciWaitMinutes = reviewPolicy.ci_wait_minutes ?? CI_WAIT_DEFAULT_MINUTES;
     const names = (list) => list.map((name) => safeText(String(name))).join('、');
     const waitStartedAt = Date.now();
-    const ci = await waitForCi({ github, owner, repo, head: reviewHeadSha, runId: context.runId, maxMinutes: ciWaitMinutes,
+    const ci = await waitForCi({ github, owner, repo, head: reviewHeadSha, runId: context.runId, maxMinutes: ciWaitMinutes, strict: strictCi,
       logger: console, sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
       onWaiting: ({ total, finished, deadline }) => statusPublisher.holdForCi(waitingIds, 'waiting_ci',
         `CI 还在运行（已结束 ${finished}/${total}），审核最多等到北京时间 ${beijingTime(new Date(deadline).toISOString()).slice(11)}；`
-        + '全部通过就立即开审，有检查失败则本轮不审。') });
-    if (ci.outcome === 'failed') {
+        + (strictCi ? '全部通过就立即开审，未通过或超时则本轮不审。评论 `/review` 可跳过等待。' : '全部通过就立即开审，有检查失败则本轮不审。')) });
+    if (strictCi ? ci.outcome !== 'passed' : ci.outcome === 'failed') {
       const { data: current } = await github.rest.pulls.get({ owner, repo, pull_number: pullNumber });
       if (current.head.sha !== reviewHeadSha || (current.state && current.state !== 'open')) {
         console.log(`Skip the CI result of a superseded head: prepared=${reviewHeadSha.slice(0, 7)} current=${current.head.sha.slice(0, 7)} state=${current.state || 'unknown'}.`);
@@ -1785,17 +1784,24 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
       const gateMet = reviewPolicy.min_valid_lanes !== undefined
         ? quorumOutcome({ valid: evidenced.length, quotaOnly: 0, total: lanes.length, min: reviewPolicy.min_valid_lanes }).met
         : lanes.every((lane) => lane.advisory || evidenced.includes(lane));
-      await statusPublisher.holdForCi(waitingIds, 'ci_failed', `CI 未通过：${names(ci.failed)}。`
-        + (gateMet ? `其余 Lane 已有有效审核、达到门槛，本轮不再为 Lane ${waitingIds.join('、')} 请求模型。`
-          : `本轮未审核，未请求模型。修好 CI 再推送会自动审核；如果只是偶发失败、重跑后变绿，重跑[本轮运行](${runUrl})即可补审，`
-            + '不要用 `/review`（它会让每一路重新全量审核）。'));
+      const reason = ci.outcome === 'failed' ? `CI 未通过：${names(ci.failed)}。`
+        : ci.outcome === 'timeout' ? `等待 CI 已满 ${ciWaitMinutes} 分钟，以下检查仍未完成：${names(ci.pending)}。`
+          : ci.outcome === 'unavailable' ? '无法通过 GitHub Actions API 读取 CI 状态。'
+            : '未找到可确认通过的 CI 运行。';
+      const result = gateMet ? `其余 Lane 已有有效审核、达到门槛，本轮不再为 Lane ${waitingIds.join('、')} 请求模型。`
+        : '本轮未审核，未请求模型。';
+      const guidance = strictCi
+        ? `可等 CI 通过后重跑[本轮运行](${runUrl})，或推送新提交触发自动审核。` + '评论 `/review` 可绕过 CI 立即全量审核。'
+        : gateMet ? '' : `修好 CI 再推送会自动审核；如果只是偶发失败、重跑后变绿，重跑[本轮运行](${runUrl})即可补审，`
+          + '不要用 `/review`（它会让每一路重新全量审核）。';
+      await statusPublisher.holdForCi(waitingIds, 'ci_failed', reason + result + guidance);
       // Workflow names come from the head's own YAML: one JSON-quoted line each, never a log command.
-      const failedNames = ci.failed.map((name) => JSON.stringify(String(name))).join(', ');
+      const details = ci.outcome === 'failed' ? ci.failed.map((name) => JSON.stringify(String(name))).join(', ') : ci.outcome;
       if (gateMet) {
-        console.log(`CI did not pass at head ${reviewHeadSha} (${failedNames}); Lanes ${evidenced.map((lane) => lane.id).join(', ')} already meet the gate with valid evidence, so no model was called for Lanes ${waitingIds.join(', ')}.`);
+        console.log(`CI did not pass at head ${reviewHeadSha} (${details}); Lanes ${evidenced.map((lane) => lane.id).join(', ')} already meet the gate with valid evidence, so no model was called for Lanes ${waitingIds.join(', ')}.`);
         return;
       }
-      throw new Error(`CI did not pass at head ${reviewHeadSha} (${failedNames}); this round was not reviewed and no model was called.`);
+      throw new Error(`CI did not pass at head ${reviewHeadSha} (${details}); this round was not reviewed and no model was called.`);
     }
     statusPublisher.releaseCi(ci.outcome === 'timeout'
       ? `开审时这些 CI 仍在运行（本轮运行开始已满 ${ciWaitMinutes} 分钟）：${names(ci.pending)}。`
@@ -1893,6 +1899,7 @@ async function runReview({ github, context, env = globalThis.process.env, fetch 
     // last valid review, carried unchanged so a failed round does not lose it.
     // The policy model id keeps its fallback's findings eligible for re-review.
     const record = status === 'valid' && result.record ? { v: 1, lane: lane.id, head: reviewHeadSha, workflow: workflowSha, base: pull.base.ref,
+      ...(strictCi ? { base_sha: pull.base.sha } : {}),
       prompt: PROMPT_VERSION, model: servedBy.id, mode: incremental ? 'incremental' : 'full', at: contextAt,
       served_model: servedModelId, served_provider: servedVia?.provider ?? servedBy.provider ?? ownProvider(lane),
       fp: identity.fingerprint, files: identity.files, findings: result.record.findings, next: result.record.next,

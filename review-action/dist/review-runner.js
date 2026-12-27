@@ -18,7 +18,7 @@ var require_index = __commonJS({
     var ANTHROPIC_EFFORTS = /* @__PURE__ */ new Set(["low", "medium", "high", "xhigh", "max"]);
     var ALLOWED_LANES = /* @__PURE__ */ new Set(["A", "B", "C"]);
     var BUNDLE_PROVIDERS = /* @__PURE__ */ new Set(["openai", "command-code", "opencode-go", "anthropic", "google"]);
-    var CI_WAIT_MAX_MINUTES = 15;
+    var CI_WAIT_MAX_MINUTES = 45;
     function configFileName(repository) {
       const parts = (repository || "").split("/");
       if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository || "") || parts.some((part) => part === "." || part === ".." || part.includes(".."))) {
@@ -249,7 +249,14 @@ var require_index = __commonJS({
           throw new Error(`review_policy.${field} must be a positive integer when configured.`);
         }
       }
+      const ciPolicy = config.review_policy.ci_wait_policy;
+      if (ciPolicy !== void 0 && !["best_effort", "strict"].includes(ciPolicy)) {
+        throw new Error("review_policy.ci_wait_policy must be best_effort or strict when configured.");
+      }
       const ciWait = config.review_policy.ci_wait_minutes;
+      if (ciPolicy === "strict" && ciWait === 0) {
+        throw new Error("review_policy.ci_wait_minutes cannot be 0 with strict CI waiting.");
+      }
       if (ciWait !== void 0 && (!Number.isInteger(ciWait) || ciWait < 0 || ciWait > CI_WAIT_MAX_MINUTES)) {
         throw new Error(`review_policy.ci_wait_minutes must be an integer from 0 to ${CI_WAIT_MAX_MINUTES} when configured.`);
       }
@@ -1634,7 +1641,7 @@ var require_review_ci_wait = __commonJS({
     var CI_EVENTS = /* @__PURE__ */ new Set(["pull_request", "push"]);
     var FAILED = /* @__PURE__ */ new Set(["failure", "timed_out", "startup_failure"]);
     var UNFINISHED = /* @__PURE__ */ new Set(["action_required"]);
-    function summarizeCi(runs, { workflowId, runId } = {}) {
+    function summarizeCi(runs, { workflowId, runId, strict = false } = {}) {
       const newest = /* @__PURE__ */ new Map();
       for (const run of runs ?? []) {
         if (!run || !CI_EVENTS.has(run.event) || run.workflow_id === workflowId || run.id === runId) continue;
@@ -1645,17 +1652,20 @@ var require_review_ci_wait = __commonJS({
         if (!current || at > currentAt || at === currentAt && run.id > current.id) newest.set(key, run);
       }
       const failed = [], pending = [];
-      let finished = 0;
+      let finished = 0, total = 0;
       for (const run of newest.values()) {
+        if (strict && run.status === "completed" && run.conclusion === "skipped") continue;
+        total++;
         const name = String(run.name || `workflow ${run.workflow_id}`);
-        if (run.status !== "completed" || !run.conclusion || UNFINISHED.has(run.conclusion)) {
+        if (run.status !== "completed" || !run.conclusion || !strict && UNFINISHED.has(run.conclusion)) {
           if (!pending.includes(name)) pending.push(name);
         } else {
           finished++;
-          if (FAILED.has(run.conclusion) && !failed.includes(name)) failed.push(name);
+          const blocked = strict ? run.conclusion !== "success" : FAILED.has(run.conclusion);
+          if (blocked && !failed.includes(name)) failed.push(name);
         }
       }
-      return { total: newest.size, finished, failed, pending };
+      return { total, finished, failed, pending };
     }
     async function waitForCi2({
       github,
@@ -1665,6 +1675,7 @@ var require_review_ci_wait = __commonJS({
       runId,
       maxMinutes = CI_WAIT_DEFAULT_MINUTES2,
       sleep,
+      strict = false,
       now = Date.now,
       logger = console,
       onWaiting,
@@ -1676,27 +1687,32 @@ var require_review_ci_wait = __commonJS({
         return { outcome: "disabled", failed: [], pending: [], total: 0, finished: 0, deadline: null };
       }
       const waitStarted = now();
-      let deadline, settled, workflowId;
+      let deadline = null, settled, workflowId;
+      const unavailable = (subject, error) => {
+        const action = strict ? "automatic review blocked; comment /review to override" : "reviewing without waiting";
+        logger.log(`::warning::CI wait ${strict ? "unavailable" : "skipped"}: the CI state of ${subject} could not be read (${error.message}); ${action}.`);
+        return { outcome: "unavailable", failed: [], pending: [], total: 0, finished: 0, deadline };
+      };
       try {
         const { data: current } = await github.rest.actions.getWorkflowRun({ owner, repo, run_id: runId });
         workflowId = current.workflow_id;
+        if (strict && !workflowId) throw new Error("Missing review workflow ID");
         const started = Date.parse(current.run_started_at || current.created_at);
-        deadline = (Number.isFinite(started) ? started : waitStarted) + maxMinutes * 6e4;
+        deadline = (!strict && Number.isFinite(started) ? started : waitStarted) + maxMinutes * 6e4;
         const created = Date.parse(current.created_at || current.run_started_at);
         settled = (Number.isFinite(created) ? created : waitStarted) + graceMs;
       } catch (error) {
-        logger.log(`::warning::CI wait skipped: the CI state of this run could not be read (${error.message}); reviewing without waiting.`);
-        return { outcome: "unavailable", failed: [], pending: [], total: 0, finished: 0, deadline: null };
+        return unavailable("this run", error);
       }
       let announced = false;
       for (; ; ) {
         let summary;
         try {
           const runs = await github.paginate(github.rest.actions.listWorkflowRunsForRepo, { owner, repo, head_sha: head, per_page: 100 });
-          summary = summarizeCi(runs, { workflowId, runId });
+          if (strict && !Array.isArray(runs)) throw new Error("Missing workflow run listing");
+          summary = summarizeCi(runs, { workflowId, runId, strict });
         } catch (error) {
-          logger.log(`::warning::CI wait skipped: the CI state of head ${head.slice(0, 7)} could not be read (${error.message}); reviewing without waiting.`);
-          return { outcome: "unavailable", failed: [], pending: [], total: 0, finished: 0, deadline };
+          return unavailable(`head ${head.slice(0, 7)}`, error);
         }
         const at = now();
         const waited = Math.round((at - waitStarted) / 1e3);
@@ -2207,6 +2223,7 @@ var require_review_incremental = __commonJS({
         files,
         findings: checked,
         next,
+        ...typeof state.base_sha === "string" && SHA.test(state.base_sha) ? { base_sha: state.base_sha } : {},
         ...hasServedRoute ? { served_model, served_provider } : {},
         ...cov ? { cov } : {},
         ...lossy ? { lossy } : {}
@@ -2519,6 +2536,7 @@ async function runReview({
   }
   const lanes = reviewConfig.lanes;
   const reviewPolicy = reviewConfig.review_policy;
+  const strictCi = reviewPolicy.ci_wait_policy === "strict";
   const credentialsFor = readCredentials(reviewConfig.key_slots, process2.env, maskSecret);
   const slotOf = (lane, provider) => keySlotFor(reviewConfig, lane.id, provider);
   const ownProvider = (lane) => lane.routes[0].provider;
@@ -2553,10 +2571,11 @@ async function runReview({
       continue;
     }
     const evidence = evidencePattern.exec(laneComments[0].body || "");
-    laneRecords.set(lane.id, { state: readState(laneComments[0].body, lane.id), evidence: evidence?.[1].toUpperCase() === lane.id ? { head: evidence[2].toLowerCase(), workflow: evidence[3].toLowerCase(), status: evidence[4].toLowerCase() } : null });
+    const state = readState(laneComments[0].body, lane.id);
+    laneRecords.set(lane.id, { state, evidence: evidence?.[1].toUpperCase() === lane.id ? { head: evidence[2].toLowerCase(), workflow: evidence[3].toLowerCase(), status: evidence[4].toLowerCase() } : null });
     if (!evidence) continue;
     const [, laneId, headSha, evidenceWorkflowSha, status] = evidence;
-    if (laneId.toUpperCase() === lane.id && headSha.toLowerCase() === reviewHeadSha.toLowerCase() && evidenceWorkflowSha.toLowerCase() === workflowSha && status.toLowerCase() === "valid") {
+    if (laneId.toUpperCase() === lane.id && headSha.toLowerCase() === reviewHeadSha.toLowerCase() && evidenceWorkflowSha.toLowerCase() === workflowSha && (!strictCi || state?.head === reviewHeadSha && state.workflow === workflowSha && state.base === pull.base.ref && state.base_sha && state.base_sha === pull.base.sha) && status.toLowerCase() === "valid") {
       reusableLaneIds.add(lane.id);
     }
   }
@@ -4119,15 +4138,16 @@ ${fence}
       head: reviewHeadSha,
       runId: context.runId,
       maxMinutes: ciWaitMinutes,
+      strict: strictCi,
       logger: console2,
       sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
       onWaiting: ({ total, finished, deadline }) => statusPublisher.holdForCi(
         waitingIds,
         "waiting_ci",
-        `CI \u8FD8\u5728\u8FD0\u884C\uFF08\u5DF2\u7ED3\u675F ${finished}/${total}\uFF09\uFF0C\u5BA1\u6838\u6700\u591A\u7B49\u5230\u5317\u4EAC\u65F6\u95F4 ${beijingTime(new Date(deadline).toISOString()).slice(11)}\uFF1B\u5168\u90E8\u901A\u8FC7\u5C31\u7ACB\u5373\u5F00\u5BA1\uFF0C\u6709\u68C0\u67E5\u5931\u8D25\u5219\u672C\u8F6E\u4E0D\u5BA1\u3002`
+        `CI \u8FD8\u5728\u8FD0\u884C\uFF08\u5DF2\u7ED3\u675F ${finished}/${total}\uFF09\uFF0C\u5BA1\u6838\u6700\u591A\u7B49\u5230\u5317\u4EAC\u65F6\u95F4 ${beijingTime(new Date(deadline).toISOString()).slice(11)}\uFF1B` + (strictCi ? "\u5168\u90E8\u901A\u8FC7\u5C31\u7ACB\u5373\u5F00\u5BA1\uFF0C\u672A\u901A\u8FC7\u6216\u8D85\u65F6\u5219\u672C\u8F6E\u4E0D\u5BA1\u3002\u8BC4\u8BBA `/review` \u53EF\u8DF3\u8FC7\u7B49\u5F85\u3002" : "\u5168\u90E8\u901A\u8FC7\u5C31\u7ACB\u5373\u5F00\u5BA1\uFF0C\u6709\u68C0\u67E5\u5931\u8D25\u5219\u672C\u8F6E\u4E0D\u5BA1\u3002")
       )
     });
-    if (ci.outcome === "failed") {
+    if (strictCi ? ci.outcome !== "passed" : ci.outcome === "failed") {
       const { data: current } = await github.rest.pulls.get({ owner, repo, pull_number: pullNumber });
       if (current.head.sha !== reviewHeadSha || current.state && current.state !== "open") {
         console2.log(`Skip the CI result of a superseded head: prepared=${reviewHeadSha.slice(0, 7)} current=${current.head.sha.slice(0, 7)} state=${current.state || "unknown"}.`);
@@ -4135,13 +4155,16 @@ ${fence}
       }
       const evidenced = lanes.filter((lane) => !waitingIds.includes(lane.id));
       const gateMet = reviewPolicy.min_valid_lanes !== void 0 ? quorumOutcome({ valid: evidenced.length, quotaOnly: 0, total: lanes.length, min: reviewPolicy.min_valid_lanes }).met : lanes.every((lane) => lane.advisory || evidenced.includes(lane));
-      await statusPublisher.holdForCi(waitingIds, "ci_failed", `CI \u672A\u901A\u8FC7\uFF1A${names(ci.failed)}\u3002` + (gateMet ? `\u5176\u4F59 Lane \u5DF2\u6709\u6709\u6548\u5BA1\u6838\u3001\u8FBE\u5230\u95E8\u69DB\uFF0C\u672C\u8F6E\u4E0D\u518D\u4E3A Lane ${waitingIds.join("\u3001")} \u8BF7\u6C42\u6A21\u578B\u3002` : `\u672C\u8F6E\u672A\u5BA1\u6838\uFF0C\u672A\u8BF7\u6C42\u6A21\u578B\u3002\u4FEE\u597D CI \u518D\u63A8\u9001\u4F1A\u81EA\u52A8\u5BA1\u6838\uFF1B\u5982\u679C\u53EA\u662F\u5076\u53D1\u5931\u8D25\u3001\u91CD\u8DD1\u540E\u53D8\u7EFF\uFF0C\u91CD\u8DD1[\u672C\u8F6E\u8FD0\u884C](${runUrl})\u5373\u53EF\u8865\u5BA1\uFF0C\u4E0D\u8981\u7528 \`/review\`\uFF08\u5B83\u4F1A\u8BA9\u6BCF\u4E00\u8DEF\u91CD\u65B0\u5168\u91CF\u5BA1\u6838\uFF09\u3002`));
-      const failedNames = ci.failed.map((name) => JSON.stringify(String(name))).join(", ");
+      const reason = ci.outcome === "failed" ? `CI \u672A\u901A\u8FC7\uFF1A${names(ci.failed)}\u3002` : ci.outcome === "timeout" ? `\u7B49\u5F85 CI \u5DF2\u6EE1 ${ciWaitMinutes} \u5206\u949F\uFF0C\u4EE5\u4E0B\u68C0\u67E5\u4ECD\u672A\u5B8C\u6210\uFF1A${names(ci.pending)}\u3002` : ci.outcome === "unavailable" ? "\u65E0\u6CD5\u901A\u8FC7 GitHub Actions API \u8BFB\u53D6 CI \u72B6\u6001\u3002" : "\u672A\u627E\u5230\u53EF\u786E\u8BA4\u901A\u8FC7\u7684 CI \u8FD0\u884C\u3002";
+      const result = gateMet ? `\u5176\u4F59 Lane \u5DF2\u6709\u6709\u6548\u5BA1\u6838\u3001\u8FBE\u5230\u95E8\u69DB\uFF0C\u672C\u8F6E\u4E0D\u518D\u4E3A Lane ${waitingIds.join("\u3001")} \u8BF7\u6C42\u6A21\u578B\u3002` : "\u672C\u8F6E\u672A\u5BA1\u6838\uFF0C\u672A\u8BF7\u6C42\u6A21\u578B\u3002";
+      const guidance = strictCi ? `\u53EF\u7B49 CI \u901A\u8FC7\u540E\u91CD\u8DD1[\u672C\u8F6E\u8FD0\u884C](${runUrl})\uFF0C\u6216\u63A8\u9001\u65B0\u63D0\u4EA4\u89E6\u53D1\u81EA\u52A8\u5BA1\u6838\u3002\u8BC4\u8BBA \`/review\` \u53EF\u7ED5\u8FC7 CI \u7ACB\u5373\u5168\u91CF\u5BA1\u6838\u3002` : gateMet ? "" : `\u4FEE\u597D CI \u518D\u63A8\u9001\u4F1A\u81EA\u52A8\u5BA1\u6838\uFF1B\u5982\u679C\u53EA\u662F\u5076\u53D1\u5931\u8D25\u3001\u91CD\u8DD1\u540E\u53D8\u7EFF\uFF0C\u91CD\u8DD1[\u672C\u8F6E\u8FD0\u884C](${runUrl})\u5373\u53EF\u8865\u5BA1\uFF0C\u4E0D\u8981\u7528 \`/review\`\uFF08\u5B83\u4F1A\u8BA9\u6BCF\u4E00\u8DEF\u91CD\u65B0\u5168\u91CF\u5BA1\u6838\uFF09\u3002`;
+      await statusPublisher.holdForCi(waitingIds, "ci_failed", reason + result + guidance);
+      const details = ci.outcome === "failed" ? ci.failed.map((name) => JSON.stringify(String(name))).join(", ") : ci.outcome;
       if (gateMet) {
-        console2.log(`CI did not pass at head ${reviewHeadSha} (${failedNames}); Lanes ${evidenced.map((lane) => lane.id).join(", ")} already meet the gate with valid evidence, so no model was called for Lanes ${waitingIds.join(", ")}.`);
+        console2.log(`CI did not pass at head ${reviewHeadSha} (${details}); Lanes ${evidenced.map((lane) => lane.id).join(", ")} already meet the gate with valid evidence, so no model was called for Lanes ${waitingIds.join(", ")}.`);
         return;
       }
-      throw new Error(`CI did not pass at head ${reviewHeadSha} (${failedNames}); this round was not reviewed and no model was called.`);
+      throw new Error(`CI did not pass at head ${reviewHeadSha} (${details}); this round was not reviewed and no model was called.`);
     }
     statusPublisher.releaseCi(ci.outcome === "timeout" ? `\u5F00\u5BA1\u65F6\u8FD9\u4E9B CI \u4ECD\u5728\u8FD0\u884C\uFF08\u672C\u8F6E\u8FD0\u884C\u5F00\u59CB\u5DF2\u6EE1 ${ciWaitMinutes} \u5206\u949F\uFF09\uFF1A${names(ci.pending)}\u3002` : ci.outcome === "unavailable" ? "\u672A\u80FD\u8BFB\u53D6 CI \u72B6\u6001\uFF0C\u672C\u8F6E\u6CA1\u6709\u7B49\u5F85 CI \u5C31\u5F00\u5BA1\u3002" : null);
     reviewStartedAt = runStartedAt + (Date.now() - waitStartedAt);
@@ -4217,6 +4240,7 @@ ${fence}
       head: reviewHeadSha,
       workflow: workflowSha,
       base: pull.base.ref,
+      ...strictCi ? { base_sha: pull.base.sha } : {},
       prompt: PROMPT_VERSION,
       model: servedBy.id,
       mode: incremental ? "incremental" : "full",

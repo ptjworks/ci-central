@@ -217,6 +217,12 @@ test('an unchanged PR-own diff skips the model only when the visible evidence is
   assert.deepEqual(plan({ evidence: { head: head, status: 'diagnostic', workflow } }), { mode: 'full', reason: 'unchanged-not-shown' });
   assert.deepEqual(plan({ evidence: { head, status: 'valid', workflow } }), { mode: 'full', reason: 'unchanged-not-shown' });
 });
+test('after computing the diff, the target branch and fingerprint decide whether a same-head review can be skipped', () => {
+  const reviewed = { head: older, state: state({ base_sha: 'a'.repeat(40) }) };
+  assert.deepEqual(plan(reviewed), { mode: 'skip', reason: 'unchanged' });
+  assert.deepEqual(plan({ ...reviewed, fingerprint: 'e'.repeat(64) }), { mode: 'incremental', reason: 'changed' });
+  assert.deepEqual(plan({ ...reviewed, base: 'release' }), { mode: 'full', reason: 'base-changed' });
+});
 // Peter, 2026-10-19: a review someone asks for by hand is always a full review on the current version.
 test('a manual /review is always a full review, changed diff or not', () => {
   assert.deepEqual(plan({ manual: true }), { mode: 'full', reason: 'manual' });

@@ -39,7 +39,7 @@ function fixture(listings, { startedAt = T0, clock = T0, listError, runError } =
 
 test('defaults match the design', () => {
   assert.equal(CI_WAIT_DEFAULT_MINUTES, 10);
-  assert.equal(CI_WAIT_MAX_MINUTES, 15);
+  assert.equal(CI_WAIT_MAX_MINUTES, 45);
 });
 
 test('CI that already passed starts the review at once', async () => {
@@ -95,6 +95,41 @@ test('a run that queued past its deadline starts the review without waiting', as
   assert.equal(result.outcome, 'timeout');
   assert.deepEqual(f.sleeps, []);
   assert.deepEqual(f.waiting, []);
+});
+
+test('strict waiting gives a long-queued review its full budget on the runner', async () => {
+  const clock = T0 + 55 * 60000;
+  const f = fixture([[run('Network', { status: 'in_progress' })]], { clock });
+  const result = await waitForCi(f.options({ strict: true, maxMinutes: 40 }));
+  assert.equal(result.outcome, 'timeout');
+  assert.deepEqual(result.pending, ['Network']);
+  assert.equal(result.deadline, clock + 40 * 60000);
+  assert.equal(f.now(), result.deadline);
+  assert.equal(f.waiting[0].deadline, result.deadline);
+});
+
+test('strict waiting rejects every non-successful completed conclusion except a conditional skip', async () => {
+  for (const conclusion of ['cancelled', 'neutral', 'stale', 'timed_out', 'failure', 'startup_failure', 'action_required', 'unknown']) {
+    const f = fixture([[run('Runner placement'), run('Test', { conclusion })]]);
+    const result = await waitForCi(f.options({ strict: true }));
+    assert.equal(result.outcome, 'failed', conclusion);
+    assert.deepEqual(result.failed, ['Test']);
+    assert.deepEqual(f.sleeps, []);
+  }
+});
+
+test('strict docs PRs can pass with a conditional skip, but empty or skipped-only CI cannot prove success', async () => {
+  const skipped = run('Code', { conclusion: 'skipped' });
+  const docs = fixture([[run('Runner placement'), skipped]]);
+  assert.equal((await waitForCi(docs.options({ strict: true }))).outcome, 'passed');
+  for (const listing of [[], [skipped], [run('Code', { at: T0 - 1 }), skipped]]) {
+    const f = fixture([listing]);
+    assert.equal((await waitForCi(f.options({ strict: true }))).outcome, 'none');
+    assert.equal(f.now(), T0 + 60000);
+  }
+  const late = fixture([[skipped], [run('Runner placement'), skipped]]);
+  assert.equal((await waitForCi(late.options({ strict: true }))).outcome, 'passed');
+  assert.equal(late.now(), T0 + 60000);
 });
 
 test('only pull_request and push runs of other workflows count as CI', async () => {
@@ -154,12 +189,22 @@ test('a limit of 0 disables the wait without an API call', async () => {
   assert.deepEqual(f.calls, []);
 });
 
-test('an unreadable CI state never blocks the review', async () => {
+test('best effort reports an unreadable CI state and proceeds', async () => {
   for (const failure of [{ listError: new Error('Resource not accessible by integration') }, { runError: new Error('Not Found') }]) {
     const f = fixture([[run('Test')]], failure);
     const result = await waitForCi(f.options());
     assert.equal(result.outcome, 'unavailable');
     assert.ok(f.logs.some((line) => line.startsWith('::warning::') && line.includes('CI state')), f.logs.join('\n'));
+  }
+});
+
+test('strict waiting needs both the review workflow ID and a readable listing', async () => {
+  const missingId = fixture([[run('Runner placement')]]);
+  missingId.options().github.rest.actions.getWorkflowRun = async () => ({ data: {} });
+  for (const f of [missingId, fixture([null])]) {
+    assert.equal((await waitForCi(f.options({ strict: true }))).outcome, 'unavailable');
+    assert.ok(f.logs.some((line) => line.includes('automatic review blocked')));
+    assert.deepEqual(f.sleeps, []);
   }
 });
 
